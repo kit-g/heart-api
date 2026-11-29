@@ -100,14 +100,23 @@ function start() {
         // each scope asked for, in plain words; an older request carries read alone
         const scopes = Array.isArray(request.scopes) ? request.scopes : ['read'];
         const reads = scopes.includes('read');
-        const writes = scopes.includes('write:templates');
+        const templates = scopes.includes('write:templates');
+        const workouts = scopes.includes('write:workouts');
         $('scope-read').hidden = !reads;
         $('scope-read-coaching').hidden = !scopes.includes('read:coaching');
-        $('scope-read-only').hidden = writes;
-        $('scope-write-templates').hidden = !writes;
-        $('consent-ask').textContent = reads && writes
-            ? 'wants to read your training log and build your templates'
-            : writes ? 'wants to build your templates' : 'wants to read your training log';
+        $('scope-read-only').hidden = templates || workouts;
+        $('scope-write-templates').hidden = !templates;
+        $('scope-write-workouts').hidden = !workouts;
+        // said only where it's still true: beside the templates, without the workouts
+        $('scope-keeps-workouts').hidden = !templates || workouts;
+        const does = [
+            reads ? 'read your training log' : null,
+            templates ? 'build your templates' : null,
+            workouts ? 'log your workouts' : null,
+        ].filter(Boolean);
+        $('consent-ask').textContent = 'wants to ' + (does.length > 2
+            ? does.slice(0, -1).join(', ') + ' and ' + does[does.length - 1]
+            : does.join(' and '));
         $('signed-in-as').textContent = user.email || 'your account';
         show('consent');
     });
