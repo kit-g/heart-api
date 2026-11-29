@@ -1,4 +1,23 @@
+import 'package:heart/models/pagination.dart';
+import 'package:heart/models/programs.dart';
 import 'package:heart_models/heart_models.dart';
+
+/// What a coach opens a client's page with: each part is the body its own read
+/// answers, whole, so one parser reads it wherever it came from.
+class ClientRecord implements Model {
+  final Paginated<Workout> workouts;
+  final ProgramsResponse programs;
+  final Paginated<TrainingSkip> skips;
+
+  const new({required this.workouts, required this.programs, required this.skips});
+
+  @override
+  Map<String, dynamic> toMap() => {
+    'workouts': workouts.toMap(),
+    'programs': programs.toMap(),
+    'skips': skips.toMap(),
+  };
+}
 
 /// Where a page of the coach's feed starts: after the item at [at] with [id].
 typedef FeedCursor = ({DateTime at, String id});

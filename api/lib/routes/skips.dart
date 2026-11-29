@@ -13,15 +13,20 @@ Future<Paginated<TrainingSkip>> getMySkips(Request req) async {
   return Paginated<TrainingSkip>.from(page, itemsKey: 'skips', cursorOf: (skip) => skip.id!);
 }
 
-Future<Paginated<TrainingSkip>> getTargetUserSkips(Request req) async {
-  final query = PageQuery.fromRequest(req);
-  final page = await req.skipService.getTargetSkips(
+Future<Paginated<TrainingSkip>> getTargetUserSkips(Request req) {
+  return getTargetUserSkipsFor(req, req.rawPathParameters[#targetUserId]!);
+}
+
+/// [page] is the page to answer, when it isn't the one the request's own query names.
+Future<Paginated<TrainingSkip>> getTargetUserSkipsFor(Request req, String targetUserId, {PageQuery? page}) async {
+  final query = page ?? PageQuery.fromRequest(req);
+  final skips = await req.skipService.getTargetSkips(
     requesterId: req.userId,
-    targetUserId: req.rawPathParameters[#targetUserId]!,
+    targetUserId: targetUserId,
     cursor: query.cursor,
     limit: query.limit,
   );
-  return Paginated<TrainingSkip>.from(page, itemsKey: 'skips', cursorOf: (skip) => skip.id!);
+  return Paginated<TrainingSkip>.from(skips, itemsKey: 'skips', cursorOf: (skip) => skip.id!);
 }
 
 Future<Model> createSkip(Request req) async {

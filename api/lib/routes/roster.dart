@@ -4,6 +4,9 @@ import 'package:heart/middleware/database.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/pagination.dart';
 import 'package:heart/models/roster.dart';
+import 'package:heart/routes/program_changes.dart' show getCopies;
+import 'package:heart/routes/skips.dart' show getTargetUserSkipsFor;
+import 'package:heart/routes/workouts.dart' show getTargetUserWorkoutsFor;
 import 'package:heart_models/heart_models.dart';
 import 'package:logging/logging.dart' as logging;
 import 'package:relic/relic.dart';
@@ -97,4 +100,19 @@ Future<Paginated<CoachFeedItem>> getCoachFeed(Request req) async {
   if (query.cursor == null) await refreshRoster(req);
   final page = await req.rosterService.getCoachFeed(coachId: req.userId, cursor: query.cursor, limit: query.limit);
   return Paginated<CoachFeedItem>.from(page, itemsKey: 'items', cursorOf: (item) => item.cursor!);
+}
+
+/// A client's recent workouts, the programs their coach sent them and their skips,
+/// in one read instead of three. Each part is its own route's handler, so it is read
+/// under that route's rules and can't drift from it; the three are read at once. A
+/// part the caller may not read refuses the whole, so this answers a coach alone.
+Future<ClientRecord> getClientRecord(Request req) async {
+  final student = req.rawPathParameters[#targetUserId]!;
+  // the first page of each list: a cursor would belong to only one of them
+  final page = PageQuery.first(req);
+  final workouts = getTargetUserWorkoutsFor(req, student, page: page);
+  final programs = getCopies(req);
+  final skips = getTargetUserSkipsFor(req, student, page: page);
+  await Future.wait([workouts, programs, skips]);
+  return ClientRecord(workouts: await workouts, programs: await programs, skips: await skips);
 }

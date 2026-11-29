@@ -15,6 +15,15 @@ class PageQuery {
     return read(Query.of(req), defaultLimit: defaultLimit, maxLimit: maxLimit);
   }
 
+  /// The first page, at the size the request names. For a read that answers the
+  /// start of more than one list, where a cursor would belong to only one of them.
+  static PageQuery first(Request req, {int defaultLimit = 30, int maxLimit = 100}) {
+    return PageQuery._(
+      cursor: null,
+      limit: Query.of(req).integer('limit', defaultValue: defaultLimit, min: 1, max: maxLimit),
+    );
+  }
+
   static PageQuery read(Query q, {int defaultLimit = 30, int maxLimit = 100}) {
     return PageQuery._(
       cursor: q.stringOrNull('cursor', description: 'The `cursor` of the last page.'),
