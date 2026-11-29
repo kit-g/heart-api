@@ -4,7 +4,7 @@ import 'package:heart/middleware/database.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/pagination.dart';
 import 'package:heart/models/roster.dart';
-import 'package:heart/routes/program_changes.dart' show getCopies;
+import 'package:heart/routes/program_changes.dart' show getCopiesFor;
 import 'package:heart/routes/skips.dart' show getTargetUserSkipsFor;
 import 'package:heart/routes/workouts.dart' show getTargetUserWorkoutsFor;
 import 'package:heart_models/heart_models.dart';
@@ -103,16 +103,16 @@ Future<Paginated<CoachFeedItem>> getCoachFeed(Request req) async {
 }
 
 /// A client's recent workouts, the programs their coach sent them and their skips,
-/// in one read instead of three. Each part is its own route's handler, so it is read
-/// under that route's rules and can't drift from it; the three are read at once. A
-/// part the caller may not read refuses the whole, so this answers a coach alone.
-Future<ClientRecord> getClientRecord(Request req) async {
-  final student = req.rawPathParameters[#targetUserId]!;
-  // the first page of each list: a cursor would belong to only one of them
+/// in one read instead of three.
+Future<ClientRecord> getClientRecord(Request req) => getClientRecordFor(req, req.rawPathParameters[#targetUserId]!);
+
+/// Each part is its own route's handler, so it is read under that route's rules and
+/// can't drift from it. The skips read answers a coach alone and goes first, so
+/// anyone else is refused, with its refusal, before anything is read.
+Future<ClientRecord> getClientRecordFor(Request req, String studentId) async {
   final page = PageQuery.first(req);
-  final workouts = getTargetUserWorkoutsFor(req, student, page: page);
-  final programs = getCopies(req);
-  final skips = getTargetUserSkipsFor(req, student, page: page);
-  await Future.wait([workouts, programs, skips]);
-  return ClientRecord(workouts: await workouts, programs: await programs, skips: await skips);
+  final skips = await getTargetUserSkipsFor(req, studentId, page: page);
+  final workouts = await getTargetUserWorkoutsFor(req, studentId, page: page);
+  final programs = await getCopiesFor(req, studentId);
+  return ClientRecord(workouts: workouts, programs: programs, skips: skips);
 }

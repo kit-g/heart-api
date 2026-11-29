@@ -243,7 +243,7 @@ void main() {
         ),
       );
 
-      final res = await app.send('GET', '/accounts/student-1/record?limit=2&cursor=w-9');
+      final res = await app.send('GET', '/accounts/student-1/record?limit=2');
 
       expect(res.status, 200);
       final body = jsonDecode(res.body) as Map;
@@ -258,7 +258,7 @@ void main() {
       expect((body['skips'] as Map).containsKey('cursor'), isFalse);
       expect(((body['programs'] as Map)['programs'] as List).single, containsPair('id', one));
 
-      // once for the record and once for the read beside it, never from the record's cursor
+      // once for the record and once for the read beside it
       verify(
         app.db.getWorkouts(
           userId: 'u1',
@@ -293,6 +293,13 @@ void main() {
       }
     });
 
+    test('a cursor is refused, since it would be one list\'s alone', () async {
+      stub();
+      final res = await app.send('GET', '/accounts/student-1/record?cursor=w-9');
+      expect((res.status, (jsonDecode(res.body) as Map)['code']), (400, 'no_cursor'));
+      verifyZeroInteractions(app.db);
+    });
+
     test('a part the caller may not read refuses the whole', () async {
       stub();
       when(
@@ -306,11 +313,11 @@ void main() {
 
       final res = await app.send('GET', '/accounts/student-1/record');
 
-      expect((res.status, (jsonDecode(res.body) as Map)['code']), (403, 'forbidden'));
-    });
-
-    test('every part refused is one refusal', () async {
-      when(
+      final body = jsonDecode(res.body) as Map;
+      expect((res.status, body['code']), (403, 'forbidden'));
+      expect(body['reason'], contains('skips'));
+      // the skips read is the one that answers a coach alone, so it goes first
+      verifyNever(
         app.db.getWorkouts(
           userId: anyNamed('userId'),
           targetUserId: anyNamed('targetUserId'),
@@ -319,16 +326,20 @@ void main() {
           limit: anyNamed('limit'),
           locale: anyNamed('locale'),
         ),
-      ).thenThrow(const Forbidden(reason: 'no'));
+      );
+      verifyNever(app.db.getCopies(coachId: anyNamed('coachId'), studentId: anyNamed('studentId')));
+    });
+
+    test('a later part refused refuses the whole too', () async {
+      stub();
       when(
-        app.db.getCopies(coachId: anyNamed('coachId'), studentId: anyNamed('studentId')),
-      ).thenAnswer((_) async => []);
-      when(
-        app.db.getTargetSkips(
-          requesterId: anyNamed('requesterId'),
+        app.db.getWorkouts(
+          userId: anyNamed('userId'),
           targetUserId: anyNamed('targetUserId'),
+          imageUrl: anyNamed('imageUrl'),
           cursor: anyNamed('cursor'),
           limit: anyNamed('limit'),
+          locale: anyNamed('locale'),
         ),
       ).thenThrow(const Forbidden(reason: 'no'));
 

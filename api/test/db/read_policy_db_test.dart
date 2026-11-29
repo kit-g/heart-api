@@ -253,12 +253,20 @@ void main() {
       expect(seen.weather, isNull);
     });
 
-    test('a stranger and a peer read no skips', () async {
+    // A client's record in one read answers a coach alone because this read does.
+    test('only a coach reads skips: not a stranger, a peer, a student of their coach, or the owner', () async {
       final (peer, owner, stranger) = (await h.seedProfile(), await h.seedProfile(), await h.seedProfile());
       await connect(peer, owner, initiatorRole: 'PEER', targetRole: 'PEER', acceptedAt: accepted);
-      for (final reader in [peer, stranger]) {
-        await expectLater(h.db.getTargetSkips(requesterId: reader, targetUserId: owner), throwsA(isA<Forbidden>()));
+      final coach = await h.seedProfile();
+      await connect(coach, owner, acceptedAt: accepted);
+      for (final (reader, read) in [(peer, owner), (stranger, owner), (owner, coach), (owner, owner)]) {
+        await expectLater(
+          h.db.getTargetSkips(requesterId: reader, targetUserId: read),
+          throwsA(isA<Forbidden>()),
+          reason: '$reader reading $read',
+        );
       }
+      expect((await h.db.getTargetSkips(requesterId: coach, targetUserId: owner)).items, isEmpty);
     });
   });
 
