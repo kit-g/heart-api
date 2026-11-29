@@ -420,7 +420,10 @@ ORDER BY d.id
 /// item from one device to another, whether it still waits or was confirmed, so
 /// sending it again delivers nothing new, and an id another pair holds is taken. Who
 /// may send is settled before either. They are queued in the order given, and the
-/// pair's limit counts the ones ahead of an item in the same batch.
+/// pair's limit counts the ones ahead of an item in the same batch. The limit is a
+/// guard, read from the statement's own snapshot: two requests at once can pass it
+/// by what they add. The items arrive as arrays, side by side, so their text is
+/// stored as it came and never read as JSON.
 const _enqueueAll =
     '''
 WITH
@@ -432,13 +435,9 @@ _sender AS (
     AND removed_at IS NULL
 ),
 _incoming AS (
-  SELECT
-    i.position,
-    (i.item ->> 'id')::uuid AS id,
-    (i.item ->> 'recipientDeviceId')::uuid AS recipient_device_id,
-    i.item ->> 'kind' AS kind,
-    i.item ->> 'content' AS content
-  FROM jsonb_array_elements(@items::jsonb) WITH ORDINALITY AS i (item, position)
+  SELECT position, id, recipient_device_id, kind, content
+  FROM unnest(@ids::uuid[], @recipientDeviceIds::uuid[], @kinds::text[], @contents::text[])
+    WITH ORDINALITY AS i (id, recipient_device_id, kind, content, position)
 ),
 _seen AS (
   SELECT id, recipient_device_id, sender_device_id
@@ -511,7 +510,7 @@ SELECT
   CASE WHEN n.id IS NOT NULL AND NOT r.recent THEN r.user_id END AS notify
 FROM _incoming i
 LEFT JOIN _recipients r ON r.id = i.recipient_device_id
-LEFT JOIN _fresh f ON f.id = i.id
+LEFT JOIN _fresh f ON f.position = i.position
 LEFT JOIN _inserted n ON n.id = i.id
 ORDER BY i.position
 ''';

@@ -96,6 +96,47 @@ void main() {
       final res = await app.send('POST', '/keys/queue', body: body('x' * 1025));
       expect(res.status, 400);
     });
+
+    test('a NUL, which the database can\'t store, is refused up front', () async {
+      final res = await app.send('POST', '/keys/queue', body: body('sealed\u0000'));
+      expect(res.status, 400);
+      verifyZeroInteractions(app.db);
+    });
+
+    test('ids go on in lower case, so the wake names the device as its app knows it', () async {
+      stub(notify: 'them');
+      when(app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message'))).thenAnswer((_) async {});
+
+      final res = await app.send(
+        'POST',
+        '/keys/queue',
+        body: {
+          'id': item.toUpperCase(),
+          'recipientDeviceId': device.toUpperCase(),
+          'senderDeviceId': other.toUpperCase(),
+          'kind': 'key',
+          'content': 'sealed',
+        },
+      );
+
+      expect(res.status, 204);
+      verify(
+        app.db.enqueue(
+          userId: 'u1',
+          id: item,
+          recipientDeviceId: device,
+          senderDeviceId: other,
+          kind: 'key',
+          content: 'sealed',
+        ),
+      ).called(1);
+      final message =
+          verify(
+                app.events.publish(queueUrl: anyNamed('queueUrl'), message: captureAnyNamed('message')),
+              ).captured.single
+              as Map;
+      expect(message['data'], {'deviceId': device});
+    });
   });
 
   void stubPublish({required bool added, bool waiting = false}) {
@@ -230,6 +271,8 @@ void main() {
               ).captured.single
               as List<OutgoingItem>;
       expect((sent.single.id, sent.single.recipientDeviceId), (item, device), reason: 'ids in lower case');
+      expect((await send([one(item)], sender: other.toUpperCase())).status, 200);
+      verify(app.db.enqueueAll(userId: 'u1', senderDeviceId: other, items: anyNamed('items'))).called(1);
 
       String id(int i) => '01900000-0000-7000-8000-${i.toString().padLeft(12, '0')}';
       for (final (items, why) in [
@@ -250,6 +293,7 @@ void main() {
         ),
         ([one(item, content: '')], 'nothing'),
         ([one(item, content: 'x' * 1025)], 'over 1 KB'),
+        ([one(item), one(second, content: 'sealed\u0000')], 'a NUL, which the database can\'t store'),
         (['sealed'], 'not an object'),
       ]) {
         final res = await send(items);

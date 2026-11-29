@@ -1191,7 +1191,6 @@ void main() {
           to(strangers),
           to(theirs, id: again, content: 'a retry'),
           to(theirs, id: elsewhere),
-          to(strangers, id: elsewhere),
           to(uuidV7()),
         ];
         final sent = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: items);
@@ -1204,8 +1203,13 @@ void main() {
           null,
           'id_taken',
           'forbidden',
-          'forbidden',
         ]);
+        final probe = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [to(strangers, id: elsewhere)],
+        );
+        expect(probe.single.refused, 'forbidden', reason: 'out of reach comes first, so nothing is learnt of an id');
         expect(sent.map((item) => item.notify), everyElement(isNull), reason: 'something reached it this minute');
         expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), ['before', 'new']);
       });
@@ -1271,6 +1275,49 @@ void main() {
         );
         expect(await h.db.getQueue(userId: b, deviceId: theirs), isEmpty);
         expect(await h.db.getQueue(userId: a, deviceId: mine), isEmpty);
+      });
+
+      test('text travels as text, whatever it holds, alone or among several', () async {
+        final (a, b) = await connected();
+        final (mine, theirs) = (await device(a), await device(b));
+        const odd = 'a"b\\c{"id":1}\u00e9\u{1F512}';
+        await send(a, mine, theirs, odd);
+        // half a surrogate pair isn't text; it is stored as what stands for it, not refused with a 500
+        await send(a, mine, theirs, 'x\ud800y');
+        final sent = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [
+            to(theirs, content: odd),
+            to(theirs, content: 'x\ud800y'),
+          ],
+        );
+        expect(sent.map((item) => item.refused), [null, null]);
+        expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), [
+          odd,
+          'x\ufffdy',
+          odd,
+          'x\ufffdy',
+        ]);
+      });
+
+      test('is at least one item, each id once', () async {
+        final (a, b) = await connected();
+        final (mine, theirs, tablet) = (await device(a), await device(b), await device(b));
+        final id = uuidV7();
+        await expectLater(
+          h.db.enqueueAll(
+            userId: a,
+            senderDeviceId: mine,
+            items: [
+              to(theirs, id: id),
+              to(tablet, id: id.toUpperCase()),
+            ],
+          ),
+          throwsArgumentError,
+        );
+        await expectLater(h.db.enqueueAll(userId: a, senderDeviceId: theirs, items: []), throwsArgumentError);
+        expect(await h.db.getQueue(userId: b, deviceId: theirs), isEmpty);
       });
 
       test('the same request again delivers nothing twice, and a block refuses each', () async {

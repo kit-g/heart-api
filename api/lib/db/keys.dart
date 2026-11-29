@@ -450,21 +450,27 @@ mixin _Keys on _DatabaseBase implements KeyService {
   }
 
   /// One row for each of [items], in their order, unless the sending device can't
-  /// send at all, which throws for them all.
+  /// send at all, which throws for them all. The sender's state rides on the rows,
+  /// and a row is matched to its item by its id, so there is at least one item and
+  /// each id comes once.
   Future<List<Map<String, dynamic>>> _enqueued({
     required String userId,
     required String senderDeviceId,
     required List<OutgoingItem> items,
   }) async {
+    final ids = [for (final item in items) item.id.toLowerCase()];
+    if (ids.isEmpty || ids.toSet().length != ids.length) {
+      throw ArgumentError.value(ids, 'items', 'at least one item, each id once');
+    }
     final result = await _pool.execute(
       _enqueueAll.toSql(),
       parameters: {
         'userId': userId,
         'senderDeviceId': senderDeviceId,
-        'items': jsonEncode([
-          for (final item in items)
-            {'id': item.id, 'recipientDeviceId': item.recipientDeviceId, 'kind': item.kind, 'content': item.content},
-        ]),
+        'ids': ids,
+        'recipientDeviceIds': [for (final item in items) item.recipientDeviceId],
+        'kinds': [for (final item in items) item.kind],
+        'contents': [for (final item in items) item.content],
       },
     );
     final rows = [for (final row in result) row.toColumnMap()];

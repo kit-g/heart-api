@@ -77,7 +77,8 @@ abstract interface class KeyService {
   });
 
   /// Sends several sealed items from one device of the caller's, each to its own
-  /// device, in the order given. Each is taken or refused on its own, and the answer
+  /// device, in the order given: at least one, each id once ([ArgumentError]
+  /// otherwise). Each is taken or refused on its own, and the answer
   /// says which, in that order: `refused` is null for one that was taken or had
   /// already arrived, and `notify` is as [enqueue] answers it. Throws only for the
   /// sending device: one that isn't the caller's, or waits for a place.

@@ -203,13 +203,15 @@ class EnqueueIn {
     if (!_snakeWord.hasMatch(kind)) throw const BadRequest(reason: 'kind must be a snake_case word');
     // A string and nothing else, so nothing readable can ride in structure.
     final content = switch (json['content']) {
-      final String content when content.isNotEmpty && content.length <= 1024 => content,
+      final String content when content.isNotEmpty && content.length <= 1024 && _storable(content) => content,
       _ => throw const BadRequest(reason: 'content must be text of at most 1 KB'),
     };
+    // In lower case, as the server lists them: the wake names the device, and the
+    // app compares that with its own id.
     return EnqueueIn._(
-      id: id,
-      recipientDeviceId: device('recipientDeviceId'),
-      senderDeviceId: device('senderDeviceId'),
+      id: id.toLowerCase(),
+      recipientDeviceId: device('recipientDeviceId').toLowerCase(),
+      senderDeviceId: device('senderDeviceId').toLowerCase(),
       kind: kind,
       content: content,
     );
@@ -253,6 +255,7 @@ class EnqueueBatchIn {
                 _snakeWord.hasMatch(kind) &&
                 content.isNotEmpty &&
                 content.length <= 1024 &&
+                _storable(content) &&
                 !items.containsKey(id.toLowerCase()):
           items[id.toLowerCase()] = (
             id: id.toLowerCase(),
@@ -264,7 +267,7 @@ class EnqueueBatchIn {
           throw invalid;
       }
     }
-    return EnqueueBatchIn._(senderDeviceId: senderDeviceId, items: items.values.toList());
+    return EnqueueBatchIn._(senderDeviceId: senderDeviceId.toLowerCase(), items: items.values.toList());
   }
 }
 
