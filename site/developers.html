@@ -135,9 +135,9 @@
 
         <h2 id="mcp">AI assistants (MCP)</h2>
         <p>Heart’s MCP server is <code>https://mcp.heart-of.me</code>. Personal tokens are read-only; signing in can
-            also grant template writes. In Claude, add it as a custom
-            connector with that address and sign in with your Heart account; no token needed. With a token, in Claude
-            Code:</p>
+            also grant template writes. In ChatGPT, find <strong>Heart of Yours</strong> in the plugin directory and
+            sign in with your Heart account. In Claude, add the server as a custom connector with that address
+            and sign in the same way; no token needed. With a token, in Claude Code:</p>
         <pre><code>claude mcp add --transport http heart https://mcp.heart-of.me \
   --header "Authorization: Bearer hrt_…"</code></pre>
         <p>In Cursor, Claude Desktop or any client with a JSON config:</p>
