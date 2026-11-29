@@ -133,6 +133,11 @@ void main() {
         isFalse,
         reason: 'a reason this build does not know is still a refusal',
       );
+      expect(
+        EnqueuedItem.fromJson({'id': 'q5', 'queued': false}).queued,
+        isFalse,
+        reason: 'queued is what the server said, with a code or without',
+      );
     });
 
     test('a queued item names the account that sent it', () {

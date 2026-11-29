@@ -327,15 +327,24 @@ class EnqueuedItem implements Model {
 
   final String id;
 
-  /// Why it wasn't taken, as an error's `code` says it; null when it was, or had
-  /// arrived before.
+  /// Whether it waits for its device, or had arrived before.
+  final bool queued;
+
+  /// Why it wasn't taken, as an error's `code` says it; null when it was.
   final String? refused;
 
-  const new(this.id, {this.refused});
+  const new(this.id, {this.refused}) : queued = refused == null;
 
-  bool get queued => refused == null;
+  const new _read({required this.id, required this.queued, this.refused});
 
-  factory fromJson(Map json) => EnqueuedItem(json['id'] as String, refused: json['code'] as String?);
+  /// `queued` is what the server said, whether or not a `code` came with it.
+  factory fromJson(Map json) {
+    return EnqueuedItem._read(
+      id: json['id'] as String,
+      queued: json['queued'] as bool,
+      refused: json['code'] as String?,
+    );
+  }
 
   @override
   Map<String, dynamic> toMap() => {'id': id, 'queued': queued, 'code': ?refused};
