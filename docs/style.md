@@ -175,11 +175,12 @@ already keyed by what it joins doesn't need one.
 at reads the whole table. A partial index counts only if it leaves out nothing
 but NULLs. `database/tests/public/foreign_key_indexes.sql` fails otherwise.
 
-**What copies a person's data must be reachable when the account goes.** A
+**What keeps a person's id goes with the account, or says why it stays.** A
 snapshot, an archive or a cache keyed by a plain id is out of a cascade's
 reach. `database/tests/public/account_deletion.sql` looks for a deleted
 account's id in every table; an exemption there is a decision, with its reason
-beside it.
+beside it and in the table's comment (`reports`, until their deadline; the
+workout archive, kept whole for analytics).
 
 **Migrations are new files, in house style** — `add-migration` skill:
 dated name, `DROP … IF EXISTS` then `CREATE … IF NOT EXISTS` so dev can
