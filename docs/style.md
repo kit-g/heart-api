@@ -134,7 +134,10 @@ at a glance (`SELECT id FROM new_rows`) may stay on one line.
 
 **One round trip.** Anything touching more than one table is a single
 multi-CTE statement (`WITH _a AS (…), _b AS (…) SELECT …`), never a
-sequence of queries with logic in Dart between them.
+sequence of queries with logic in Dart between them. The exception is a read
+that only gathers what other routes already answer
+(`GET /accounts/:userId/record`): it runs their handlers one after another,
+so their rules stay written once.
 
 **`RETURNING`, always.** A write that could hand back the new state and
 doesn't is a bug waiting for a second query.
