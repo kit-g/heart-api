@@ -40,9 +40,9 @@ SELECT fk_ok('public', 'program_bases', 'exercise_id', 'public', 'exercises', 'i
 SELECT fk_ok('public', 'program_bases', 'workout_id', 'public', 'workouts', 'id');
 
 SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_program_idx'::name);
-SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_workout_id_idx'::name);
-SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_action_id_idx'::name);
-SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_exercise_id_idx'::name);
+SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_by_workout_idx'::name);
+SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_by_action_idx'::name);
+SELECT has_index('public'::name, 'program_bases'::name, 'program_bases_by_exercise_idx'::name);
 SELECT index_is_unique('public'::name, 'program_bases'::name, 'program_bases_workout_idx'::name);
 
 SELECT throws_ok(

@@ -13,8 +13,9 @@ SELECT is_empty(
                SELECT c.conrelid::regclass || '.' || a.attname || ' -> ' || c.confrelid::regclass
                FROM pg_constraint c
                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+               JOIN pg_namespace n ON n.oid = c.connamespace
                WHERE c.contype = 'f'
-                 AND c.connamespace IN ('public'::regnamespace, 'archive'::regnamespace)
+                 AND n.nspname NOT IN ('pg_catalog', 'information_schema')
                  AND NOT EXISTS (
                    SELECT 1
                    FROM pg_index i
@@ -22,7 +23,7 @@ SELECT is_empty(
                      AND i.indkey[0] = c.conkey[1]
                      AND (
                        i.indpred IS NULL
-                       OR pg_get_expr(i.indpred, i.indrelid) = '(' || a.attname || ' IS NOT NULL)'
+                       OR pg_get_expr(i.indpred, i.indrelid) = '(' || quote_ident(a.attname) || ' IS NOT NULL)'
                      )
                  )
                ORDER BY 1
