@@ -108,6 +108,7 @@ void main() {
         fallbackKey: anyNamed('fallbackKey'),
         signature: anyNamed('signature'),
         vouchedBy: anyNamed('vouchedBy'),
+        kind: anyNamed('kind'),
       ),
     ).thenAnswer(
       (_) async => (
@@ -302,6 +303,58 @@ void main() {
     expect((await app.send('GET', '/keys/queue?deviceId=nope')).status, 400);
     expect((await app.send('GET', '/keys/queue')).status, 400);
     verifyZeroInteractions(app.db);
+  });
+
+  test('a device may say what kind it is, one of a few words and nothing finer', () async {
+    stubPublish(added: false);
+    const keys = {'id': device, 'identityKey': 'i', 'signingKey': 's', 'fallbackKey': 'f'};
+    DeviceKind? said() {
+      return verify(
+            app.db.publishDevice(
+              userId: anyNamed('userId'),
+              id: anyNamed('id'),
+              identityKey: anyNamed('identityKey'),
+              signingKey: anyNamed('signingKey'),
+              fallbackKey: anyNamed('fallbackKey'),
+              signature: anyNamed('signature'),
+              vouchedBy: anyNamed('vouchedBy'),
+              kind: captureAnyNamed('kind'),
+            ),
+          ).captured.single
+          as DeviceKind?;
+    }
+
+    for (final kind in DeviceKind.values) {
+      expect((await app.send('POST', '/keys/devices', body: {...keys, 'kind': kind.value})).status, 201);
+      expect(said(), kind);
+    }
+    expect((await app.send('POST', '/keys/devices', body: keys)).status, 201);
+    expect(said(), isNull, reason: 'a build from before kinds says none');
+
+    for (final kind in [
+      'iPhone',
+      'iphone 15 pro',
+      'Muffin\'s phone',
+      'watch',
+      '',
+      7,
+      ['ipad'],
+    ]) {
+      final res = await app.send('POST', '/keys/devices', body: {...keys, 'kind': kind});
+      expect((res.status, (jsonDecode(res.body) as Map)['code']), (400, 'unknown_device_kind'), reason: '$kind');
+    }
+    verifyNever(
+      app.db.publishDevice(
+        userId: anyNamed('userId'),
+        id: anyNamed('id'),
+        identityKey: anyNamed('identityKey'),
+        signingKey: anyNamed('signingKey'),
+        fallbackKey: anyNamed('fallbackKey'),
+        signature: anyNamed('signature'),
+        vouchedBy: anyNamed('vouchedBy'),
+        kind: anyNamed('kind'),
+      ),
+    );
   });
 
   test('a vouch is a signature and the device that made it, or nothing', () async {

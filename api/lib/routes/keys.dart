@@ -60,6 +60,7 @@ Future<Model> publishDevice(Request req) async {
     fallbackKey: input.fallbackKey,
     signature: input.signature,
     vouchedBy: input.vouchedBy,
+    kind: input.kind,
   );
   // a device publishing itself again, as it may on every start, changes nothing; one
   // waiting for a place is told so, and the account's devices are told it asked

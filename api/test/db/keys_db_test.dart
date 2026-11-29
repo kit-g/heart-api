@@ -38,7 +38,7 @@ void main() {
   }
 
   /// A device with keys of its own, vouched for by [vouchedBy] when given.
-  Future<String> device(String user, {String? vouchedBy}) async {
+  Future<String> device(String user, {String? vouchedBy, DeviceKind? kind}) async {
     final id = uuidV7();
     final pair = await ed25519.newKeyPair();
     pairs[id] = pair;
@@ -54,6 +54,7 @@ void main() {
         final String by => await sign(by, vouchMessage(user, id)),
         null => null,
       },
+      kind: kind,
     );
     // as the route answers one that waits for a place
     if (published.waiting) throw const Conflict(code: 'device_waiting', reason: 'it waits for a place');
@@ -705,6 +706,74 @@ void main() {
       );
       expect((await listed(me)).single.lastSeenOn, DateTime.utc(2026, 10, 3));
       expect((await h.db.getDevices(readerId: peer, ownerId: me)).devices.single.lastSeenOn, isNull);
+    });
+
+    test('a device says its kind when it is added, to its owner alone, and keeps it', () async {
+      final (me, peer) = await connected();
+      final id = uuidV7();
+      Future<({CryptoDevice device, bool added, bool waiting})> publish(DeviceKind? kind) {
+        return h.db.publishDevice(
+          userId: me,
+          id: id,
+          identityKey: 'i',
+          signingKey: 's',
+          fallbackKey: 'f',
+          kind: kind,
+        );
+      }
+
+      expect((await publish(.androidTablet)).device.kind, DeviceKind.androidTablet);
+      // anyone signed in can publish the id again, so it can't rename the device
+      expect((await publish(.iphone)).device.kind, DeviceKind.androidTablet);
+      expect((await publish(null)).device.kind, DeviceKind.androidTablet);
+      expect((await listed(me)).single.kind, DeviceKind.androidTablet);
+      expect((await h.db.getDevices(readerId: peer, ownerId: me)).devices.single.kind, isNull);
+      expect((await h.db.claimKeys(claimerId: peer, ownerId: me)).single.kind, isNull);
+
+      // one that never said has none, and saying it later adds none
+      final silent = await device(me);
+      await h.db.publishDevice(
+        userId: me,
+        id: silent,
+        identityKey: 'identity',
+        signingKey: signingKeys[silent]!,
+        fallbackKey: 'fallback',
+        kind: .ipad,
+      );
+      final mine = await h.db.getDevices(readerId: me, ownerId: me);
+      expect({for (final each in mine.devices) each.id: each.kind}, {id: DeviceKind.androidTablet, silent: null});
+
+      // a vouch answers the device with its kind, and a removed or waiting one keeps it
+      final phone = await device(me, kind: .androidPhone);
+      expect((await vouch(me, phone, by: silent)).device.kind, DeviceKind.androidPhone);
+      await remove(me, phone);
+      final after = await h.db.getDevices(readerId: me, ownerId: me);
+      expect(after.removed.single.kind, DeviceKind.androidPhone);
+    });
+
+    test('the column holds every kind a device can say', () async {
+      final me = await h.seedProfile();
+      for (final kind in DeviceKind.values) {
+        await device(me, kind: kind);
+      }
+      expect({for (final each in await listed(me)) each.kind}, DeviceKind.values.toSet());
+    });
+
+    test('a device waiting for a place says its kind too', () async {
+      final me = await h.seedProfile();
+      for (var i = 0; i < 10; i++) {
+        await device(me);
+      }
+      final waits = await h.db.publishDevice(
+        userId: me,
+        id: uuidV7(),
+        identityKey: 'i',
+        signingKey: 's',
+        fallbackKey: 'f',
+        kind: .iphone,
+      );
+      expect((waits.waiting, waits.device.kind), (true, DeviceKind.iphone));
+      expect((await h.db.getDevices(readerId: me, ownerId: me)).waiting.single.kind, DeviceKind.iphone);
     });
 
     test('a waiting device gone quiet stops counting, and one vouched for at publish waits unvouched', () async {

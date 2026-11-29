@@ -4,7 +4,9 @@ abstract interface class KeyService {
   /// Publishes a device, idempotent on its id: one already there is answered as it
   /// is, and `added` says whether this call added it or gave it a place. [signature]
   /// and [vouchedBy] say another device of the owner's vouched for it, and [vouchedBy]
-  /// has to be theirs. `waiting` says the account had no place for it.
+  /// has to be theirs. `waiting` says the account had no place for it. [kind] is kept
+  /// from the publish that added the device, and one already there keeps what it said
+  /// then.
   Future<({CryptoDevice device, bool added, bool waiting})> publishDevice({
     required String userId,
     required String id,
@@ -13,6 +15,7 @@ abstract interface class KeyService {
     required String fallbackKey,
     String? signature,
     String? vouchedBy,
+    DeviceKind? kind,
   });
 
   /// Attaches a vouch to a device of the caller's that already published: [vouchedBy],
@@ -26,7 +29,7 @@ abstract interface class KeyService {
   });
 
   /// [ownerId]'s devices in use and, when [readerId] is [ownerId], those waiting for a
-  /// place, the ones removed lately, and the day each was last seen. Throws unless
+  /// place, the ones removed lately, the day each was last seen and its kind. Throws unless
   /// [readerId] shares keys with them.
   Future<CryptoDevices> getDevices({required String readerId, required String ownerId});
 

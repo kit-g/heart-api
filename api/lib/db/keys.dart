@@ -112,6 +112,7 @@ mixin _Keys on _DatabaseBase implements KeyService {
     required String fallbackKey,
     String? signature,
     String? vouchedBy,
+    DeviceKind? kind,
   }) async {
     id = id.toLowerCase();
     // a vouch that doesn't check out, or by a device that isn't the caller's in
@@ -142,6 +143,7 @@ mixin _Keys on _DatabaseBase implements KeyService {
           'fallbackKey': fallbackKey,
           'signature': signature,
           'vouchedBy': vouchedBy,
+          'kind': kind?.value,
         },
       );
       return rows.firstOrNull?.toColumnMap();

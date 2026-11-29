@@ -15,7 +15,10 @@ SELECT pg_advisory_xact_lock(hashtextextended('crypto_devices:' || @userId, 0))
 /// no place left waits for one: known, so it can remove devices and its day counts,
 /// but nothing is sent to it, until it publishes again with room, which gives it a
 /// place. Past as many waiting as there are places, it is no device, and `is_full`
-/// says why. `added` says this statement added it or gave it a place.
+/// says why. `added` says this statement added it or gave it a place. The kind is
+/// what the device said when it was added: anyone signed in can publish an id again,
+/// so a later publish that could change it would let someone holding only the
+/// password rename the owner's devices.
 const _publishDevice =
     '''
 WITH
@@ -29,7 +32,9 @@ _live AS (
     AND removed_at IS NULL
 ),
 _inserted AS (
-  INSERT INTO crypto_devices (id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, waiting)
+  INSERT INTO crypto_devices (
+    id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, waiting, kind
+  )
   SELECT
     @id::uuid,
     @userId,
@@ -38,7 +43,8 @@ _inserted AS (
     @fallbackKey,
     CASE WHEN voucher.id IS NULL OR l.is_full THEN NULL ELSE @signature::text END,
     CASE WHEN l.is_full THEN NULL ELSE voucher.id END,
-    l.is_full
+    l.is_full,
+    @kind
   FROM _live l
   LEFT JOIN crypto_devices voucher
     ON voucher.id = @vouchedBy::uuid
@@ -62,17 +68,17 @@ _placed AS (
   RETURNING *
 )
 SELECT
-  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at,
+  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at, kind,
   false AS removed, false AS is_full, waiting, true AS added
 FROM _inserted
 UNION ALL
 SELECT
-  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at,
+  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at, kind,
   false, false, false, true
 FROM _placed
 UNION ALL
 SELECT
-  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at,
+  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at, kind,
   removed_at IS NOT NULL, false, waiting, false
 FROM crypto_devices
 WHERE id = @id::uuid
@@ -80,7 +86,7 @@ WHERE id = @id::uuid
   AND NOT EXISTS (SELECT 1 FROM _inserted)
   AND NOT EXISTS (SELECT 1 FROM _placed)
 UNION ALL
-SELECT NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, true, false, false
+SELECT NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, true, false, false
 FROM _live
 WHERE is_full
   AND no_room_to_wait
@@ -120,7 +126,8 @@ _vouched AS (
     AND d.removed_at IS NULL
     AND NOT d.waiting
     AND d.vouched_by IS NULL
-  RETURNING d.id, d.user_id, d.identity_key, d.signing_key, d.fallback_key, d.signature, d.vouched_by, d.created_at
+  RETURNING
+    d.id, d.user_id, d.identity_key, d.signing_key, d.fallback_key, d.signature, d.vouched_by, d.created_at, d.kind
 )
 SELECT
   EXISTS (SELECT 1 FROM _device) AS owned,
@@ -133,7 +140,8 @@ SELECT
   coalesce(v.fallback_key, d.fallback_key) AS fallback_key,
   coalesce(v.signature, d.signature) AS signature,
   coalesce(v.vouched_by, d.vouched_by) AS vouched_by,
-  coalesce(v.created_at, d.created_at) AS created_at
+  coalesce(v.created_at, d.created_at) AS created_at,
+  coalesce(v.kind, d.kind) AS kind
 FROM (SELECT 1) one
 LEFT JOIN _vouched v ON true
 LEFT JOIN crypto_devices d ON d.id = (SELECT id FROM _device)
@@ -141,9 +149,9 @@ LEFT JOIN crypto_devices d ON d.id = (SELECT id FROM _device)
 
 /// The devices in use, and for the owner alone, those waiting for a place, the latest
 /// of those removed lately, so a device or a removal they didn't make shows on their
-/// other devices, and the day each was last seen. Removing is open to any device of
-/// the account's, so the removed ones are capped, or a script adding and removing
-/// devices would make the list as long as it liked.
+/// other devices, the day each was last seen and its kind. Removing is open to any
+/// device of the account's, so the removed ones are capped, or a script adding and
+/// removing devices would make the list as long as it liked.
 const _listDevices =
     '''
 WITH _status AS (
@@ -153,7 +161,8 @@ SELECT
   s.forbidden,
   d.id, d.user_id, d.identity_key, d.signing_key, d.fallback_key, d.signature, d.vouched_by, d.created_at,
   d.removed_at, d.removed_by, d.waiting,
-  CASE WHEN @readerId = @ownerId THEN (d.seen_at AT TIME ZONE 'UTC')::date END AS seen_on
+  CASE WHEN @readerId = @ownerId THEN (d.seen_at AT TIME ZONE 'UTC')::date END AS seen_on,
+  CASE WHEN @readerId = @ownerId THEN d.kind END AS kind
 FROM _status s
 LEFT JOIN LATERAL (
   (

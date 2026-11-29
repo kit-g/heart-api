@@ -2,7 +2,8 @@ part of 'inputs.dart';
 
 const _maxPublicKey = 128;
 
-/// `POST /keys/devices`.
+/// `POST /keys/devices`. `kind` is optional, and one of a few words: a build from
+/// before it says none, and nothing finer than the kind may arrive.
 class DevicePublishIn {
   final String id;
   final String identityKey;
@@ -10,6 +11,7 @@ class DevicePublishIn {
   final String fallbackKey;
   final String? signature;
   final String? vouchedBy;
+  final DeviceKind? kind;
 
   const new _({
     required this.id,
@@ -18,6 +20,7 @@ class DevicePublishIn {
     required this.fallbackKey,
     this.signature,
     this.vouchedBy,
+    this.kind,
   });
 
   static Future<DevicePublishIn> fromRequest(Request req) async {
@@ -38,8 +41,21 @@ class DevicePublishIn {
       fallbackKey: json.string('fallbackKey', maxLength: _maxPublicKey),
       signature: signature,
       vouchedBy: vouchedBy,
+      kind: switch (json['kind']) {
+        null => null,
+        final String kind => switch (DeviceKind.tryParse(kind)) {
+          final kind? => kind,
+          null => throw _unknownKind,
+        },
+        _ => throw _unknownKind,
+      },
     );
   }
+
+  static final _unknownKind = BadRequest(
+    code: 'unknown_device_kind',
+    reason: 'kind must be one of ${DeviceKind.values.map((kind) => kind.value).join(', ')}',
+  );
 }
 
 /// `PUT /keys/devices/:deviceId/fallback` — `{key}`.
