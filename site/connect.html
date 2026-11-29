@@ -21,7 +21,8 @@
     <script src="assets/site.js"></script>
     <!-- The environment's Firebase web config and API address, deployed per environment by scripts/site.sh. -->
     <script src="assets/connect-config.js"></script>
-    <script type="module" src="assets/connect.js"></script>
+    <!-- The query changes with the lines below, so a cached script never meets markup it predates. -->
+    <script type="module" src="assets/connect.js?v=2"></script>
 </head>
 <body class="bg-ground text-ink font-text min-h-screen flex flex-col overflow-x-hidden selection:bg-accent selection:text-on-accent">
 <!-- Navbar -->
