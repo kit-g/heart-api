@@ -93,6 +93,8 @@ Certificates are `modules/certificate`: the request, its validation records in t
 
 Each account owns the DNS for its environment, in `environments/<env>/dns.tf`. Prod holds the apex zone `heart-of.me`: its names, the domain's mail, and the NS delegation of `dev.heart-of.me`. Dev holds that zone, with every dev name under it (`api.dev.heart-of.me`, `media.dev.heart-of.me`, `www.dev.heart-of.me`). Alias records point at the stack outputs (`module.cdn.web_distribution`, `module.api.custom_domain`, …) directly, so no distribution name is copied between roots. The design and the move are `docs/2026-10-08.dns-split.md`.
 
+Renaming the media host leaves the exercise library's stored links on the old name. `scripts/restamp_media.py` moves them, and its docstring has the run.
+
 ## State
 
 Backend is S3 (`583168578067-ca-central-1-tfstate`) with DynamoDB locking (`tfstate-locks`). One state file per stack/env: `heart/<env-or-stack>/terraform.tfstate` (e.g. `heart/dev/terraform.tfstate`, `heart/prod/terraform.tfstate`, `heart/global/terraform.tfstate`).
