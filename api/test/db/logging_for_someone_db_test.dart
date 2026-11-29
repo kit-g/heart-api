@@ -100,7 +100,6 @@ void main() {
     expect(exercise.id, isNot(custom));
     final owner = await h.exec('SELECT user_id FROM exercises WHERE id = @id::uuid', {'id': exercise.id});
     expect(owner.first[0], student);
-    await h.exec('DELETE FROM workouts WHERE user_id = @s', {'s': student});
   });
 
   group('an id already there', () {

@@ -36,13 +36,7 @@ void main() {
     );
   });
 
-  tearDownAll(() async {
-    // an own exercise can't go while a workout or a template still names it,
-    // and the profile's delete would take it first
-    await h.exec('DELETE FROM workouts WHERE user_id = @u', {'u': userId});
-    await h.exec('DELETE FROM templates WHERE user_id = @u', {'u': userId});
-    await h.teardownDatabase();
-  });
+  tearDownAll(h.teardownDatabase);
 
   WorkoutRequest workout() {
     return WorkoutRequest(

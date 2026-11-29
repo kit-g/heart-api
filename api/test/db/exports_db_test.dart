@@ -16,8 +16,6 @@ import 'db_test_utility.dart';
 ///   dart test --run-skipped -t db
 void main() {
   final h = _Harness();
-  final profiles = <String>[];
-
   late String bench;
   late String custom;
   late String ruck;
@@ -31,11 +29,7 @@ void main() {
       '2023-01-15 17:35:12,"Push, heavy",1h 10m,"$custom",1,25.5,12,0,0,,"felt ""strong""",\n'
       '2023-01-17 08:00:00,Morning Run,45min,"$ruck",1,0,0,5.2,1800,,,\n';
 
-  Future<String> profile() async {
-    final id = await h.seedProfile();
-    profiles.add(id);
-    return id;
-  }
+  Future<String> profile() => h.seedProfile();
 
   Future<List<Workout>> everything(String userId) async {
     final all = <Workout>[];
@@ -82,12 +76,7 @@ void main() {
     await h.seedGlobalExercise(name: bench);
   });
 
-  tearDownAll(() async {
-    // workout_exercises.exercise_id is RESTRICT: drop the workouts before the
-    // profile cascade tries to take the custom exercises with it.
-    await h.exec('DELETE FROM workouts WHERE user_id = ANY(@ids)', {'ids': profiles});
-    await h.teardownDatabase();
-  });
+  tearDownAll(h.teardownDatabase);
 
   test('an export imports back into the same history', () async {
     final original = await profile();

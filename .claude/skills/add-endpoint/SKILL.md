@@ -46,11 +46,7 @@ The API wires a route across ~8 files. Miss one and it fails late (compile error
 
 11. **DB integration test** (whenever you add or change a query — required for anything non-trivial: CTEs, pagination, cursor logic, multi-table writes) — `api/test/db/<domain>_db_test.dart`, tagged `@Tags(['db'])`, extending `DatabaseTestBase` (`test/db/db_test_utility.dart`, which connects via `PG*` env vars). Seed prerequisites with raw SQL, call the real `db.<method>(...)`, assert on the returned model / `Page` (`hasMore`, and the next-page cursor by paginating with a `limit` and passing the returned cursor back). Clean up in `tearDownAll` — deleting the seeded profiles cascades to everything owned. `dart_test.yaml` skips the `db` tag so the default (DB-less) `dart test` stays green.
 
-    **The cascade teardown breaks on user-owned exercises.** `template_exercises.exercise_id` (and `workout_exercises.exercise_id`) is **RESTRICT**, not CASCADE. Deleting a seeded profile cascades to its templates *and* its exercises, and if a `template_exercises` row still references one, the whole `tearDownAll` throws — failing the run after every test passed. Every existing test dodges this by seeding **global** exercises (`seedGlobalExercise`, `user_id IS NULL`), which are deleted separately after the profiles, so the trap stays invisible until you seed a user-owned one. If your case needs a user-owned exercise in a template (e.g. exercising a copy-on-share branch), delete the templates yourself at the end of the test:
-
-    ```dart
-    await h.exec('DELETE FROM templates WHERE user_id = ANY(@ids)', {'ids': [coach, student]});
-    ```
+    **User-owned exercises no longer break the cascade teardown.** `template_exercises.exercise_id` and `workout_exercises.exercise_id` refuse to let a held exercise go, and a profile's exercises cascade with it, so deleting a profile used to fail whenever a template or workout still held one of its exercises. Deleting a profile now leaves those two checks for commit (`_defer_exercise_checks`), by when the same delete has taken the templates and workouts, so a seeded profile goes whatever it owns and a test needs no hand-clearing. An exercise held by **another** account's template or workout still refuses, at commit.
 
     Related: a **global** exercise resolves by name for the target user rather than being copied, so a test aiming at a copy-into-library branch must seed the source as **coach-owned** or the branch never runs and the assertion silently tests nothing.
 

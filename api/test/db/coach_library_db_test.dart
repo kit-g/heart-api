@@ -334,11 +334,6 @@ void main() {
         's': read.sessions,
       });
       expect(assigned.single[0], coach);
-
-      // cleared by hand: a seeded student's custom exercise holds up the cascade
-      await h.exec('DELETE FROM templates WHERE user_id = ANY(@ids)', {
-        'ids': [one, two, coach],
-      });
     });
 
     test('sending what they hold answers that copy', () async {
@@ -347,7 +342,6 @@ void main() {
       final first = await send(coach, id, connection);
       final again = await send(coach, id, connection);
       expect(again.programId, first.programId);
-      await h.exec('DELETE FROM templates WHERE user_id = @s', {'s': student});
     });
 
     test('a student at their limit is told as not delivered, not an error', () async {
