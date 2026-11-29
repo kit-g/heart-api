@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(41);
+SELECT plan(42);
 
 SELECT has_table('public'::name, 'goals'::name);
 
@@ -215,6 +215,8 @@ SELECT throws_ok(
                NULL,
                'a pattern key is snake_case'
        );
+
+SELECT has_index('public'::name, 'goals'::name, 'goals_user_id_idx'::name);
 
 SELECT * FROM finish();
 

@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(21);
+SELECT plan(22);
 
 SELECT has_table('public'::name, 'template_exercises'::name);
 
@@ -38,6 +38,7 @@ SELECT fk_ok('public', 'template_exercises', 'template_id', 'public', 'templates
 SELECT fk_ok('public', 'template_exercises', 'exercise_id', 'public', 'exercises', 'id');
 
 SELECT has_index('public'::name, 'template_exercises'::name, 'template_exercises_template_id_idx'::name);
+SELECT has_index('public'::name, 'template_exercises'::name, 'template_exercises_exercise_id_idx'::name);
 
 SELECT col_type_is('public'::name, 'template_exercises'::name, 'rest'::name, 'integer'::name);
 SELECT col_type_is('public'::name, 'template_exercises'::name, 'superset'::name, 'smallint'::name);

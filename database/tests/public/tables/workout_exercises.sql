@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(25);
 
 SELECT has_table('public'::name, 'workout_exercises'::name);
 
@@ -40,6 +40,7 @@ SELECT fk_ok('public', 'workout_exercises', 'workout_id', 'public', 'workouts', 
 SELECT fk_ok('public', 'workout_exercises', 'exercise_id', 'public', 'exercises', 'id');
 
 SELECT has_index('public'::name, 'workout_exercises'::name, 'workout_exercises_workout_id_idx'::name);
+SELECT has_index('public'::name, 'workout_exercises'::name, 'workout_exercises_exercise_id_idx'::name);
 
 -- fixtures for the CHECK-constraint assertions below
 DO

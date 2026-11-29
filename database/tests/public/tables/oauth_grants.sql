@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(23);
+SELECT plan(24);
 
 SELECT has_table('public'::name, 'oauth_grants'::name);
 
@@ -45,6 +45,7 @@ SELECT col_default_is('public', 'oauth_grants', 'created_at', 'now()', 'created_
 SELECT fk_ok('public', 'oauth_grants', 'user_id', 'public', 'profiles', 'id');
 
 SELECT has_index('public'::name, 'oauth_grants'::name, 'oauth_grants_live_idx'::name);
+SELECT has_index('public'::name, 'oauth_grants'::name, 'oauth_grants_user_idx'::name);
 SELECT index_is_unique('public'::name, 'oauth_grants'::name, 'oauth_grants_live_idx'::name);
 
 SELECT * FROM finish();
