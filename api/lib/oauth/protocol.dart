@@ -21,7 +21,12 @@ enum Scope {
 
   /// The MCP server's template writes: creating templates and folders, and
   /// replacing a template.
-  writeTemplates('write:templates', writes: true);
+  writeTemplates('write:templates', writes: true),
+
+  /// The MCP server's workout write: logging a finished workout. Apart from
+  /// [writeTemplates], so a user can let an assistant build templates and
+  /// keep it out of their history.
+  writeWorkouts('write:workouts', writes: true);
 
   final String value;
 
