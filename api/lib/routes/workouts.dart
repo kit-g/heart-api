@@ -21,9 +21,10 @@ final _logger = logging.Logger('Workouts');
 Future<Paginated<Workout>> getTargetUserWorkouts(Request request) =>
     getTargetUserWorkoutsFor(request, request.rawPathParameters[#targetUserId]!);
 
-Future<Paginated<Workout>> getTargetUserWorkoutsFor(Request request, String targetUserId) async {
-  final query = PageQuery.fromRequest(request);
-  final page = await request.workoutsService.getWorkouts(
+/// [page] is the page to answer, when it isn't the one the request's own query names.
+Future<Paginated<Workout>> getTargetUserWorkoutsFor(Request request, String targetUserId, {PageQuery? page}) async {
+  final query = page ?? PageQuery.fromRequest(request);
+  final workouts = await request.workoutsService.getWorkouts(
     userId: request.userId,
     targetUserId: targetUserId,
     limit: query.limit,
@@ -31,7 +32,7 @@ Future<Paginated<Workout>> getTargetUserWorkoutsFor(Request request, String targ
     imageUrl: request.config.cdnAssetUrl,
     locale: request.contentLocale,
   );
-  return Paginated<Workout>.from(page, itemsKey: 'workouts', cursorOf: (w) => w.id);
+  return Paginated<Workout>.from(workouts, itemsKey: 'workouts', cursorOf: (w) => w.id);
 }
 
 Future<Paginated<HiddenWorkout>> getHiddenWorkouts(Request request) async {

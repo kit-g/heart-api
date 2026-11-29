@@ -4,6 +4,9 @@ import 'package:heart/middleware/database.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/pagination.dart';
 import 'package:heart/models/roster.dart';
+import 'package:heart/routes/program_changes.dart' show getCopiesFor;
+import 'package:heart/routes/skips.dart' show getTargetUserSkipsFor;
+import 'package:heart/routes/workouts.dart' show getTargetUserWorkoutsFor;
 import 'package:heart_models/heart_models.dart';
 import 'package:logging/logging.dart' as logging;
 import 'package:relic/relic.dart';
@@ -97,4 +100,19 @@ Future<Paginated<CoachFeedItem>> getCoachFeed(Request req) async {
   if (query.cursor == null) await refreshRoster(req);
   final page = await req.rosterService.getCoachFeed(coachId: req.userId, cursor: query.cursor, limit: query.limit);
   return Paginated<CoachFeedItem>.from(page, itemsKey: 'items', cursorOf: (item) => item.cursor!);
+}
+
+/// A client's recent workouts, the programs their coach sent them and their skips,
+/// in one read instead of three.
+Future<ClientRecord> getClientRecord(Request req) => getClientRecordFor(req, req.rawPathParameters[#targetUserId]!);
+
+/// Each part is its own route's handler, so it is read under that route's rules and
+/// can't drift from it. The skips read answers a coach alone and goes first, so
+/// anyone else is refused, with its refusal, before anything is read.
+Future<ClientRecord> getClientRecordFor(Request req, String studentId) async {
+  final page = PageQuery.first(req);
+  final skips = await getTargetUserSkipsFor(req, studentId, page: page);
+  final workouts = await getTargetUserWorkoutsFor(req, studentId, page: page);
+  final programs = await getCopiesFor(req, studentId);
+  return ClientRecord(workouts: workouts, programs: programs, skips: skips);
 }

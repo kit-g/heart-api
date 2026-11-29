@@ -129,12 +129,11 @@ Future<void> _assertCanWrite(Request req, String student, String programId) asyn
   if (!access.writable) throw const Forbidden(reason: 'You can no longer change this program.');
 }
 
-Future<ProgramsResponse> getCopies(Request req) async {
+Future<ProgramsResponse> getCopies(Request req) => getCopiesFor(req, req.rawPathParameters[#targetUserId]!);
+
+Future<ProgramsResponse> getCopiesFor(Request req, String studentId) async {
   return ProgramsResponse(
-    programs: await req.programChangeService.getCopies(
-      coachId: req.userId,
-      studentId: req.rawPathParameters[#targetUserId]!,
-    ),
+    programs: await req.programChangeService.getCopies(coachId: req.userId, studentId: studentId),
   );
 }
 

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:heart/models/errors.dart';
 import 'package:heart_models/heart_models.dart';
 import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
@@ -193,4 +194,156 @@ void main() {
       expect((jsonDecode(res.body) as Map)['cursor'], cursor);
     });
   }
+
+  group('GET /accounts/:id/record', () {
+    Workout workout(String id) {
+      return Workout.fromRow({
+        'id': id,
+        'name': 'Push',
+        'started_at': DateTime.utc(2026, 11, 20),
+        'completed_at': null,
+        'exercises': const [],
+        'images': null,
+      }, imageUrl: (key) => key);
+    }
+
+    void stub({
+      Page<Workout> workouts = const Page(items: [], hasMore: false),
+      Page<TrainingSkip> skips = const Page(items: [], hasMore: false),
+    }) {
+      when(
+        app.db.getWorkouts(
+          userId: anyNamed('userId'),
+          targetUserId: anyNamed('targetUserId'),
+          imageUrl: anyNamed('imageUrl'),
+          cursor: anyNamed('cursor'),
+          limit: anyNamed('limit'),
+          locale: anyNamed('locale'),
+        ),
+      ).thenAnswer((_) async => workouts);
+      when(
+        app.db.getCopies(coachId: anyNamed('coachId'), studentId: anyNamed('studentId')),
+      ).thenAnswer((_) async => [Program(id: one, name: 'Plan')]);
+      when(
+        app.db.getTargetSkips(
+          requesterId: anyNamed('requesterId'),
+          targetUserId: anyNamed('targetUserId'),
+          cursor: anyNamed('cursor'),
+          limit: anyNamed('limit'),
+        ),
+      ).thenAnswer((_) async => skips);
+    }
+
+    test('answers each part as its own read does, each list from its start', () async {
+      stub(
+        workouts: Page(items: [workout('w-2'), workout('w-1')], hasMore: true),
+        skips: Page(
+          items: [TrainingSkip(id: two, at: DateTime.utc(2026, 11, 21))],
+          hasMore: false,
+        ),
+      );
+
+      final res = await app.send('GET', '/accounts/student-1/record?limit=2');
+
+      expect(res.status, 200);
+      final body = jsonDecode(res.body) as Map;
+      expect(body.keys, ['workouts', 'programs', 'skips']);
+      final separately = [
+        for (final part in ['workouts', 'programs', 'skips'])
+          jsonDecode((await app.send('GET', '/accounts/student-1/$part?limit=2')).body),
+      ];
+      expect([body['workouts'], body['programs'], body['skips']], separately);
+      expect(((body['workouts'] as Map)['workouts'] as List).map((each) => (each as Map)['id']), ['w-2', 'w-1']);
+      expect((body['workouts'] as Map)['cursor'], 'w-1', reason: 'the next page comes from the workouts\' own read');
+      expect((body['skips'] as Map).containsKey('cursor'), isFalse);
+      expect(((body['programs'] as Map)['programs'] as List).single, containsPair('id', one));
+
+      // once for the record and once for the read beside it
+      verify(
+        app.db.getWorkouts(
+          userId: 'u1',
+          targetUserId: 'student-1',
+          imageUrl: anyNamed('imageUrl'),
+          cursor: null,
+          limit: 2,
+          locale: anyNamed('locale'),
+        ),
+      ).called(2);
+      verify(app.db.getTargetSkips(requesterId: 'u1', targetUserId: 'student-1', cursor: null, limit: 2)).called(2);
+      verify(app.db.getCopies(coachId: 'u1', studentId: 'student-1')).called(2);
+    });
+
+    test('a page is thirty of each unless it says, and at most a hundred', () async {
+      stub();
+      for (final (query, limit) in [('', 30), ('?limit=999', 100)]) {
+        expect((await app.send('GET', '/accounts/student-1/record$query')).status, 200);
+        verify(
+          app.db.getWorkouts(
+            userId: anyNamed('userId'),
+            targetUserId: anyNamed('targetUserId'),
+            imageUrl: anyNamed('imageUrl'),
+            cursor: null,
+            limit: limit,
+            locale: anyNamed('locale'),
+          ),
+        ).called(1);
+        verify(
+          app.db.getTargetSkips(requesterId: 'u1', targetUserId: 'student-1', cursor: null, limit: limit),
+        ).called(1);
+      }
+    });
+
+    test('a cursor is refused, since it would be one list\'s alone', () async {
+      stub();
+      final res = await app.send('GET', '/accounts/student-1/record?cursor=w-9');
+      expect((res.status, (jsonDecode(res.body) as Map)['code']), (400, 'no_cursor'));
+      verifyZeroInteractions(app.db);
+    });
+
+    test('a part the caller may not read refuses the whole', () async {
+      stub();
+      when(
+        app.db.getTargetSkips(
+          requesterId: anyNamed('requesterId'),
+          targetUserId: anyNamed('targetUserId'),
+          cursor: anyNamed('cursor'),
+          limit: anyNamed('limit'),
+        ),
+      ).thenThrow(const Forbidden(reason: 'You do not have permission to view these skips.'));
+
+      final res = await app.send('GET', '/accounts/student-1/record');
+
+      final body = jsonDecode(res.body) as Map;
+      expect((res.status, body['code']), (403, 'forbidden'));
+      expect(body['reason'], contains('skips'));
+      // the skips read is the one that answers a coach alone, so it goes first
+      verifyNever(
+        app.db.getWorkouts(
+          userId: anyNamed('userId'),
+          targetUserId: anyNamed('targetUserId'),
+          imageUrl: anyNamed('imageUrl'),
+          cursor: anyNamed('cursor'),
+          limit: anyNamed('limit'),
+          locale: anyNamed('locale'),
+        ),
+      );
+      verifyNever(app.db.getCopies(coachId: anyNamed('coachId'), studentId: anyNamed('studentId')));
+    });
+
+    test('a later part refused refuses the whole too', () async {
+      stub();
+      when(
+        app.db.getWorkouts(
+          userId: anyNamed('userId'),
+          targetUserId: anyNamed('targetUserId'),
+          imageUrl: anyNamed('imageUrl'),
+          cursor: anyNamed('cursor'),
+          limit: anyNamed('limit'),
+          locale: anyNamed('locale'),
+        ),
+      ).thenThrow(const Forbidden(reason: 'no'));
+
+      expect((await app.send('GET', '/accounts/student-1/record')).status, 403);
+    });
+  });
 }

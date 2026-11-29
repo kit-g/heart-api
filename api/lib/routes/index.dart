@@ -56,6 +56,7 @@ final routes = <(String, Method), ModelHandler>{
   ('/accounts/:targetUserId/workouts/:workoutId/plan', .put): changes.savePlanFor,
   ('/accounts/:targetUserId/goals', .get): goals.getTargetUserGoals,
   ('/accounts/:targetUserId/skips', .get): skips.getTargetUserSkips,
+  ('/accounts/:targetUserId/record', .get): roster.getClientRecord,
   ('/accounts/:targetUserId/workouts/:workoutId', .get): workouts.getTargetUserWorkout,
   ('/accounts/:targetUserId/templates/:templateId', .post): templates.assignTemplateToUser,
   ('/accounts/:targetUserId/folders/:folderId', .post): folders.assignFolderToUser,
