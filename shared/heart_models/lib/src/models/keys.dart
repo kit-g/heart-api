@@ -1,6 +1,36 @@
 import 'misc.dart';
 import 'tolerant.dart';
 
+/// What kind of device one is, as it said itself when it published. Nothing finer:
+/// no model, and no name its owner typed.
+enum DeviceKind {
+  iphone('iphone'),
+  ipad('ipad'),
+  androidPhone('android_phone'),
+  androidTablet('android_tablet'),
+  ;
+
+  final String value;
+
+  new(this.value);
+
+  /// Strict: a word that names no kind throws.
+  factory fromString(String value) {
+    return switch (tryParse(value)) {
+      final kind? => kind,
+      null => throw ArgumentError('unknown device kind: $value'),
+    };
+  }
+
+  /// A kind this build doesn't know, or none, reads as none.
+  static DeviceKind? tryParse(Object? value) {
+    for (final kind in values) {
+      if (kind.value == value) return kind;
+    }
+    return null;
+  }
+}
+
 /// A device's public keys, which is all the server ever holds of its encryption.
 abstract interface class CryptoDevice implements Model {
   String get id;
@@ -36,6 +66,10 @@ abstract interface class CryptoDevice implements Model {
   /// The day, in UTC, it last reached the server; only on the owner's own list.
   DateTime? get lastSeenOn;
 
+  /// What kind of device it is; only on the owner's own devices, and null for one
+  /// that never said, or said a kind this build doesn't know.
+  DeviceKind? get kind;
+
   factory({
     required String id,
     required String userId,
@@ -50,6 +84,7 @@ abstract interface class CryptoDevice implements Model {
     DateTime? removedAt,
     String? removedBy,
     DateTime? lastSeenOn,
+    DeviceKind? kind,
   }) = _CryptoDevice.new;
 
   factory fromRow(Map row) {
@@ -70,6 +105,7 @@ abstract interface class CryptoDevice implements Model {
         final DateTime on => DateTime.utc(on.year, on.month, on.day),
         _ => null,
       },
+      kind: DeviceKind.tryParse(row['kind']),
     );
   }
 
@@ -96,6 +132,7 @@ abstract interface class CryptoDevice implements Model {
         },
         _ => null,
       },
+      kind: DeviceKind.tryParse(json['kind']),
     );
   }
 }
@@ -127,6 +164,8 @@ class _CryptoDevice implements CryptoDevice {
   final String? removedBy;
   @override
   final DateTime? lastSeenOn;
+  @override
+  final DeviceKind? kind;
 
   const new({
     required this.id,
@@ -142,6 +181,7 @@ class _CryptoDevice implements CryptoDevice {
     this.removedAt,
     this.removedBy,
     this.lastSeenOn,
+    this.kind,
   });
 
   @override
@@ -160,6 +200,7 @@ class _CryptoDevice implements CryptoDevice {
       'removedAt': ?removedAt?.toIso8601String(),
       'removedBy': ?removedBy,
       'lastSeenOn': ?lastSeenOn?.toYmd(),
+      'kind': ?kind?.value,
     };
   }
 }

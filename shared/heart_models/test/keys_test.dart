@@ -61,6 +61,27 @@ void main() {
       expect(read.waiting.single.lastSeenOn, isNull);
     });
 
+    test('a device says what kind it is, and one this build does not know reads as none', () {
+      final tablet = CryptoDevice.fromRow({...row, 'kind': 'android_tablet'});
+      expect(tablet.kind, DeviceKind.androidTablet);
+      expect(wire(tablet)['kind'], 'android_tablet');
+      expect(CryptoDevice.fromJson(wire(tablet)).kind, DeviceKind.androidTablet);
+
+      expect(wire(CryptoDevice.fromRow(row)), isNot(contains('kind')));
+      expect(CryptoDevice.fromJson(wire(CryptoDevice.fromRow(row))).kind, isNull);
+
+      final newer = CryptoDevices.fromJson({
+        'devices': [
+          {...wire(tablet), 'kind': 'watch'},
+        ],
+      });
+      expect((newer.devices.single.id, newer.devices.single.kind), ('d1', null));
+
+      expect(DeviceKind.values.map((kind) => kind.value), ['iphone', 'ipad', 'android_phone', 'android_tablet']);
+      expect(DeviceKind.fromString('ipad'), DeviceKind.ipad);
+      expect(() => DeviceKind.fromString('iPad'), throwsArgumentError);
+    });
+
     test('CryptoDevices carries the removed ones apart, saying when and by which device', () {
       final gone = CryptoDevice.fromRow({...row, 'id': 'd3', 'removed_at': at, 'removed_by': 'd1'});
       final listed = CryptoDevices([CryptoDevice.fromRow(row)], removed: [gone]);

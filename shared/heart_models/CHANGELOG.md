@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.68.0
+
+A device says what kind it is (heart-api#500, heart-of-yours#785).
+
+- Added: `DeviceKind` (`iphone`, `ipad`, `androidPhone`, `androidTablet`), whose `value` is the word
+  on the wire (`android_phone`). `fromString` throws on any other word; `tryParse` reads one as null.
+- Added: `CryptoDevice.kind`, null for a device that never said, and for a kind this build doesn't
+  know: the device is still read.
+- Changed: `KeyService.publishDevice` takes an optional `kind`.
+
 ## 2.67.0
 
 A rule that grows the weight by effort (heart-api#495).
