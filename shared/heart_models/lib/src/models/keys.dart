@@ -310,6 +310,56 @@ class _QueuedItem implements QueuedItem {
   }
 }
 
+/// A sealed item on its way to one device, as a device hands several over at once.
+typedef OutgoingItem = ({String id, String recipientDeviceId, String kind, String content});
+
+/// What became of one item handed over among several.
+class EnqueuedItem implements Model {
+  /// The recipient isn't a device the sender may reach: removed, waiting for a place,
+  /// or of someone they don't share keys with.
+  static const forbidden = 'forbidden';
+
+  /// The id names an item between two other devices.
+  static const idTaken = 'id_taken';
+
+  /// Too much from this device already waits for that one.
+  static const queueFull = 'queue_full';
+
+  final String id;
+
+  /// Why it wasn't taken, as an error's `code` says it; null when it was, or had
+  /// arrived before.
+  final String? refused;
+
+  const new(this.id, {this.refused});
+
+  bool get queued => refused == null;
+
+  factory fromJson(Map json) => EnqueuedItem(json['id'] as String, refused: json['code'] as String?);
+
+  @override
+  Map<String, dynamic> toMap() => {'id': id, 'queued': queued, 'code': ?refused};
+}
+
+/// What became of each item handed over at once, in the order they were given.
+class EnqueuedItems implements Model {
+  final List<EnqueuedItem> items;
+
+  const new(this.items);
+
+  /// The ones that weren't taken.
+  Iterable<EnqueuedItem> get refused => items.where((item) => !item.queued);
+
+  factory fromJson(Map json) => EnqueuedItems([
+    for (final item in json['items'] as List) EnqueuedItem.fromJson(item as Map),
+  ]);
+
+  @override
+  Map<String, dynamic> toMap() => {
+    'items': [for (final item in items) item.toMap()],
+  };
+}
+
 /// How many single-use keys a device holds.
 class OneTimeKeyCount implements Model {
   final int count;

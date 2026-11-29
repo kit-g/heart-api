@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.69.0
+
+Several sealed items in one request (heart-api#497, heart-of-yours#778).
+
+- Added: `EnqueuedItems` and `EnqueuedItem`, what `POST /keys/queue/batch` answers: each item's
+  `id`, whether it was `queued`, and `refused`, the wire's `code`, when it wasn't. The codes it can
+  be are constants on `EnqueuedItem`; one a build doesn't know still reads as a refusal.
+- Added: `OutgoingItem`, an item on its way to one device, and `KeyService.enqueueAll`.
+
 ## 2.68.0
 
 A device says what kind it is (heart-api#500, heart-of-yours#785).

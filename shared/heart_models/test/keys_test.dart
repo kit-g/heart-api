@@ -107,6 +107,34 @@ void main() {
 
     test('QueuedItems round-trips', () => expectRoundTrip(QueuedItems([item]), QueuedItems.fromJson));
 
+    test('EnqueuedItems says which of several items were taken, and why the others were not', () {
+      const answered = EnqueuedItems([
+        EnqueuedItem('q1'),
+        EnqueuedItem('q2', refused: EnqueuedItem.forbidden),
+        EnqueuedItem('q3', refused: EnqueuedItem.queueFull),
+      ]);
+      expect(wire(answered), {
+        'items': [
+          {'id': 'q1', 'queued': true},
+          {'id': 'q2', 'queued': false, 'code': 'forbidden'},
+          {'id': 'q3', 'queued': false, 'code': 'queue_full'},
+        ],
+      });
+
+      final read = EnqueuedItems.fromJson(wire(answered));
+      expect(read.items.map((item) => (item.id, item.queued, item.refused)), [
+        ('q1', true, null),
+        ('q2', false, 'forbidden'),
+        ('q3', false, 'queue_full'),
+      ]);
+      expect(read.refused.map((item) => item.id), ['q2', 'q3']);
+      expect(
+        EnqueuedItem.fromJson({'id': 'q4', 'queued': false, 'code': 'something_new'}).queued,
+        isFalse,
+        reason: 'a reason this build does not know is still a refusal',
+      );
+    });
+
     test('a queued item names the account that sent it', () {
       expect(item.senderUserId, 'u2');
       expect(item.toMap()['senderUserId'], 'u2');
