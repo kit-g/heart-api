@@ -76,6 +76,17 @@ abstract interface class KeyService {
     required String content,
   });
 
+  /// Sends several sealed items from one device of the caller's, each to its own
+  /// device, in the order given. Each is taken or refused on its own, and the answer
+  /// says which, in that order: `refused` is null for one that was taken or had
+  /// already arrived, and `notify` is as [enqueue] answers it. Throws only for the
+  /// sending device: one that isn't the caller's, or waits for a place.
+  Future<List<({String id, String? refused, String? notify})>> enqueueAll({
+    required String userId,
+    required String senderDeviceId,
+    required List<OutgoingItem> items,
+  });
+
   /// What waits for a device of the caller's, oldest first.
   Future<List<QueuedItem>> getQueue({required String userId, required String deviceId, int limit = 100});
 

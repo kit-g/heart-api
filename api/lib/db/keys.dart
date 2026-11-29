@@ -82,6 +82,21 @@ extension on _Signer {
   }
 }
 
+extension on Map<String, dynamic> {
+  /// Why a row of `_enqueueAll` wasn't queued, as [EnqueuedItem] names it; null for
+  /// one that was, or had arrived before. Who may reach the device comes first, so a
+  /// stranger learns nothing of an id.
+  String? get refusal {
+    return switch (this) {
+      {'forbidden': true} => EnqueuedItem.forbidden,
+      {'taken': true} => EnqueuedItem.idTaken,
+      {'seen': true} => null,
+      {'is_full': true} => EnqueuedItem.queueFull,
+      _ => null,
+    };
+  }
+}
+
 extension on String {
   /// The bytes of base64, padded or not, standard or URL-safe; null if it isn't.
   List<int>? get bytes {
@@ -408,26 +423,55 @@ mixin _Keys on _DatabaseBase implements KeyService {
     required String kind,
     required String content,
   }) async {
-    final rows = await _pool.execute(
-      _enqueue.toSql(),
+    final rows = await _enqueued(
+      userId: userId,
+      senderDeviceId: senderDeviceId,
+      items: [(id: id, recipientDeviceId: recipientDeviceId, kind: kind, content: content)],
+    );
+    final row = rows.single;
+    return switch (row.refusal) {
+      EnqueuedItem.forbidden => throw const Forbidden(reason: 'You do not have permission to reach this device.'),
+      EnqueuedItem.idTaken => throw _idTaken,
+      EnqueuedItem.queueFull => throw const BadRequest(code: 'queue_full', reason: 'this device has too much waiting'),
+      _ => (delivered: row['inserted'] == true, notify: row['notify'] as String?),
+    };
+  }
+
+  @override
+  Future<List<({String id, String? refused, String? notify})>> enqueueAll({
+    required String userId,
+    required String senderDeviceId,
+    required List<OutgoingItem> items,
+  }) async {
+    final rows = await _enqueued(userId: userId, senderDeviceId: senderDeviceId, items: items);
+    return [
+      for (final row in rows) (id: '${row['id']}', refused: row.refusal, notify: row['notify'] as String?),
+    ];
+  }
+
+  /// One row for each of [items], in their order, unless the sending device can't
+  /// send at all, which throws for them all.
+  Future<List<Map<String, dynamic>>> _enqueued({
+    required String userId,
+    required String senderDeviceId,
+    required List<OutgoingItem> items,
+  }) async {
+    final result = await _pool.execute(
+      _enqueueAll.toSql(),
       parameters: {
         'userId': userId,
-        'id': id,
-        'recipientDeviceId': recipientDeviceId,
         'senderDeviceId': senderDeviceId,
-        'kind': kind,
-        'content': content,
+        'items': jsonEncode([
+          for (final item in items)
+            {'id': item.id, 'recipientDeviceId': item.recipientDeviceId, 'kind': item.kind, 'content': item.content},
+        ]),
       },
     );
-    final row = rows.first.toColumnMap();
-    return switch (row) {
+    final rows = [for (final row in result) row.toColumnMap()];
+    return switch (rows.firstOrNull) {
       {'sender_owned': false} => throw NotFound(type: 'Device', id: senderDeviceId),
       {'sender_waiting': true} => throw _waiting,
-      {'forbidden': true} => throw const Forbidden(reason: 'You do not have permission to reach this device.'),
-      {'taken': true} => throw _idTaken,
-      {'seen': true} => (delivered: false, notify: null),
-      {'is_full': true} => throw const BadRequest(code: 'queue_full', reason: 'this device has too much waiting'),
-      _ => (delivered: row['inserted'] == true, notify: row['notify'] as String?),
+      _ => rows,
     };
   }
 

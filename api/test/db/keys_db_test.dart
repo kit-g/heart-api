@@ -1144,6 +1144,151 @@ void main() {
       );
     });
 
+    group('several at once', () {
+      OutgoingItem to(String device, {String? id, String content = 'x'}) {
+        return (id: id ?? uuidV7(), recipientDeviceId: device, kind: 'key', content: content);
+      }
+
+      test('each goes to its own device, in the order given, and a device is woken as one item wakes it', () async {
+        final (a, b) = await connected();
+        final (mine, another, theirs, tablet) = (await device(a), await device(a), await device(b), await device(b));
+        await send(a, mine, tablet, 'earlier');
+
+        final sent = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [
+            to(theirs, content: 'first'),
+            to(another, content: 'own'),
+            to(theirs, content: 'second'),
+            to(tablet, content: 'later'),
+          ],
+        );
+        expect(sent.map((item) => item.refused), everyElement(isNull));
+        expect(sent.map((item) => item.notify), [b, a, b, null], reason: 'the tablet heard a moment ago');
+        expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), ['first', 'second']);
+        expect((await h.db.getQueue(userId: a, deviceId: another)).single.content, 'own');
+        expect((await h.db.getQueue(userId: b, deviceId: tablet)).map((item) => item.content), ['earlier', 'later']);
+      });
+
+      test('one refused costs the others nothing, and each says why', () async {
+        final (a, b) = await connected();
+        final stranger = await h.seedProfile();
+        final (mine, theirs, removed, strangers) = (
+          await device(a),
+          await device(b),
+          await device(b),
+          await device(stranger),
+        );
+        await remove(b, removed);
+        final (again, elsewhere) = (uuidV7(), uuidV7());
+        await send(a, mine, theirs, 'before', id: again);
+        await send(b, theirs, mine, 'theirs', id: elsewhere);
+
+        final items = [
+          to(theirs, content: 'new'),
+          to(removed),
+          to(strangers),
+          to(theirs, id: again, content: 'a retry'),
+          to(theirs, id: elsewhere),
+          to(strangers, id: elsewhere),
+          to(uuidV7()),
+        ];
+        final sent = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: items);
+
+        expect(sent.map((item) => item.id), items.map((item) => item.id), reason: 'in the order given');
+        expect(sent.map((item) => item.refused), [
+          null,
+          'forbidden',
+          'forbidden',
+          null,
+          'id_taken',
+          'forbidden',
+          'forbidden',
+        ]);
+        expect(sent.map((item) => item.notify), everyElement(isNull), reason: 'something reached it this minute');
+        expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), ['before', 'new']);
+      });
+
+      test('the limit from one device to another counts the ones ahead in the same request', () async {
+        final (a, b) = await connected();
+        final (mine, theirs, tablet) = (await device(a), await device(b), await device(b));
+        await h.exec(
+          '''
+          INSERT INTO device_queue (id, recipient_device_id, sender_device_id, kind, content)
+          SELECT uuidv7(), @to::uuid, @from::uuid, 'key', 'x' FROM generate_series(1, 1998)
+          ''',
+          {'to': theirs, 'from': mine},
+        );
+        final retried = uuidV7();
+        await send(a, mine, theirs, 'x', id: retried);
+
+        final sent = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [
+            to(theirs, id: retried),
+            to(theirs),
+            to(tablet),
+            to(theirs),
+            to(theirs),
+          ],
+        );
+        expect(sent.map((item) => item.refused), [null, null, null, 'queue_full', 'queue_full']);
+        final queued = await h.exec(
+          'SELECT count(*)::int AS n FROM device_queue WHERE recipient_device_id = @to::uuid',
+          {'to': theirs},
+        );
+        expect(queued.single.toColumnMap()['n'], 2000);
+      });
+
+      test('a device that is not the caller\'s, or waits for a place, sends none of them', () async {
+        final (a, b) = await connected();
+        final (mine, theirs) = (await device(a), await device(b));
+        await expectLater(
+          h.db.enqueueAll(userId: a, senderDeviceId: theirs, items: [to(mine), to(theirs)]),
+          throwsA(isA<NotFound>()),
+        );
+        await expectLater(
+          h.db.enqueueAll(userId: a, senderDeviceId: uuidV7(), items: [to(theirs)]),
+          throwsA(isA<NotFound>()),
+        );
+
+        for (var i = 0; i < 9; i++) {
+          await device(a);
+        }
+        final waits = await h.db.publishDevice(
+          userId: a,
+          id: uuidV7(),
+          identityKey: 'i',
+          signingKey: 's',
+          fallbackKey: 'f',
+        );
+        expect(waits.waiting, isTrue);
+        await expectLater(
+          h.db.enqueueAll(userId: a, senderDeviceId: waits.device.id, items: [to(theirs)]),
+          throwsA(isA<Conflict>().having((e) => e.code, 'code', 'device_waiting')),
+        );
+        expect(await h.db.getQueue(userId: b, deviceId: theirs), isEmpty);
+        expect(await h.db.getQueue(userId: a, deviceId: mine), isEmpty);
+      });
+
+      test('the same request again delivers nothing twice, and a block refuses each', () async {
+        final (a, b) = await connected();
+        final (mine, theirs) = (await device(a), await device(b));
+        final items = [to(theirs, content: 'one'), to(theirs, content: 'two')];
+        for (var i = 0; i < 2; i++) {
+          final sent = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: items);
+          expect(sent.map((item) => item.refused), [null, null]);
+        }
+        expect(await h.db.getQueue(userId: b, deviceId: theirs), hasLength(2));
+
+        await h.exec('INSERT INTO blocks (blocker_id, blocked_id) VALUES (@b, @a)', {'a': a, 'b': b});
+        final blocked = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: [to(theirs)]);
+        expect(blocked.single.refused, 'forbidden');
+      });
+    });
+
     test('an ended relationship can still ask for keys', () async {
       final (a, b) = await connected();
       final (mine, theirs) = (await device(a), await device(b));

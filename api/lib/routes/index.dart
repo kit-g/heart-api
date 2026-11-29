@@ -131,6 +131,7 @@ final routes = <(String, Method), ModelHandler>{
   ('/keys/claims/:ownerId', .post): keys.claimKeys,
   ('/keys/queue', .get): keys.getQueue,
   ('/keys/queue', .post): keys.enqueue,
+  ('/keys/queue/batch', .post): keys.enqueueAll,
   ('/keys/queue/confirmations', .post): keys.confirmQueued,
   ('/library-programs', .get): coach_library.getCoachPrograms,
   ('/library-programs/:programId', .get): coach_library.getCoachProgram,

@@ -126,6 +126,148 @@ void main() {
     );
   }
 
+  group('POST /keys/queue/batch', () {
+    const second = '01900000-0000-7000-8000-000000000004';
+    const third = '01900000-0000-7000-8000-000000000005';
+    const phone = '01900000-0000-7000-8000-000000000006';
+
+    Map<String, dynamic> one(String id, {String to = device, Object? kind = 'key', Object? content = 'sealed'}) {
+      return {'id': id, 'recipientDeviceId': to, 'kind': kind, 'content': content};
+    }
+
+    Future<({int status, Map body})> send(Object? items, {Object? sender = other}) async {
+      final res = await app.send('POST', '/keys/queue/batch', body: {'senderDeviceId': sender, 'items': items});
+      return (status: res.status, body: jsonDecode(res.body) as Map);
+    }
+
+    void stub(List<({String id, String? refused, String? notify})> outcomes) {
+      when(
+        app.db.enqueueAll(
+          userId: anyNamed('userId'),
+          senderDeviceId: anyNamed('senderDeviceId'),
+          items: anyNamed('items'),
+        ),
+      ).thenAnswer((_) async => outcomes);
+      when(app.config.eventsQueueUrl).thenReturn('https://sqs.test/events');
+      when(app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message'))).thenAnswer((_) async {});
+    }
+
+    test('answers each item, taken or refused, and wakes each device once', () async {
+      stub([
+        (id: item, refused: null, notify: 'them'),
+        (id: second, refused: 'forbidden', notify: null),
+        (id: third, refused: null, notify: 'them'),
+      ]);
+
+      final res = await send([one(item), one(second, to: phone), one(third)]);
+
+      expect(res.status, 200);
+      expect(res.body, {
+        'items': [
+          {'id': item, 'queued': true},
+          {'id': second, 'queued': false, 'code': 'forbidden'},
+          {'id': third, 'queued': true},
+        ],
+      });
+      final sent = verify(
+        app.db.enqueueAll(
+          userId: 'u1',
+          senderDeviceId: other,
+          items: captureAnyNamed('items'),
+        ),
+      ).captured.single;
+      expect(sent, [
+        (id: item, recipientDeviceId: device, kind: 'key', content: 'sealed'),
+        (id: second, recipientDeviceId: phone, kind: 'key', content: 'sealed'),
+        (id: third, recipientDeviceId: device, kind: 'key', content: 'sealed'),
+      ]);
+      final woken = verify(
+        app.events.publish(queueUrl: anyNamed('queueUrl'), message: captureAnyNamed('message')),
+      ).captured;
+      expect(woken, [
+        {
+          'type': 'push.requested',
+          'userId': 'them',
+          'topic': 'security.queue_waiting',
+          'actorId': 'u1',
+          'data': {'deviceId': device},
+        },
+      ]);
+    });
+
+    test('a push that cannot go out leaves the items taken', () async {
+      stub([(id: item, refused: null, notify: 'them')]);
+      when(
+        app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')),
+      ).thenThrow(Exception('sqs down'));
+
+      expect((await send([one(item)])).status, 200);
+    });
+
+    test('a sending device that cannot send refuses the request', () async {
+      when(
+        app.db.enqueueAll(
+          userId: anyNamed('userId'),
+          senderDeviceId: anyNamed('senderDeviceId'),
+          items: anyNamed('items'),
+        ),
+      ).thenThrow(const NotFound(type: 'Device', id: other));
+
+      final res = await send([one(item)]);
+      expect((res.status, res.body['code']), (404, 'not_found'));
+    });
+
+    test('is one to fifty items, each as a single one is, each id once, from one device', () async {
+      stub([(id: item, refused: null, notify: null)]);
+      expect((await send([one(item.toUpperCase(), to: device.toUpperCase())])).status, 200);
+      final sent =
+          verify(
+                app.db.enqueueAll(
+                  userId: anyNamed('userId'),
+                  senderDeviceId: anyNamed('senderDeviceId'),
+                  items: captureAnyNamed('items'),
+                ),
+              ).captured.single
+              as List<OutgoingItem>;
+      expect((sent.single.id, sent.single.recipientDeviceId), (item, device), reason: 'ids in lower case');
+
+      String id(int i) => '01900000-0000-7000-8000-${i.toString().padLeft(12, '0')}';
+      for (final (items, why) in [
+        (null, 'no items'),
+        (<Object>[], 'an empty list'),
+        ({'id': item}, 'not a list'),
+        ([for (var i = 0; i < 51; i++) one(id(i))], 'more than fifty'),
+        ([one(item), one(item)], 'an id twice'),
+        ([one(item), one(item.toUpperCase())], 'an id twice, in another case'),
+        ([one('nope')], 'an id that is none'),
+        ([one(item, to: 'nope')], 'a device that is none'),
+        ([one(item, kind: 'Session Key')], 'a kind that is no word'),
+        (
+          [
+            one(item, content: {'text': 'hello'}),
+          ],
+          'an object, so nothing readable rides in structure',
+        ),
+        ([one(item, content: '')], 'nothing'),
+        ([one(item, content: 'x' * 1025)], 'over 1 KB'),
+        (['sealed'], 'not an object'),
+      ]) {
+        final res = await send(items);
+        expect((res.status, res.body['code']), (400, 'bad_request'), reason: why);
+      }
+      expect((await send([one(item)], sender: 'nope')).status, 400);
+      expect((await send([one(item)], sender: null)).status, 400);
+      verifyNoMoreInteractions(app.db);
+    });
+
+    test('fifty are taken', () async {
+      String id(int i) => '01900000-0000-7000-8000-${i.toString().padLeft(12, '0')}';
+      stub([for (var i = 0; i < 50; i++) (id: id(i), refused: null, notify: null)]);
+      final res = await send([for (var i = 0; i < 50; i++) one(id(i))]);
+      expect((res.status, (res.body['items'] as List).length), (200, 50));
+    });
+  });
+
   test('publishing and removing a device tell the people who share keys, through the real app', () async {
     stubPublish(added: true);
     when(

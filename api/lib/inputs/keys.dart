@@ -216,6 +216,58 @@ class EnqueueIn {
   }
 }
 
+/// `POST /keys/queue/batch` — `{senderDeviceId, items: [{id, recipientDeviceId, kind,
+/// content}]}`: each item as `POST /keys/queue` takes one, from one device.
+class EnqueueBatchIn {
+  /// More than a share needs: two accounts hold twenty devices between them.
+  static const maxItems = 50;
+
+  final String senderDeviceId;
+  final List<OutgoingItem> items;
+
+  const new _({required this.senderDeviceId, required this.items});
+
+  static Future<EnqueueBatchIn> fromRequest(Request req) async {
+    const invalid = BadRequest(
+      reason: 'items must be a list of one to $maxItems of {id, recipientDeviceId, kind, content}, each id once',
+    );
+    final json = await req.json();
+    final senderDeviceId = json.string('senderDeviceId');
+    if (!isUuidV7(senderDeviceId)) throw const BadRequest(reason: 'senderDeviceId must be a device id');
+    final list = switch (json['items']) {
+      final List list when list.isNotEmpty && list.length <= maxItems => list,
+      _ => throw invalid,
+    };
+    final items = <String, OutgoingItem>{};
+    for (final entry in list) {
+      switch (entry) {
+        // content is a string and nothing else, so nothing readable can ride in structure
+        case {
+              'id': final String id,
+              'recipientDeviceId': final String to,
+              'kind': final String kind,
+              'content': final String content,
+            }
+            when isUuidV7(id) &&
+                isUuidV7(to) &&
+                _snakeWord.hasMatch(kind) &&
+                content.isNotEmpty &&
+                content.length <= 1024 &&
+                !items.containsKey(id.toLowerCase()):
+          items[id.toLowerCase()] = (
+            id: id.toLowerCase(),
+            recipientDeviceId: to.toLowerCase(),
+            kind: kind,
+            content: content,
+          );
+        default:
+          throw invalid;
+      }
+    }
+    return EnqueueBatchIn._(senderDeviceId: senderDeviceId, items: items.values.toList());
+  }
+}
+
 /// `GET /keys/queue` — `?deviceId=`, a device of the caller's.
 class QueueQuery {
   final String deviceId;

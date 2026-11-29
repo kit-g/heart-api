@@ -155,6 +155,27 @@ Future<Model> enqueue(Request req) async {
   throw const NoContent();
 }
 
+/// Each item is taken or refused on its own, so a device removed since the sender
+/// read the list costs the others nothing. A device is woken once, however many of
+/// the items are for it.
+Future<EnqueuedItems> enqueueAll(Request req) async {
+  final input = await EnqueueBatchIn.fromRequest(req);
+  final outcomes = await req.keyService.enqueueAll(
+    userId: req.userId,
+    senderDeviceId: input.senderDeviceId,
+    items: input.items,
+  );
+  final woken = <String>{};
+  await [
+    for (final (index, outcome) in outcomes.indexed)
+      if (outcome.notify case final String userId when woken.add(input.items[index].recipientDeviceId))
+        _wake(req, userId: userId, deviceId: input.items[index].recipientDeviceId),
+  ].wait;
+  return EnqueuedItems([
+    for (final outcome in outcomes) EnqueuedItem(outcome.id, refused: outcome.refused),
+  ]);
+}
+
 Future<QueuedItems> getQueue(Request req) async {
   final query = QueueQuery.fromRequest(req);
   return QueuedItems(await req.keyService.getQueue(userId: req.userId, deviceId: query.deviceId));

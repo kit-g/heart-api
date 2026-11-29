@@ -415,17 +415,15 @@ LEFT JOIN _taken t ON t.device_id = d.id
 ORDER BY d.id
 ''';
 
-/// An id names one item from one device to another, whether it still waits or
-/// was confirmed, so sending it again delivers nothing new, and an id another
-/// pair holds is taken. Who may send is settled before either.
-const _enqueue =
+/// Several items from one device, each for its own device, in one statement, so the
+/// batch reads one snapshot: each is settled as it would be alone. An id names one
+/// item from one device to another, whether it still waits or was confirmed, so
+/// sending it again delivers nothing new, and an id another pair holds is taken. Who
+/// may send is settled before either. They are queued in the order given, and the
+/// pair's limit counts the ones ahead of an item in the same batch.
+const _enqueueAll =
     '''
 WITH
-_seen AS (
-  SELECT recipient_device_id, sender_device_id FROM device_queue WHERE id = @id::uuid
-  UNION ALL
-  SELECT recipient_device_id, sender_device_id FROM device_queue_receipts WHERE id = @id::uuid
-),
 _sender AS (
   SELECT id, waiting
   FROM crypto_devices
@@ -433,53 +431,89 @@ _sender AS (
     AND user_id = @userId
     AND removed_at IS NULL
 ),
-_recipient AS (
-  SELECT id, user_id
-  FROM crypto_devices
-  WHERE id = @recipientDeviceId::uuid
-    AND removed_at IS NULL
-    AND NOT waiting
-    AND _shares_keys_with(@userId, user_id)
+_incoming AS (
+  SELECT
+    i.position,
+    (i.item ->> 'id')::uuid AS id,
+    (i.item ->> 'recipientDeviceId')::uuid AS recipient_device_id,
+    i.item ->> 'kind' AS kind,
+    i.item ->> 'content' AS content
+  FROM jsonb_array_elements(@items::jsonb) WITH ORDINALITY AS i (item, position)
 ),
-_recent AS (
-  SELECT EXISTS (
-    SELECT 1
-    FROM device_queue
-    WHERE recipient_device_id = @recipientDeviceId::uuid
-      AND created_at > now() - INTERVAL '1 minute'
-  ) AS recent
-),
-_load AS (
-  SELECT count(*) >= $_maxQueuedPerPair AS is_full
+_seen AS (
+  SELECT id, recipient_device_id, sender_device_id
   FROM device_queue
-  WHERE recipient_device_id = @recipientDeviceId::uuid
-    AND sender_device_id = @senderDeviceId::uuid
+  WHERE id IN (SELECT id FROM _incoming)
+  UNION ALL
+  SELECT id, recipient_device_id, sender_device_id
+  FROM device_queue_receipts
+  WHERE id IN (SELECT id FROM _incoming)
+),
+_recipients AS (
+  SELECT
+    d.id,
+    d.user_id,
+    EXISTS (
+      SELECT 1
+      FROM device_queue q
+      WHERE q.recipient_device_id = d.id
+        AND q.created_at > now() - INTERVAL '1 minute'
+    ) AS recent,
+    (
+      SELECT count(*)
+      FROM device_queue q
+      WHERE q.recipient_device_id = d.id
+        AND q.sender_device_id = @senderDeviceId::uuid
+    ) AS queued
+  FROM crypto_devices d
+  WHERE d.id IN (SELECT recipient_device_id FROM _incoming)
+    AND d.removed_at IS NULL
+    AND NOT d.waiting
+    AND _shares_keys_with(@userId, d.user_id)
+),
+_fresh AS (
+  SELECT
+    i.position,
+    i.id,
+    i.recipient_device_id,
+    i.kind,
+    i.content,
+    r.queued + row_number() OVER (PARTITION BY i.recipient_device_id ORDER BY i.position) > $_maxQueuedPerPair
+      AS is_full
+  FROM _incoming i
+  JOIN _recipients r ON r.id = i.recipient_device_id
+  WHERE NOT EXISTS (SELECT 1 FROM _seen s WHERE s.id = i.id)
 ),
 _inserted AS (
   INSERT INTO device_queue (id, recipient_device_id, sender_device_id, kind, content)
-  SELECT @id::uuid, r.id, s.id, @kind, @content
-  FROM _recipient r, _sender s, _load l
-  WHERE NOT l.is_full
+  SELECT f.id, f.recipient_device_id, s.id, f.kind, f.content
+  FROM _fresh f, _sender s
+  WHERE NOT f.is_full
     AND NOT s.waiting
-    AND NOT EXISTS (SELECT 1 FROM _seen)
+  ORDER BY f.position
   ON CONFLICT (id) DO NOTHING
-  RETURNING 1
+  RETURNING id
 )
 SELECT
+  i.id,
   EXISTS (SELECT 1 FROM _sender) AS sender_owned,
   coalesce((SELECT waiting FROM _sender), false) AS sender_waiting,
-  NOT EXISTS (SELECT 1 FROM _recipient) AS forbidden,
+  r.id IS NULL AS forbidden,
   EXISTS (
     SELECT 1
-    FROM _seen
-    WHERE (recipient_device_id, sender_device_id) IS DISTINCT FROM (@recipientDeviceId::uuid, @senderDeviceId::uuid)
+    FROM _seen s
+    WHERE s.id = i.id
+      AND (s.recipient_device_id, s.sender_device_id) IS DISTINCT FROM (i.recipient_device_id, @senderDeviceId::uuid)
   ) AS taken,
-  EXISTS (SELECT 1 FROM _seen) AS seen,
-  (SELECT is_full FROM _load) AS is_full,
-  EXISTS (SELECT 1 FROM _inserted) AS inserted,
-  CASE
-    WHEN EXISTS (SELECT 1 FROM _inserted) AND NOT (SELECT recent FROM _recent) THEN (SELECT user_id FROM _recipient)
-  END AS notify
+  EXISTS (SELECT 1 FROM _seen s WHERE s.id = i.id) AS seen,
+  coalesce(f.is_full, false) AS is_full,
+  n.id IS NOT NULL AS inserted,
+  CASE WHEN n.id IS NOT NULL AND NOT r.recent THEN r.user_id END AS notify
+FROM _incoming i
+LEFT JOIN _recipients r ON r.id = i.recipient_device_id
+LEFT JOIN _fresh f ON f.id = i.id
+LEFT JOIN _inserted n ON n.id = i.id
+ORDER BY i.position
 ''';
 
 /// A block stops what was sent before it, too. The sender's account is the one the
