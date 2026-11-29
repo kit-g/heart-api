@@ -14,6 +14,7 @@ on:
       - scripts/library_locales.py
       - scripts/validate_library.py
       - scripts/publish_library.sh
+      - scripts/check_library_links.py
       - api/bin/publish_library.dart
       - api/lib/publish/**
       - .github/workflows/exercise-library.yml
@@ -28,6 +29,7 @@ on:
       - scripts/library_locales.py
       - scripts/validate_library.py
       - scripts/publish_library.sh
+      - scripts/check_library_links.py
       - api/bin/publish_library.dart
       - api/lib/publish/**
       - .github/workflows/exercise-library.yml
