@@ -38,7 +38,7 @@ void main() {
   }
 
   /// A device with keys of its own, vouched for by [vouchedBy] when given.
-  Future<String> device(String user, {String? vouchedBy}) async {
+  Future<String> device(String user, {String? vouchedBy, DeviceKind? kind}) async {
     final id = uuidV7();
     final pair = await ed25519.newKeyPair();
     pairs[id] = pair;
@@ -54,6 +54,7 @@ void main() {
         final String by => await sign(by, vouchMessage(user, id)),
         null => null,
       },
+      kind: kind,
     );
     // as the route answers one that waits for a place
     if (published.waiting) throw const Conflict(code: 'device_waiting', reason: 'it waits for a place');
@@ -707,6 +708,74 @@ void main() {
       expect((await h.db.getDevices(readerId: peer, ownerId: me)).devices.single.lastSeenOn, isNull);
     });
 
+    test('a device says its kind when it is added, to its owner alone, and keeps it', () async {
+      final (me, peer) = await connected();
+      final id = uuidV7();
+      Future<({CryptoDevice device, bool added, bool waiting})> publish(DeviceKind? kind) {
+        return h.db.publishDevice(
+          userId: me,
+          id: id,
+          identityKey: 'i',
+          signingKey: 's',
+          fallbackKey: 'f',
+          kind: kind,
+        );
+      }
+
+      expect((await publish(.androidTablet)).device.kind, DeviceKind.androidTablet);
+      // anyone signed in can publish the id again, so it can't rename the device
+      expect((await publish(.iphone)).device.kind, DeviceKind.androidTablet);
+      expect((await publish(null)).device.kind, DeviceKind.androidTablet);
+      expect((await listed(me)).single.kind, DeviceKind.androidTablet);
+      expect((await h.db.getDevices(readerId: peer, ownerId: me)).devices.single.kind, isNull);
+      expect((await h.db.claimKeys(claimerId: peer, ownerId: me)).single.kind, isNull);
+
+      // one that never said has none, and saying it later adds none
+      final silent = await device(me);
+      await h.db.publishDevice(
+        userId: me,
+        id: silent,
+        identityKey: 'identity',
+        signingKey: signingKeys[silent]!,
+        fallbackKey: 'fallback',
+        kind: .ipad,
+      );
+      final mine = await h.db.getDevices(readerId: me, ownerId: me);
+      expect({for (final each in mine.devices) each.id: each.kind}, {id: DeviceKind.androidTablet, silent: null});
+
+      // a vouch answers the device with its kind, and a removed or waiting one keeps it
+      final phone = await device(me, kind: .androidPhone);
+      expect((await vouch(me, phone, by: silent)).device.kind, DeviceKind.androidPhone);
+      await remove(me, phone);
+      final after = await h.db.getDevices(readerId: me, ownerId: me);
+      expect(after.removed.single.kind, DeviceKind.androidPhone);
+    });
+
+    test('the column holds every kind a device can say', () async {
+      final me = await h.seedProfile();
+      for (final kind in DeviceKind.values) {
+        await device(me, kind: kind);
+      }
+      expect({for (final each in await listed(me)) each.kind}, DeviceKind.values.toSet());
+    });
+
+    test('a device waiting for a place says its kind too', () async {
+      final me = await h.seedProfile();
+      for (var i = 0; i < 10; i++) {
+        await device(me);
+      }
+      final waits = await h.db.publishDevice(
+        userId: me,
+        id: uuidV7(),
+        identityKey: 'i',
+        signingKey: 's',
+        fallbackKey: 'f',
+        kind: .iphone,
+      );
+      expect((waits.waiting, waits.device.kind), (true, DeviceKind.iphone));
+      expect((await h.db.getDevices(readerId: me, ownerId: me)).waiting.single.kind, DeviceKind.iphone);
+    });
+
     test('a waiting device gone quiet stops counting, and one vouched for at publish waits unvouched', () async {
       final me = await h.seedProfile();
       final ten = [for (var i = 0; i < 10; i++) await device(me)];
@@ -901,6 +970,150 @@ void main() {
     });
   });
 
+  group('the key backup', () {
+    /// Stores [content] as a new version, and answers it, or fails the test.
+    Future<KeyBackup> stored(String user, String content, {String? replaces, String? revision}) async {
+      final saved = await h.db.saveKeyBackup(
+        userId: user,
+        content: content,
+        revision: revision ?? uuidV7(),
+        replaces: replaces,
+      );
+      return saved.stored!;
+    }
+
+    /// What a write that mustn't land answers: the revision left standing, if any.
+    Future<String?> refused(String user, String content, {String? replaces}) async {
+      final saved = await h.db.saveKeyBackup(userId: user, content: content, revision: uuidV7(), replaces: replaces);
+      expect(saved.stored, isNull);
+      return saved.standing;
+    }
+
+    test('an account stores one, reads it back, and replaces it by naming the one it replaces', () async {
+      final me = await h.seedProfile();
+      expect(await h.db.getKeyBackup(userId: me), isNull);
+
+      final revision = uuidV7();
+      final first = await stored(me, 'sealed-1', revision: revision);
+      expect((first.revision, first.content), (revision, null), reason: 'the device holds what it just sent');
+      final read = (await h.db.getKeyBackup(userId: me))!;
+      expect((read.content, read.revision, read.updatedAt), ('sealed-1', revision, first.updatedAt));
+
+      final second = await stored(me, 'sealed-2', replaces: first.revision);
+      expect(second.revision, isNot(first.revision));
+      expect(second.updatedAt.isBefore(first.updatedAt), isFalse);
+      expect((await h.db.getKeyBackup(userId: me))!.content, 'sealed-2');
+    });
+
+    test(
+      'a write that names another revision, or none where there is one, stores nothing and says what stands',
+      () async {
+        final (me, other) = (await h.seedProfile(), await h.seedProfile());
+        final first = await stored(me, 'sealed-1');
+        final theirs = await stored(other, 'theirs');
+
+        expect(await refused(me, 'again'), first.revision, reason: 'there is one already');
+        expect(await refused(me, 'stale', replaces: uuidV7()), first.revision);
+        expect(await refused(me, 'not mine', replaces: theirs.revision), first.revision, reason: 'one account\'s');
+        expect((await h.db.getKeyBackup(userId: me))!.revision, first.revision);
+        expect((await h.db.getKeyBackup(userId: other))!.content, 'theirs');
+
+        final second = await stored(me, 'sealed-2', replaces: first.revision);
+        expect(await refused(me, 'late', replaces: first.revision), second.revision);
+        expect((await h.db.getKeyBackup(userId: me))!.revision, second.revision);
+      },
+    );
+
+    test('the same write sent again is the one write, and answers as it did', () async {
+      final me = await h.seedProfile();
+      final (one, two) = (uuidV7(), uuidV7());
+      final first = await stored(me, 'sealed-1', revision: one);
+      final again = await stored(me, 'sealed-1', revision: one);
+      expect((again.revision, again.updatedAt), (first.revision, first.updatedAt));
+
+      final second = await stored(me, 'sealed-2', revision: two, replaces: one);
+      final retried = await stored(me, 'sealed-2', revision: two, replaces: one);
+      expect((retried.revision, retried.updatedAt), (two, second.updatedAt));
+
+      // the same name on other content is no retry
+      final other = await h.db.saveKeyBackup(userId: me, content: 'else', revision: two, replaces: one);
+      expect((other.stored, other.standing), (null, two));
+      expect((await h.db.getKeyBackup(userId: me))!.content, 'sealed-2');
+    });
+
+    test('of two devices replacing the same one at once, one lands and the other is told what stands', () async {
+      final me = await h.seedProfile();
+      final first = await stored(me, 'sealed');
+
+      final saved = await h.runBlocked(
+        hold: (tx) async {
+          await tx.execute(
+            Sql.named('SELECT 1 FROM key_backups WHERE user_id = @me FOR UPDATE'),
+            parameters: {'me': me},
+          );
+        },
+        calls: [
+          for (final content in ['one', 'two'])
+            () => h.db.saveKeyBackup(userId: me, content: content, revision: uuidV7(), replaces: first.revision),
+        ],
+      );
+      final landed = saved.map((each) => each.stored).nonNulls;
+      expect(landed, hasLength(1));
+      expect((await h.db.getKeyBackup(userId: me))!.revision, landed.single.revision);
+    });
+
+    test('of two first backups at once, one lands and the other is told which', () async {
+      final me = await h.seedProfile();
+      final saved = await Future.wait([
+        for (final content in ['one', 'two']) h.db.saveKeyBackup(userId: me, content: content, revision: uuidV7()),
+      ]);
+      final landed = saved.map((each) => each.stored).nonNulls.single;
+      expect(saved.map((each) => each.standing).nonNulls.single, landed.revision);
+    });
+
+    test('turning off names the backup, so one sent late or twice leaves a newer one alone', () async {
+      final me = await h.seedProfile();
+      final first = await stored(me, 'old key');
+
+      expect(await h.db.deleteKeyBackup(userId: me, revision: first.revision), isNull);
+      expect(await h.db.getKeyBackup(userId: me), isNull);
+      expect(
+        await h.db.deleteKeyBackup(userId: me, revision: first.revision),
+        isNull,
+        reason: 'gone already',
+      );
+
+      expect(
+        await refused(me, 'stale', replaces: first.revision),
+        isNull,
+        reason: 'none to replace: it was turned off',
+      );
+      final again = await stored(me, 'new key');
+      expect(again.revision, isNot(first.revision));
+      expect(
+        await h.db.deleteKeyBackup(userId: me, revision: first.revision),
+        again.revision,
+        reason: 'the turn-off sent again names the old one',
+      );
+      expect(
+        await refused(me, 'stale', replaces: first.revision),
+        again.revision,
+        reason: 'nor is the new one written over, which another recovery key may lock',
+      );
+      expect((await h.db.getKeyBackup(userId: me))!.content, 'new key');
+    });
+
+    test('it holds a megabyte, and goes with the account', () async {
+      final me = await h.seedProfile();
+      await stored(me, 'x' * KeyBackup.maxLength);
+      expect((await h.db.getKeyBackup(userId: me))!.content, hasLength(KeyBackup.maxLength));
+
+      await h.exec('DELETE FROM profiles WHERE id = @me', {'me': me});
+      final left = await h.exec('SELECT count(*)::int AS n FROM key_backups WHERE user_id = @me', {'me': me});
+      expect(left.single.toColumnMap()['n'], 0);
+    });
+  });
+
   group('the queue', () {
     Future<void> send(String user, String from, String to, String content, {String? id, String kind = 'key'}) {
       return h.db.enqueue(
@@ -1073,6 +1286,198 @@ void main() {
         send(a, mine, theirs, 'x'),
         throwsA(isA<BadRequest>().having((e) => e.code, 'code', 'queue_full')),
       );
+    });
+
+    group('several at once', () {
+      OutgoingItem to(String device, {String? id, String content = 'x'}) {
+        return (id: id ?? uuidV7(), recipientDeviceId: device, kind: 'key', content: content);
+      }
+
+      test('each goes to its own device, in the order given, and a device is woken as one item wakes it', () async {
+        final (a, b) = await connected();
+        final (mine, another, theirs, tablet) = (await device(a), await device(a), await device(b), await device(b));
+        await send(a, mine, tablet, 'earlier');
+
+        final sent = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [
+            to(theirs, content: 'first'),
+            to(another, content: 'own'),
+            to(theirs, content: 'second'),
+            to(tablet, content: 'later'),
+          ],
+        );
+        expect(sent.map((item) => item.refused), everyElement(isNull));
+        expect(sent.map((item) => item.notify), [b, a, b, null], reason: 'the tablet heard a moment ago');
+        expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), ['first', 'second']);
+        expect((await h.db.getQueue(userId: a, deviceId: another)).single.content, 'own');
+        expect((await h.db.getQueue(userId: b, deviceId: tablet)).map((item) => item.content), ['earlier', 'later']);
+      });
+
+      test('one refused costs the others nothing, and each says why', () async {
+        final (a, b) = await connected();
+        final stranger = await h.seedProfile();
+        final (mine, theirs, removed, strangers) = (
+          await device(a),
+          await device(b),
+          await device(b),
+          await device(stranger),
+        );
+        await remove(b, removed);
+        final (again, elsewhere) = (uuidV7(), uuidV7());
+        await send(a, mine, theirs, 'before', id: again);
+        await send(b, theirs, mine, 'theirs', id: elsewhere);
+
+        final items = [
+          to(theirs, content: 'new'),
+          to(removed),
+          to(strangers),
+          to(theirs, id: again, content: 'a retry'),
+          to(theirs, id: elsewhere),
+          to(uuidV7()),
+        ];
+        final sent = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: items);
+
+        expect(sent.map((item) => item.id), items.map((item) => item.id), reason: 'in the order given');
+        expect(sent.map((item) => item.refused), [
+          null,
+          'forbidden',
+          'forbidden',
+          null,
+          'id_taken',
+          'forbidden',
+        ]);
+        final probe = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [to(strangers, id: elsewhere)],
+        );
+        expect(probe.single.refused, 'forbidden', reason: 'out of reach comes first, so nothing is learnt of an id');
+        expect(sent.map((item) => item.notify), everyElement(isNull), reason: 'something reached it this minute');
+        expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), ['before', 'new']);
+      });
+
+      test('the limit from one device to another counts the ones ahead in the same request', () async {
+        final (a, b) = await connected();
+        final (mine, theirs, tablet) = (await device(a), await device(b), await device(b));
+        await h.exec(
+          '''
+          INSERT INTO device_queue (id, recipient_device_id, sender_device_id, kind, content)
+          SELECT uuidv7(), @to::uuid, @from::uuid, 'key', 'x' FROM generate_series(1, 1998)
+          ''',
+          {'to': theirs, 'from': mine},
+        );
+        final retried = uuidV7();
+        await send(a, mine, theirs, 'x', id: retried);
+
+        final sent = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [
+            to(theirs, id: retried),
+            to(theirs),
+            to(tablet),
+            to(theirs),
+            to(theirs),
+          ],
+        );
+        expect(sent.map((item) => item.refused), [null, null, null, 'queue_full', 'queue_full']);
+        final queued = await h.exec(
+          'SELECT count(*)::int AS n FROM device_queue WHERE recipient_device_id = @to::uuid',
+          {'to': theirs},
+        );
+        expect(queued.single.toColumnMap()['n'], 2000);
+      });
+
+      test('a device that is not the caller\'s, or waits for a place, sends none of them', () async {
+        final (a, b) = await connected();
+        final (mine, theirs) = (await device(a), await device(b));
+        await expectLater(
+          h.db.enqueueAll(userId: a, senderDeviceId: theirs, items: [to(mine), to(theirs)]),
+          throwsA(isA<NotFound>()),
+        );
+        await expectLater(
+          h.db.enqueueAll(userId: a, senderDeviceId: uuidV7(), items: [to(theirs)]),
+          throwsA(isA<NotFound>()),
+        );
+
+        for (var i = 0; i < 9; i++) {
+          await device(a);
+        }
+        final waits = await h.db.publishDevice(
+          userId: a,
+          id: uuidV7(),
+          identityKey: 'i',
+          signingKey: 's',
+          fallbackKey: 'f',
+        );
+        expect(waits.waiting, isTrue);
+        await expectLater(
+          h.db.enqueueAll(userId: a, senderDeviceId: waits.device.id, items: [to(theirs)]),
+          throwsA(isA<Conflict>().having((e) => e.code, 'code', 'device_waiting')),
+        );
+        expect(await h.db.getQueue(userId: b, deviceId: theirs), isEmpty);
+        expect(await h.db.getQueue(userId: a, deviceId: mine), isEmpty);
+      });
+
+      test('text travels as text, whatever it holds, alone or among several', () async {
+        final (a, b) = await connected();
+        final (mine, theirs) = (await device(a), await device(b));
+        const odd = 'a"b\\c{"id":1}\u00e9\u{1F512}';
+        await send(a, mine, theirs, odd);
+        // half a surrogate pair isn't text; it is stored as what stands for it, not refused with a 500
+        await send(a, mine, theirs, 'x\ud800y');
+        final sent = await h.db.enqueueAll(
+          userId: a,
+          senderDeviceId: mine,
+          items: [
+            to(theirs, content: odd),
+            to(theirs, content: 'x\ud800y'),
+          ],
+        );
+        expect(sent.map((item) => item.refused), [null, null]);
+        expect((await h.db.getQueue(userId: b, deviceId: theirs)).map((item) => item.content), [
+          odd,
+          'x\ufffdy',
+          odd,
+          'x\ufffdy',
+        ]);
+      });
+
+      test('is at least one item, each id once', () async {
+        final (a, b) = await connected();
+        final (mine, theirs, tablet) = (await device(a), await device(b), await device(b));
+        final id = uuidV7();
+        await expectLater(
+          h.db.enqueueAll(
+            userId: a,
+            senderDeviceId: mine,
+            items: [
+              to(theirs, id: id),
+              to(tablet, id: id.toUpperCase()),
+            ],
+          ),
+          throwsArgumentError,
+        );
+        await expectLater(h.db.enqueueAll(userId: a, senderDeviceId: theirs, items: []), throwsArgumentError);
+        expect(await h.db.getQueue(userId: b, deviceId: theirs), isEmpty);
+      });
+
+      test('the same request again delivers nothing twice, and a block refuses each', () async {
+        final (a, b) = await connected();
+        final (mine, theirs) = (await device(a), await device(b));
+        final items = [to(theirs, content: 'one'), to(theirs, content: 'two')];
+        for (var i = 0; i < 2; i++) {
+          final sent = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: items);
+          expect(sent.map((item) => item.refused), [null, null]);
+        }
+        expect(await h.db.getQueue(userId: b, deviceId: theirs), hasLength(2));
+
+        await h.exec('INSERT INTO blocks (blocker_id, blocked_id) VALUES (@b, @a)', {'a': a, 'b': b});
+        final blocked = await h.db.enqueueAll(userId: a, senderDeviceId: mine, items: [to(theirs)]);
+        expect(blocked.single.refused, 'forbidden');
+      });
     });
 
     test('an ended relationship can still ask for keys', () async {

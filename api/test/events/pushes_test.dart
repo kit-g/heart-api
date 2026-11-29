@@ -206,6 +206,29 @@ void main() {
     });
   });
 
+  test('a wake for one device replaces a waiting wake for that device, and never one for another', () async {
+    audience('coach', [(token: 't', locale: 'en')]);
+    for (final deviceId in ['phone', 'tablet', 'phone']) {
+      await pushRequested(request, {
+        'type': 'push.requested',
+        'userId': 'coach',
+        'topic': PushTopic.queueWaiting.key,
+        'actorId': 'student',
+        'data': {'deviceId': deviceId},
+      });
+    }
+
+    final messages = sent();
+    expect(messages.map((message) => message['silent']), everyElement(isTrue));
+    expect(messages.map((message) => (message['data'] as Map)['deviceId']), ['phone', 'tablet', 'phone']);
+    // every app of the account hears each wake and acts only on its own device's
+    expect(messages.map((message) => message['collapseKey']), [
+      'security.queue_waiting:phone',
+      'security.queue_waiting:tablet',
+      'security.queue_waiting:phone',
+    ]);
+  });
+
   test('a change to someone\'s devices wakes their own and each person who shares keys with them', () async {
     when(keys.getKeyPeers(userId: 'student')).thenAnswer((_) async => ['coach', 'friend']);
     audience('student', [(token: 't-student', locale: 'en')]);

@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(27);
+SELECT plan(31);
 
 SELECT has_table('public'::name, 'crypto_devices'::name);
 
@@ -19,13 +19,43 @@ SELECT columns_are(
                    'removed_at',
                    'removed_by',
                    'seen_at',
-                   'waiting'
+                   'waiting',
+                   'kind'
                    ]
        );
 
 SELECT col_type_is('public'::name, 'crypto_devices'::name, 'waiting'::name, 'boolean'::name);
 SELECT col_not_null('public'::name, 'crypto_devices'::name, 'waiting'::name);
 SELECT col_default_is('public', 'crypto_devices', 'waiting', 'false', 'a device has a place unless it waits for one');
+
+SELECT col_type_is('public'::name, 'crypto_devices'::name, 'kind'::name, 'text'::name);
+SELECT col_has_check('public'::name, 'crypto_devices'::name, 'kind'::name, 'a kind is one of a few words');
+
+DO
+$$
+BEGIN
+    PERFORM create_test_profile('kind-a');
+END
+$$;
+
+SELECT lives_ok(
+               $$
+               INSERT INTO crypto_devices (id, user_id, identity_key, signing_key, fallback_key, kind)
+               SELECT uuidv7(), 'kind-a', 'i', 's', 'f', kind
+               FROM unnest(ARRAY ['iphone', 'ipad', 'android_phone', 'android_tablet', NULL]) AS kind
+               $$,
+               'each of the four kinds, or none'
+       );
+
+SELECT throws_ok(
+               $$
+               INSERT INTO crypto_devices (id, user_id, identity_key, signing_key, fallback_key, kind)
+               VALUES (uuidv7(), 'kind-a', 'i', 's', 'f', 'iPhone 17 Pro')
+               $$,
+               '23514',
+               NULL,
+               'neither a model nor a name'
+       );
 
 SELECT col_type_is('public'::name, 'crypto_devices'::name, 'seen_at'::name, 'timestamp with time zone'::name);
 SELECT col_not_null('public'::name, 'crypto_devices'::name, 'seen_at'::name);

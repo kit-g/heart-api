@@ -61,7 +61,8 @@ enum PushTopic {
   devicesChanged(key: 'security.devices_changed', group: 'security', silent: true),
 
   /// Wakes the app to read its key queue: something arrived for one of its devices.
-  /// Each says the same, so one waiting for an offline phone stands for them all.
+  /// Each for one device says the same, so one waiting for an offline phone stands
+  /// for them all; one for another device of the account doesn't ([collapseKey]).
   queueWaiting(key: 'security.queue_waiting', group: 'security', silent: true, collapses: true),
   ;
 
@@ -99,6 +100,17 @@ enum PushTopic {
     this.collapses = false,
     this.perPersonAs = const [],
   });
+
+  /// What a newer push of this topic replaces a waiting one under, when it
+  /// [collapses]. A wake names a device, and every app of the account hears it and
+  /// acts only on its own, so a wake for the tablet must not replace the one still
+  /// waiting for the phone.
+  String collapseKey(Map<String, String> data) {
+    return switch ((this, data['deviceId'])) {
+      (queueWaiting, final String deviceId) => '$key:$deviceId',
+      _ => key,
+    };
+  }
 
   static PushTopic? of(String key) {
     for (final topic in values) {

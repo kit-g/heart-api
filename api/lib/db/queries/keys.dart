@@ -15,7 +15,10 @@ SELECT pg_advisory_xact_lock(hashtextextended('crypto_devices:' || @userId, 0))
 /// no place left waits for one: known, so it can remove devices and its day counts,
 /// but nothing is sent to it, until it publishes again with room, which gives it a
 /// place. Past as many waiting as there are places, it is no device, and `is_full`
-/// says why. `added` says this statement added it or gave it a place.
+/// says why. `added` says this statement added it or gave it a place. The kind is
+/// what the device said when it was added: anyone signed in can publish an id again,
+/// so a later publish that could change it would let someone holding only the
+/// password rename the owner's devices.
 const _publishDevice =
     '''
 WITH
@@ -29,7 +32,9 @@ _live AS (
     AND removed_at IS NULL
 ),
 _inserted AS (
-  INSERT INTO crypto_devices (id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, waiting)
+  INSERT INTO crypto_devices (
+    id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, waiting, kind
+  )
   SELECT
     @id::uuid,
     @userId,
@@ -38,7 +43,8 @@ _inserted AS (
     @fallbackKey,
     CASE WHEN voucher.id IS NULL OR l.is_full THEN NULL ELSE @signature::text END,
     CASE WHEN l.is_full THEN NULL ELSE voucher.id END,
-    l.is_full
+    l.is_full,
+    @kind
   FROM _live l
   LEFT JOIN crypto_devices voucher
     ON voucher.id = @vouchedBy::uuid
@@ -62,17 +68,17 @@ _placed AS (
   RETURNING *
 )
 SELECT
-  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at,
+  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at, kind,
   false AS removed, false AS is_full, waiting, true AS added
 FROM _inserted
 UNION ALL
 SELECT
-  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at,
+  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at, kind,
   false, false, false, true
 FROM _placed
 UNION ALL
 SELECT
-  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at,
+  id, user_id, identity_key, signing_key, fallback_key, signature, vouched_by, created_at, kind,
   removed_at IS NOT NULL, false, waiting, false
 FROM crypto_devices
 WHERE id = @id::uuid
@@ -80,7 +86,7 @@ WHERE id = @id::uuid
   AND NOT EXISTS (SELECT 1 FROM _inserted)
   AND NOT EXISTS (SELECT 1 FROM _placed)
 UNION ALL
-SELECT NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, true, false, false
+SELECT NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, true, false, false
 FROM _live
 WHERE is_full
   AND no_room_to_wait
@@ -120,7 +126,8 @@ _vouched AS (
     AND d.removed_at IS NULL
     AND NOT d.waiting
     AND d.vouched_by IS NULL
-  RETURNING d.id, d.user_id, d.identity_key, d.signing_key, d.fallback_key, d.signature, d.vouched_by, d.created_at
+  RETURNING
+    d.id, d.user_id, d.identity_key, d.signing_key, d.fallback_key, d.signature, d.vouched_by, d.created_at, d.kind
 )
 SELECT
   EXISTS (SELECT 1 FROM _device) AS owned,
@@ -133,7 +140,8 @@ SELECT
   coalesce(v.fallback_key, d.fallback_key) AS fallback_key,
   coalesce(v.signature, d.signature) AS signature,
   coalesce(v.vouched_by, d.vouched_by) AS vouched_by,
-  coalesce(v.created_at, d.created_at) AS created_at
+  coalesce(v.created_at, d.created_at) AS created_at,
+  coalesce(v.kind, d.kind) AS kind
 FROM (SELECT 1) one
 LEFT JOIN _vouched v ON true
 LEFT JOIN crypto_devices d ON d.id = (SELECT id FROM _device)
@@ -141,9 +149,9 @@ LEFT JOIN crypto_devices d ON d.id = (SELECT id FROM _device)
 
 /// The devices in use, and for the owner alone, those waiting for a place, the latest
 /// of those removed lately, so a device or a removal they didn't make shows on their
-/// other devices, and the day each was last seen. Removing is open to any device of
-/// the account's, so the removed ones are capped, or a script adding and removing
-/// devices would make the list as long as it liked.
+/// other devices, the day each was last seen and its kind. Removing is open to any
+/// device of the account's, so the removed ones are capped, or a script adding and
+/// removing devices would make the list as long as it liked.
 const _listDevices =
     '''
 WITH _status AS (
@@ -153,7 +161,8 @@ SELECT
   s.forbidden,
   d.id, d.user_id, d.identity_key, d.signing_key, d.fallback_key, d.signature, d.vouched_by, d.created_at,
   d.removed_at, d.removed_by, d.waiting,
-  CASE WHEN @readerId = @ownerId THEN (d.seen_at AT TIME ZONE 'UTC')::date END AS seen_on
+  CASE WHEN @readerId = @ownerId THEN (d.seen_at AT TIME ZONE 'UTC')::date END AS seen_on,
+  CASE WHEN @readerId = @ownerId THEN d.kind END AS kind
 FROM _status s
 LEFT JOIN LATERAL (
   (
@@ -406,17 +415,18 @@ LEFT JOIN _taken t ON t.device_id = d.id
 ORDER BY d.id
 ''';
 
-/// An id names one item from one device to another, whether it still waits or
-/// was confirmed, so sending it again delivers nothing new, and an id another
-/// pair holds is taken. Who may send is settled before either.
-const _enqueue =
+/// Several items from one device, each for its own device, in one statement, so the
+/// batch reads one snapshot: each is settled as it would be alone. An id names one
+/// item from one device to another, whether it still waits or was confirmed, so
+/// sending it again delivers nothing new, and an id another pair holds is taken. Who
+/// may send is settled before either. They are queued in the order given, and the
+/// pair's limit counts the ones ahead of an item in the same batch. The limit is a
+/// guard, read from the statement's own snapshot: two requests at once can pass it
+/// by what they add. The items arrive as arrays, side by side, so their text is
+/// stored as it came and never read as JSON.
+const _enqueueAll =
     '''
 WITH
-_seen AS (
-  SELECT recipient_device_id, sender_device_id FROM device_queue WHERE id = @id::uuid
-  UNION ALL
-  SELECT recipient_device_id, sender_device_id FROM device_queue_receipts WHERE id = @id::uuid
-),
 _sender AS (
   SELECT id, waiting
   FROM crypto_devices
@@ -424,53 +434,85 @@ _sender AS (
     AND user_id = @userId
     AND removed_at IS NULL
 ),
-_recipient AS (
-  SELECT id, user_id
-  FROM crypto_devices
-  WHERE id = @recipientDeviceId::uuid
-    AND removed_at IS NULL
-    AND NOT waiting
-    AND _shares_keys_with(@userId, user_id)
+_incoming AS (
+  SELECT position, id, recipient_device_id, kind, content
+  FROM unnest(@ids::uuid[], @recipientDeviceIds::uuid[], @kinds::text[], @contents::text[])
+    WITH ORDINALITY AS i (id, recipient_device_id, kind, content, position)
 ),
-_recent AS (
-  SELECT EXISTS (
-    SELECT 1
-    FROM device_queue
-    WHERE recipient_device_id = @recipientDeviceId::uuid
-      AND created_at > now() - INTERVAL '1 minute'
-  ) AS recent
-),
-_load AS (
-  SELECT count(*) >= $_maxQueuedPerPair AS is_full
+_seen AS (
+  SELECT id, recipient_device_id, sender_device_id
   FROM device_queue
-  WHERE recipient_device_id = @recipientDeviceId::uuid
-    AND sender_device_id = @senderDeviceId::uuid
+  WHERE id IN (SELECT id FROM _incoming)
+  UNION ALL
+  SELECT id, recipient_device_id, sender_device_id
+  FROM device_queue_receipts
+  WHERE id IN (SELECT id FROM _incoming)
+),
+_recipients AS (
+  SELECT
+    d.id,
+    d.user_id,
+    EXISTS (
+      SELECT 1
+      FROM device_queue q
+      WHERE q.recipient_device_id = d.id
+        AND q.created_at > now() - INTERVAL '1 minute'
+    ) AS recent,
+    (
+      SELECT count(*)
+      FROM device_queue q
+      WHERE q.recipient_device_id = d.id
+        AND q.sender_device_id = @senderDeviceId::uuid
+    ) AS queued
+  FROM crypto_devices d
+  WHERE d.id IN (SELECT recipient_device_id FROM _incoming)
+    AND d.removed_at IS NULL
+    AND NOT d.waiting
+    AND _shares_keys_with(@userId, d.user_id)
+),
+_fresh AS (
+  SELECT
+    i.position,
+    i.id,
+    i.recipient_device_id,
+    i.kind,
+    i.content,
+    r.queued + row_number() OVER (PARTITION BY i.recipient_device_id ORDER BY i.position) > $_maxQueuedPerPair
+      AS is_full
+  FROM _incoming i
+  JOIN _recipients r ON r.id = i.recipient_device_id
+  WHERE NOT EXISTS (SELECT 1 FROM _seen s WHERE s.id = i.id)
 ),
 _inserted AS (
   INSERT INTO device_queue (id, recipient_device_id, sender_device_id, kind, content)
-  SELECT @id::uuid, r.id, s.id, @kind, @content
-  FROM _recipient r, _sender s, _load l
-  WHERE NOT l.is_full
+  SELECT f.id, f.recipient_device_id, s.id, f.kind, f.content
+  FROM _fresh f, _sender s
+  WHERE NOT f.is_full
     AND NOT s.waiting
-    AND NOT EXISTS (SELECT 1 FROM _seen)
+  ORDER BY f.position
   ON CONFLICT (id) DO NOTHING
-  RETURNING 1
+  RETURNING id
 )
 SELECT
+  i.id,
   EXISTS (SELECT 1 FROM _sender) AS sender_owned,
   coalesce((SELECT waiting FROM _sender), false) AS sender_waiting,
-  NOT EXISTS (SELECT 1 FROM _recipient) AS forbidden,
+  r.id IS NULL AS forbidden,
   EXISTS (
     SELECT 1
-    FROM _seen
-    WHERE (recipient_device_id, sender_device_id) IS DISTINCT FROM (@recipientDeviceId::uuid, @senderDeviceId::uuid)
+    FROM _seen s
+    WHERE s.id = i.id
+      AND (s.recipient_device_id, s.sender_device_id) IS DISTINCT FROM (i.recipient_device_id, @senderDeviceId::uuid)
   ) AS taken,
-  EXISTS (SELECT 1 FROM _seen) AS seen,
-  (SELECT is_full FROM _load) AS is_full,
-  EXISTS (SELECT 1 FROM _inserted) AS inserted,
-  CASE
-    WHEN EXISTS (SELECT 1 FROM _inserted) AND NOT (SELECT recent FROM _recent) THEN (SELECT user_id FROM _recipient)
-  END AS notify
+  EXISTS (SELECT 1 FROM _seen s WHERE s.id = i.id) AS seen,
+  coalesce(f.is_full, false) AS is_full,
+  n.id IS NOT NULL AS inserted,
+  CASE WHEN n.id IS NOT NULL AND NOT r.recent THEN r.user_id END AS notify
+FROM _incoming i
+LEFT JOIN _recipients r ON r.id = i.recipient_device_id
+LEFT JOIN _fresh f ON f.position = i.position
+LEFT JOIN _inserted n ON n.id = i.id
+ORDER BY i.position
 ''';
 
 /// A block stops what was sent before it, too. The sender's account is the one the
@@ -507,6 +549,67 @@ _receipts AS (
   RETURNING id
 )
 SELECT seq FROM _confirmed
+''';
+
+const _getKeyBackup = '''
+SELECT content, revision, updated_at
+FROM key_backups
+WHERE user_id = @userId
+''';
+
+/// A write names itself and the revision it replaces, or none for the first, and
+/// lands only if that is how things stand, so a device can't overwrite what another
+/// stored since it last read. Of two racing, the second waits for the first's row and
+/// then finds its revision gone. Otherwise the answer is what stood when the statement
+/// began, `stored` when that is this very write, sent again after its answer was lost.
+/// No row at all is an account with no backup, or a first write that lost a race.
+const _saveKeyBackup = '''
+WITH
+_standing AS (
+  SELECT revision, updated_at, content = @content AS same
+  FROM key_backups
+  WHERE user_id = @userId
+),
+_first AS (
+  INSERT INTO key_backups (user_id, content, revision)
+  SELECT @userId, @content, @revision::uuid
+  WHERE @replaces::uuid IS NULL
+  ON CONFLICT (user_id) DO NOTHING
+  RETURNING revision, updated_at
+),
+_replaced AS (
+  UPDATE key_backups
+  SET
+    content = @content,
+    revision = @revision::uuid,
+    updated_at = now()
+  WHERE user_id = @userId
+    AND revision = @replaces::uuid
+  RETURNING revision, updated_at
+)
+SELECT revision, updated_at, true AS stored FROM _first
+UNION ALL
+SELECT revision, updated_at, true FROM _replaced
+UNION ALL
+SELECT revision, updated_at, revision = @revision::uuid AND same
+FROM _standing
+WHERE NOT EXISTS (SELECT 1 FROM _first)
+  AND NOT EXISTS (SELECT 1 FROM _replaced)
+''';
+
+/// Turning off names the backup turned off, so one sent late, or twice, can't take
+/// a backup set up since. The answer is the revision left standing, if any.
+const _deleteKeyBackup = '''
+WITH _deleted AS (
+  DELETE FROM key_backups
+  WHERE user_id = @userId
+    AND revision = @revision::uuid
+  RETURNING revision
+)
+SELECT revision
+FROM key_backups
+WHERE user_id = @userId
+  AND NOT EXISTS (SELECT 1 FROM _deleted)
 ''';
 
 /// Whoever `_shares_keys_with` says shares keys, so the people told to look are

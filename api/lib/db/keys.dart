@@ -82,6 +82,21 @@ extension on _Signer {
   }
 }
 
+extension on Map<String, dynamic> {
+  /// Why a row of `_enqueueAll` wasn't queued, as [EnqueuedItem] names it; null for
+  /// one that was, or had arrived before. Who may reach the device comes first, so a
+  /// stranger learns nothing of an id.
+  String? get refusal {
+    return switch (this) {
+      {'forbidden': true} => EnqueuedItem.forbidden,
+      {'taken': true} => EnqueuedItem.idTaken,
+      {'seen': true} => null,
+      {'is_full': true} => EnqueuedItem.queueFull,
+      _ => null,
+    };
+  }
+}
+
 extension on String {
   /// The bytes of base64, padded or not, standard or URL-safe; null if it isn't.
   List<int>? get bytes {
@@ -112,6 +127,7 @@ mixin _Keys on _DatabaseBase implements KeyService {
     required String fallbackKey,
     String? signature,
     String? vouchedBy,
+    DeviceKind? kind,
   }) async {
     id = id.toLowerCase();
     // a vouch that doesn't check out, or by a device that isn't the caller's in
@@ -142,6 +158,7 @@ mixin _Keys on _DatabaseBase implements KeyService {
           'fallbackKey': fallbackKey,
           'signature': signature,
           'vouchedBy': vouchedBy,
+          'kind': kind?.value,
         },
       );
       return rows.firstOrNull?.toColumnMap();
@@ -406,26 +423,61 @@ mixin _Keys on _DatabaseBase implements KeyService {
     required String kind,
     required String content,
   }) async {
-    final rows = await _pool.execute(
-      _enqueue.toSql(),
+    final rows = await _enqueued(
+      userId: userId,
+      senderDeviceId: senderDeviceId,
+      items: [(id: id, recipientDeviceId: recipientDeviceId, kind: kind, content: content)],
+    );
+    final row = rows.single;
+    return switch (row.refusal) {
+      EnqueuedItem.forbidden => throw const Forbidden(reason: 'You do not have permission to reach this device.'),
+      EnqueuedItem.idTaken => throw _idTaken,
+      EnqueuedItem.queueFull => throw const BadRequest(code: 'queue_full', reason: 'this device has too much waiting'),
+      _ => (delivered: row['inserted'] == true, notify: row['notify'] as String?),
+    };
+  }
+
+  @override
+  Future<List<({String id, String? refused, String? notify})>> enqueueAll({
+    required String userId,
+    required String senderDeviceId,
+    required List<OutgoingItem> items,
+  }) async {
+    final rows = await _enqueued(userId: userId, senderDeviceId: senderDeviceId, items: items);
+    return [
+      for (final row in rows) (id: '${row['id']}', refused: row.refusal, notify: row['notify'] as String?),
+    ];
+  }
+
+  /// One row for each of [items], in their order, unless the sending device can't
+  /// send at all, which throws for them all. The sender's state rides on the rows,
+  /// and a row is matched to its item by its id, so there is at least one item and
+  /// each id comes once.
+  Future<List<Map<String, dynamic>>> _enqueued({
+    required String userId,
+    required String senderDeviceId,
+    required List<OutgoingItem> items,
+  }) async {
+    final ids = [for (final item in items) item.id.toLowerCase()];
+    if (ids.isEmpty || ids.toSet().length != ids.length) {
+      throw ArgumentError.value(ids, 'items', 'at least one item, each id once');
+    }
+    final result = await _pool.execute(
+      _enqueueAll.toSql(),
       parameters: {
         'userId': userId,
-        'id': id,
-        'recipientDeviceId': recipientDeviceId,
         'senderDeviceId': senderDeviceId,
-        'kind': kind,
-        'content': content,
+        'ids': ids,
+        'recipientDeviceIds': [for (final item in items) item.recipientDeviceId],
+        'kinds': [for (final item in items) item.kind],
+        'contents': [for (final item in items) item.content],
       },
     );
-    final row = rows.first.toColumnMap();
-    return switch (row) {
+    final rows = [for (final row in result) row.toColumnMap()];
+    return switch (rows.firstOrNull) {
       {'sender_owned': false} => throw NotFound(type: 'Device', id: senderDeviceId),
       {'sender_waiting': true} => throw _waiting,
-      {'forbidden': true} => throw const Forbidden(reason: 'You do not have permission to reach this device.'),
-      {'taken': true} => throw _idTaken,
-      {'seen': true} => (delivered: false, notify: null),
-      {'is_full': true} => throw const BadRequest(code: 'queue_full', reason: 'this device has too much waiting'),
-      _ => (delivered: row['inserted'] == true, notify: row['notify'] as String?),
+      _ => rows,
     };
   }
 
@@ -445,6 +497,52 @@ mixin _Keys on _DatabaseBase implements KeyService {
   @override
   Future<void> confirm({required String userId, required String deviceId, required List<String> ids}) async {
     await _pool.execute(_confirmQueued.toSql(), parameters: {'userId': userId, 'deviceId': deviceId, 'ids': ids});
+  }
+
+  @override
+  Future<KeyBackup?> getKeyBackup({required String userId}) async {
+    final rows = await _pool.execute(_getKeyBackup.toSql(), parameters: {'userId': userId});
+    return switch (rows.firstOrNull) {
+      final row? => KeyBackup.fromRow(row.toColumnMap()),
+      null => null,
+    };
+  }
+
+  @override
+  Future<({KeyBackup? stored, String? standing})> saveKeyBackup({
+    required String userId,
+    required String content,
+    required String revision,
+    String? replaces,
+  }) async {
+    Future<Map<String, dynamic>?> save() async {
+      final rows = await _pool.execute(
+        _saveKeyBackup.toSql(),
+        parameters: {'userId': userId, 'content': content, 'revision': revision, 'replaces': replaces},
+      );
+      return rows.firstOrNull?.toColumnMap();
+    }
+
+    // A first write racing another finds the row taken and nothing in the snapshot
+    // it read. Asking again sees what the other stored.
+    final row = switch ((await save(), replaces)) {
+      (null, null) => await save(),
+      (final row, _) => row,
+    };
+    return switch (row) {
+      null => (stored: null, standing: null),
+      {'stored': true} => (stored: KeyBackup.fromRow(row), standing: null),
+      _ => (stored: null, standing: '${row['revision']}'),
+    };
+  }
+
+  @override
+  Future<String?> deleteKeyBackup({required String userId, required String revision}) async {
+    final rows = await _pool.execute(
+      _deleteKeyBackup.toSql(),
+      parameters: {'userId': userId, 'revision': revision},
+    );
+    return rows.firstOrNull?[0]?.toString();
   }
 
   @override

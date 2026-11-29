@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.70.0
+
+A sealed backup of an account's keys (heart-api#485, heart-of-yours#764).
+
+- Added: `KeyBackup`: `content`, the sealed text, absent on the answer to a write; `revision`, a
+  UUIDv7 the writing device makes, which the next write names to replace it; `updatedAt`.
+  `KeyBackup.maxLength` is the most `content` can hold, in characters (code points).
+- Added: `KeyService.getKeyBackup`, `saveKeyBackup` and `deleteKeyBackup`.
+
+## 2.69.0
+
+Several sealed items in one request (heart-api#497, heart-of-yours#778).
+
+- Added: `EnqueuedItems` and `EnqueuedItem`, what `POST /keys/queue/batch` answers: each item's
+  `id`, whether it was `queued`, and `refused`, the wire's `code`, when it wasn't. The codes it can
+  be are constants on `EnqueuedItem`; one a build doesn't know still reads as a refusal.
+- Added: `OutgoingItem`, an item on its way to one device, and `KeyService.enqueueAll`.
+
+## 2.68.0
+
+A device says what kind it is (heart-api#500, heart-of-yours#785).
+
+- Added: `DeviceKind` (`iphone`, `ipad`, `androidPhone`, `androidTablet`), whose `value` is the word
+  on the wire (`android_phone`). `fromString` throws on any other word; `tryParse` reads one as null.
+- Added: `CryptoDevice.kind`, null for a device that never said, and for a kind this build doesn't
+  know: the device is still read.
+- Changed: `KeyService.publishDevice` takes an optional `kind`.
+
 ## 2.67.0
 
 A rule that grows the weight by effort (heart-api#495).

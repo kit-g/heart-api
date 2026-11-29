@@ -104,7 +104,7 @@ extension Notifier on Request {
               defaultLocale: config.defaultLocale,
             ),
           'channel': ?topic.channel,
-          if (topic.collapses) 'collapseKey': topic.key,
+          if (topic.collapses) 'collapseKey': topic.collapseKey(data),
           'data': {'topic': topic.key, ...data},
         },
       );

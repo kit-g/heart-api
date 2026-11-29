@@ -1,6 +1,36 @@
 import 'misc.dart';
 import 'tolerant.dart';
 
+/// What kind of device one is, as it said itself when it published. Nothing finer:
+/// no model, and no name its owner typed.
+enum DeviceKind {
+  iphone('iphone'),
+  ipad('ipad'),
+  androidPhone('android_phone'),
+  androidTablet('android_tablet'),
+  ;
+
+  final String value;
+
+  new(this.value);
+
+  /// Strict: a word that names no kind throws.
+  factory fromString(String value) {
+    return switch (tryParse(value)) {
+      final kind? => kind,
+      null => throw ArgumentError('unknown device kind: $value'),
+    };
+  }
+
+  /// A kind this build doesn't know, or none, reads as none.
+  static DeviceKind? tryParse(Object? value) {
+    for (final kind in values) {
+      if (kind.value == value) return kind;
+    }
+    return null;
+  }
+}
+
 /// A device's public keys, which is all the server ever holds of its encryption.
 abstract interface class CryptoDevice implements Model {
   String get id;
@@ -36,6 +66,10 @@ abstract interface class CryptoDevice implements Model {
   /// The day, in UTC, it last reached the server; only on the owner's own list.
   DateTime? get lastSeenOn;
 
+  /// What kind of device it is; only on the owner's own devices, and null for one
+  /// that never said, or said a kind this build doesn't know.
+  DeviceKind? get kind;
+
   factory({
     required String id,
     required String userId,
@@ -50,6 +84,7 @@ abstract interface class CryptoDevice implements Model {
     DateTime? removedAt,
     String? removedBy,
     DateTime? lastSeenOn,
+    DeviceKind? kind,
   }) = _CryptoDevice.new;
 
   factory fromRow(Map row) {
@@ -70,6 +105,7 @@ abstract interface class CryptoDevice implements Model {
         final DateTime on => DateTime.utc(on.year, on.month, on.day),
         _ => null,
       },
+      kind: DeviceKind.tryParse(row['kind']),
     );
   }
 
@@ -96,6 +132,7 @@ abstract interface class CryptoDevice implements Model {
         },
         _ => null,
       },
+      kind: DeviceKind.tryParse(json['kind']),
     );
   }
 }
@@ -127,6 +164,8 @@ class _CryptoDevice implements CryptoDevice {
   final String? removedBy;
   @override
   final DateTime? lastSeenOn;
+  @override
+  final DeviceKind? kind;
 
   const new({
     required this.id,
@@ -142,6 +181,7 @@ class _CryptoDevice implements CryptoDevice {
     this.removedAt,
     this.removedBy,
     this.lastSeenOn,
+    this.kind,
   });
 
   @override
@@ -160,6 +200,7 @@ class _CryptoDevice implements CryptoDevice {
       'removedAt': ?removedAt?.toIso8601String(),
       'removedBy': ?removedBy,
       'lastSeenOn': ?lastSeenOn?.toYmd(),
+      'kind': ?kind?.value,
     };
   }
 }
@@ -267,6 +308,107 @@ class _QueuedItem implements QueuedItem {
       'createdAt': createdAt.toIso8601String(),
     };
   }
+}
+
+/// A sealed item on its way to one device, as a device hands several over at once.
+typedef OutgoingItem = ({String id, String recipientDeviceId, String kind, String content});
+
+/// What became of one item handed over among several.
+class EnqueuedItem implements Model {
+  /// The recipient isn't a device the sender may reach: removed, waiting for a place,
+  /// or of someone they don't share keys with.
+  static const forbidden = 'forbidden';
+
+  /// The id names an item between two other devices.
+  static const idTaken = 'id_taken';
+
+  /// Too much from this device already waits for that one.
+  static const queueFull = 'queue_full';
+
+  final String id;
+
+  /// Whether it waits for its device, or had arrived before.
+  final bool queued;
+
+  /// Why it wasn't taken, as an error's `code` says it; null when it was.
+  final String? refused;
+
+  const new(this.id, {this.refused}) : queued = refused == null;
+
+  const new _read({required this.id, required this.queued, this.refused});
+
+  /// `queued` is what the server said, whether or not a `code` came with it.
+  factory fromJson(Map json) {
+    return EnqueuedItem._read(
+      id: json['id'] as String,
+      queued: json['queued'] as bool,
+      refused: json['code'] as String?,
+    );
+  }
+
+  @override
+  Map<String, dynamic> toMap() => {'id': id, 'queued': queued, 'code': ?refused};
+}
+
+/// What became of each item handed over at once, in the order they were given.
+class EnqueuedItems implements Model {
+  final List<EnqueuedItem> items;
+
+  const new(this.items);
+
+  /// The ones that weren't taken.
+  Iterable<EnqueuedItem> get refused => items.where((item) => !item.queued);
+
+  factory fromJson(Map json) => EnqueuedItems([
+    for (final item in json['items'] as List) EnqueuedItem.fromJson(item as Map),
+  ]);
+
+  @override
+  Map<String, dynamic> toMap() => {
+    'items': [for (final item in items) item.toMap()],
+  };
+}
+
+/// An account's keys, sealed with a recovery key only the person holds. The server
+/// keeps it and can't open it.
+class KeyBackup implements Model {
+  /// The most [content] can hold, in characters as the database counts them: code
+  /// points, not UTF-16 units.
+  static const maxLength = 1048576;
+
+  /// Ciphertext. Absent on the answer to a write, whose device holds it already.
+  final String? content;
+
+  /// Names this version of the backup: a UUIDv7 the device that wrote it made. A
+  /// write says which one it replaces.
+  final String revision;
+
+  final DateTime updatedAt;
+
+  const new({this.content, required this.revision, required this.updatedAt});
+
+  factory fromRow(Map row) {
+    return KeyBackup(
+      content: row['content'] as String?,
+      revision: row['revision'].toString(),
+      updatedAt: row['updated_at'] as DateTime,
+    );
+  }
+
+  factory fromJson(Map json) {
+    return KeyBackup(
+      content: json['content'] as String?,
+      revision: json['revision'] as String,
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toMap() => {
+    'content': ?content,
+    'revision': revision,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 }
 
 /// How many single-use keys a device holds.

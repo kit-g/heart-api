@@ -60,6 +60,7 @@ Future<Model> publishDevice(Request req) async {
     fallbackKey: input.fallbackKey,
     signature: input.signature,
     vouchedBy: input.vouchedBy,
+    kind: input.kind,
   );
   // a device publishing itself again, as it may on every start, changes nothing; one
   // waiting for a place is told so, and the account's devices are told it asked
@@ -154,6 +155,27 @@ Future<Model> enqueue(Request req) async {
   throw const NoContent();
 }
 
+/// Each item is taken or refused on its own, so a device removed since the sender
+/// read the list costs the others nothing. A device is woken once, however many of
+/// the items are for it.
+Future<EnqueuedItems> enqueueAll(Request req) async {
+  final input = await EnqueueBatchIn.fromRequest(req);
+  final outcomes = await req.keyService.enqueueAll(
+    userId: req.userId,
+    senderDeviceId: input.senderDeviceId,
+    items: input.items,
+  );
+  final woken = <String>{};
+  await [
+    for (final (index, outcome) in outcomes.indexed)
+      if (outcome.notify case final String userId when woken.add(input.items[index].recipientDeviceId))
+        _wake(req, userId: userId, deviceId: input.items[index].recipientDeviceId),
+  ].wait;
+  return EnqueuedItems([
+    for (final outcome in outcomes) EnqueuedItem(outcome.id, refused: outcome.refused),
+  ]);
+}
+
 Future<QueuedItems> getQueue(Request req) async {
   final query = QueueQuery.fromRequest(req);
   return QueuedItems(await req.keyService.getQueue(userId: req.userId, deviceId: query.deviceId));
@@ -162,5 +184,49 @@ Future<QueuedItems> getQueue(Request req) async {
 Future<Model> confirmQueued(Request req) async {
   final input = await QueueConfirmIn.fromRequest(req);
   await req.keyService.confirm(userId: req.userId, deviceId: input.deviceId, ids: input.ids);
+  throw const NoContent();
+}
+
+/// The account's backup, to any device signed in to it: a new device has nothing but
+/// the sign-in and the recovery key, which never comes here.
+Future<KeyBackup> getKeyBackup(Request req) async {
+  return switch (await req.keyService.getKeyBackup(userId: req.userId)) {
+    final backup? => backup,
+    null => throw NotFound(type: 'Key backup', id: req.userId),
+  };
+}
+
+/// Another backup standing where this one expected its own.
+Conflict _backupChanged(String standing) {
+  return Conflict(
+    code: 'backup_changed',
+    reason: 'another backup stands in place of the one named: read it again',
+    payload: {'revision': standing},
+  );
+}
+
+Future<KeyBackup> saveKeyBackup(Request req) async {
+  final input = await KeyBackupIn.fromRequest(req);
+  final saved = await req.keyService.saveKeyBackup(
+    userId: req.userId,
+    content: input.content,
+    revision: input.revision,
+    replaces: input.replaces,
+  );
+  return switch (saved) {
+    (stored: final backup?, standing: _) => backup,
+    (stored: null, standing: final String standing) => throw _backupChanged(standing),
+    _ => throw const Conflict(
+      code: 'no_backup',
+      reason: 'the account keeps no backup to replace: it was turned off',
+    ),
+  };
+}
+
+/// Gone already is as good as turned off, so only another backup standing refuses.
+Future<Model> deleteKeyBackup(Request req) async {
+  final query = KeyBackupQuery.fromRequest(req);
+  final standing = await req.keyService.deleteKeyBackup(userId: req.userId, revision: query.revision);
+  if (standing != null) throw _backupChanged(standing);
   throw const NoContent();
 }

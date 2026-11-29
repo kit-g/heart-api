@@ -4,7 +4,9 @@ abstract interface class KeyService {
   /// Publishes a device, idempotent on its id: one already there is answered as it
   /// is, and `added` says whether this call added it or gave it a place. [signature]
   /// and [vouchedBy] say another device of the owner's vouched for it, and [vouchedBy]
-  /// has to be theirs. `waiting` says the account had no place for it.
+  /// has to be theirs. `waiting` says the account had no place for it. [kind] is kept
+  /// from the publish that added the device, and one already there keeps what it said
+  /// then.
   Future<({CryptoDevice device, bool added, bool waiting})> publishDevice({
     required String userId,
     required String id,
@@ -13,6 +15,7 @@ abstract interface class KeyService {
     required String fallbackKey,
     String? signature,
     String? vouchedBy,
+    DeviceKind? kind,
   });
 
   /// Attaches a vouch to a device of the caller's that already published: [vouchedBy],
@@ -26,7 +29,7 @@ abstract interface class KeyService {
   });
 
   /// [ownerId]'s devices in use and, when [readerId] is [ownerId], those waiting for a
-  /// place, the ones removed lately, and the day each was last seen. Throws unless
+  /// place, the ones removed lately, the day each was last seen and its kind. Throws unless
   /// [readerId] shares keys with them.
   Future<CryptoDevices> getDevices({required String readerId, required String ownerId});
 
@@ -73,11 +76,44 @@ abstract interface class KeyService {
     required String content,
   });
 
+  /// Sends several sealed items from one device of the caller's, each to its own
+  /// device, in the order given: at least one, each id once ([ArgumentError]
+  /// otherwise). Each is taken or refused on its own, and the answer
+  /// says which, in that order: `refused` is null for one that was taken or had
+  /// already arrived, and `notify` is as [enqueue] answers it. Throws only for the
+  /// sending device: one that isn't the caller's, or waits for a place.
+  Future<List<({String id, String? refused, String? notify})>> enqueueAll({
+    required String userId,
+    required String senderDeviceId,
+    required List<OutgoingItem> items,
+  });
+
   /// What waits for a device of the caller's, oldest first.
   Future<List<QueuedItem>> getQueue({required String userId, required String deviceId, int limit = 100});
 
   /// Drops what a device has safely received.
   Future<void> confirm({required String userId, required String deviceId, required List<String> ids});
+
+  /// The account's key backup, or null when it keeps none.
+  Future<KeyBackup?> getKeyBackup({required String userId});
+
+  /// Stores [content] as the account's key backup, named [revision], in place of the
+  /// one whose revision is [replaces], or as its first when [replaces] is null, and
+  /// answers it as `stored`, without its content. The same write again answers what
+  /// it stored the first time. When that isn't how things stand, nothing is stored
+  /// and `stored` is null: `standing` is the revision of the backup that is there,
+  /// or null when the account keeps none.
+  Future<({KeyBackup? stored, String? standing})> saveKeyBackup({
+    required String userId,
+    required String content,
+    required String revision,
+    String? replaces,
+  });
+
+  /// Removes the account's key backup if it is the one named [revision]. Answers the
+  /// revision of another that stands in its place, which is left alone, or null when
+  /// the account keeps none now.
+  Future<String?> deleteKeyBackup({required String userId, required String revision});
 
   /// Who to tell when [userId]'s devices change: everyone who shares keys with them.
   Future<List<String>> getKeyPeers({required String userId});

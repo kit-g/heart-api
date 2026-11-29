@@ -2,7 +2,8 @@ part of 'inputs.dart';
 
 const _maxPublicKey = 128;
 
-/// `POST /keys/devices`.
+/// `POST /keys/devices`. `kind` is optional, and one of a few words: a build from
+/// before it says none, and nothing finer than the kind may arrive.
 class DevicePublishIn {
   final String id;
   final String identityKey;
@@ -10,6 +11,7 @@ class DevicePublishIn {
   final String fallbackKey;
   final String? signature;
   final String? vouchedBy;
+  final DeviceKind? kind;
 
   const new _({
     required this.id,
@@ -18,6 +20,7 @@ class DevicePublishIn {
     required this.fallbackKey,
     this.signature,
     this.vouchedBy,
+    this.kind,
   });
 
   static Future<DevicePublishIn> fromRequest(Request req) async {
@@ -38,8 +41,21 @@ class DevicePublishIn {
       fallbackKey: json.string('fallbackKey', maxLength: _maxPublicKey),
       signature: signature,
       vouchedBy: vouchedBy,
+      kind: switch (json['kind']) {
+        null => null,
+        final String kind => switch (DeviceKind.tryParse(kind)) {
+          final kind? => kind,
+          null => throw _unknownKind,
+        },
+        _ => throw _unknownKind,
+      },
     );
   }
+
+  static final _unknownKind = BadRequest(
+    code: 'unknown_device_kind',
+    reason: 'kind must be one of ${DeviceKind.values.map((kind) => kind.value).join(', ')}',
+  );
 }
 
 /// `PUT /keys/devices/:deviceId/fallback` — `{key}`.
@@ -187,16 +203,125 @@ class EnqueueIn {
     if (!_snakeWord.hasMatch(kind)) throw const BadRequest(reason: 'kind must be a snake_case word');
     // A string and nothing else, so nothing readable can ride in structure.
     final content = switch (json['content']) {
-      final String content when content.isNotEmpty && content.length <= 1024 => content,
+      final String content when content.isNotEmpty && content.length <= 1024 && _storable(content) => content,
       _ => throw const BadRequest(reason: 'content must be text of at most 1 KB'),
     };
+    // In lower case, as the server lists them: the wake names the device, and the
+    // app compares that with its own id.
     return EnqueueIn._(
-      id: id,
-      recipientDeviceId: device('recipientDeviceId'),
-      senderDeviceId: device('senderDeviceId'),
+      id: id.toLowerCase(),
+      recipientDeviceId: device('recipientDeviceId').toLowerCase(),
+      senderDeviceId: device('senderDeviceId').toLowerCase(),
       kind: kind,
       content: content,
     );
+  }
+}
+
+/// `POST /keys/queue/batch` — `{senderDeviceId, items: [{id, recipientDeviceId, kind,
+/// content}]}`: each item as `POST /keys/queue` takes one, from one device.
+class EnqueueBatchIn {
+  /// More than a share needs: two accounts hold twenty devices between them.
+  static const maxItems = 50;
+
+  final String senderDeviceId;
+  final List<OutgoingItem> items;
+
+  const new _({required this.senderDeviceId, required this.items});
+
+  static Future<EnqueueBatchIn> fromRequest(Request req) async {
+    const invalid = BadRequest(
+      reason: 'items must be a list of one to $maxItems of {id, recipientDeviceId, kind, content}, each id once',
+    );
+    final json = await req.json();
+    final senderDeviceId = json.string('senderDeviceId');
+    if (!isUuidV7(senderDeviceId)) throw const BadRequest(reason: 'senderDeviceId must be a device id');
+    final list = switch (json['items']) {
+      final List list when list.isNotEmpty && list.length <= maxItems => list,
+      _ => throw invalid,
+    };
+    final items = <String, OutgoingItem>{};
+    for (final entry in list) {
+      switch (entry) {
+        // content is a string and nothing else, so nothing readable can ride in structure
+        case {
+              'id': final String id,
+              'recipientDeviceId': final String to,
+              'kind': final String kind,
+              'content': final String content,
+            }
+            when isUuidV7(id) &&
+                isUuidV7(to) &&
+                _snakeWord.hasMatch(kind) &&
+                content.isNotEmpty &&
+                content.length <= 1024 &&
+                _storable(content) &&
+                !items.containsKey(id.toLowerCase()):
+          items[id.toLowerCase()] = (
+            id: id.toLowerCase(),
+            recipientDeviceId: to.toLowerCase(),
+            kind: kind,
+            content: content,
+          );
+        default:
+          throw invalid;
+      }
+    }
+    return EnqueueBatchIn._(senderDeviceId: senderDeviceId.toLowerCase(), items: items.values.toList());
+  }
+}
+
+/// `PUT /keys/backup` — `{content, revision, replaces?}`: the sealed backup, the id
+/// the device gives this version, and the revision of the one it replaces, absent
+/// for the account's first.
+class KeyBackupIn {
+  final String content;
+  final String revision;
+  final String? replaces;
+
+  const new _({required this.content, required this.revision, this.replaces});
+
+  static Future<KeyBackupIn> fromRequest(Request req) async {
+    final json = await req.json();
+    // A string and nothing else, so nothing readable can ride in structure. Counted
+    // as the database counts it, and without the NUL it can't store.
+    final content = switch (json['content']) {
+      final String content
+          when content.isNotEmpty && content.runes.length <= KeyBackup.maxLength && _storable(content) =>
+        content,
+      final String content when content.runes.length > KeyBackup.maxLength => throw const BadRequest(
+        code: 'backup_too_large',
+        reason: 'a key backup is at most ${KeyBackup.maxLength} characters',
+      ),
+      _ => throw const BadRequest(reason: 'content must be text'),
+    };
+    final revision = switch (json['revision']) {
+      final String revision when isUuidV7(revision) => revision.toLowerCase(),
+      _ => throw const BadRequest(reason: 'revision must be a UUIDv7 the device makes for this version'),
+    };
+    return KeyBackupIn._(
+      content: content,
+      revision: revision,
+      replaces: switch (json['replaces']) {
+        null => null,
+        final String replaced when isUuidV7(replaced) && replaced.toLowerCase() != revision => replaced.toLowerCase(),
+        _ => throw const BadRequest(reason: 'replaces must be the revision of the backup this one replaces'),
+      },
+    );
+  }
+}
+
+/// `DELETE /keys/backup` — `?revision=`, the backup being turned off.
+class KeyBackupQuery {
+  final String revision;
+
+  const new _(this.revision);
+
+  factory fromRequest(Request req) {
+    return switch (req.url.queryParameters['revision']) {
+      final String revision when isUuidV7(revision) => KeyBackupQuery._(revision.toLowerCase()),
+      _ => throw const BadRequest(reason: 'revision must be the revision of the backup to turn off'),
+    };
   }
 }
 
