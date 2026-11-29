@@ -2,9 +2,10 @@
 # Publishes the exercise library to the CDN as static, unauthenticated JSON
 # and invalidates it: builds api/bin/publish_library.dart's output (one file
 # per locale plus the manifest, exactly the GET /v1/exercises body for that
-# locale), uploads it to S3 under the cache/content-type headers the app
-# relies on, then invalidates the media distribution for those paths so a
-# publish lands within minutes rather than the cache policy's 24h default.
+# locale), requests every media link in it and stops if one doesn't load,
+# uploads it to S3 under the cache/content-type headers the app relies on, then
+# invalidates the media distribution for those paths so a publish lands within
+# minutes rather than the cache policy's 24h default.
 #
 # Usage: scripts/publish_library.sh <bucket> <distribution-id>
 #
@@ -57,6 +58,12 @@ with open(os.path.join(content_dir(), 'exercise_library.yml')) as f:
 
 echo ">> Generating exercise library CDN objects for: $LOCALES"
 (cd "$API_DIR" && dart pub get && dart run bin/publish_library.dart "$OUT_DIR" "$LOCALES")
+
+# The links are stored whole, so a media host that moved or an object that went
+# missing shows nowhere else: the files generate and upload as before, and the
+# app draws placeholders. Nothing is uploaded when a link doesn't load.
+echo ">> Checking that every media link loads"
+uv run --project "$REPO_ROOT" python "$SCRIPT_DIR/check_library_links.py" "$OUT_DIR"
 
 echo ">> Uploading to s3://$BUCKET/static/exercises/"
 aws s3 cp "$OUT_DIR/index.json" "s3://$BUCKET/static/exercises/index.json" \
