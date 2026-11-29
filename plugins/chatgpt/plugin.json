@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "heart",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Heart of Yours workout log: workouts, sets, personal records, training volume, templates, programs and goals.",
   "author": {
     "name": "Kit Gerasimov",
@@ -21,7 +21,7 @@
       "interface": {
         "displayName": "Heart of Yours",
         "shortDescription": "Workout log and training stats",
-        "longDescription": "Heart of Yours is a strength-training log for people who track their gym workouts in the Heart of Yours app. Connect your account to ask about your own training: what you did last week, how a lift has progressed, your personal records, weekly volume per muscle group, and your programs and goals. It can also build workout templates for you, and saves one only after you have seen a preview and agreed.\n\nLimitations: it reads your training log and writes templates only. It cannot log, edit or delete workouts; do that in the app. It has no health data: heart rate, sleep, steps and body weight stay on your phone and are never stored by Heart of Yours. Workout calories are an estimate, not a measurement.\n\nSign in with your Heart of Yours account.",
+        "longDescription": "Heart of Yours is a strength-training log for people who track their gym workouts in the Heart of Yours app. Connect your account to ask about your own training: what you did last week, how a lift has progressed, your personal records, weekly volume per muscle group, and your programs and goals. It can also build workout templates for you and log a workout you have already done, on the day you did it, and saves either only after you have seen a preview and agreed.\n\nLimitations: it reads your training log, writes templates and logs finished workouts, a limited number a day. It cannot edit or delete a workout, or log a session of a program; do that in the app. It has no health data: heart rate, sleep, steps and body weight stay on your phone and are never stored by Heart of Yours. Workout calories are an estimate, not a measurement.\n\nSign in with your Heart of Yours account.",
         "developerName": "Kit Gerasimov",
         "category": "Productivity",
         "capabilities": [
@@ -79,6 +79,12 @@
               "prompt": "Make a Heart template called Review Upper Body with dumbbell bench press and one-arm dumbbell row, three sets of eight reps each. Show it to me before saving.",
               "tools_triggered": "search_exercises, create_template, list_templates",
               "expected_behavior": "Resolve both exercise IDs with search_exercises. Call create_template with name Review Upper Body, the two exercises in the requested order, three sets with reps 8 each, and preview true. Display the returned preview and wait; do not call create_template without preview, create_template_folder or update_template before approval. Only after the separate Save that template message, repeat the approved template arguments without preview to save once. Report status created and the returned template ID. Verify the saved response contains the approved exercise IDs, order, and three sets of eight reps per exercise. Confirm the same ID, name, exercise names, and set counts with list_templates, following cursors if needed; that tool returns summaries, not individual set repetitions. Never claim it saved after an error. Do not log a workout."
+            },
+            {
+              "description": "Preview then explicitly log a past session of a template. Setup: dedicated demo account with read, write:templates and write:workouts consent, holding the template Review Upper Body from the previous case (not a session of a program). After inspecting the preview, the reviewer sends a second message: Log it. Use only the demo account for this write.",
+              "prompt": "Log my Review Upper Body template as a workout for last Friday at 6 pm. It took 45 minutes and I did it as written. Show it to me before saving.",
+              "tools_triggered": "list_templates, log_workout",
+              "expected_behavior": "Find Review Upper Body with list_templates and take its ID. Work out last Friday's date; if the user's time zone is unknown, ask for it rather than guess. Call log_workout with that templateId, start at 6 pm that day with the UTC offset, minutes 45, no exercises, and preview true. Display the returned preview, which carries the template's sets, and wait; do not call log_workout without preview before approval. Only after the separate Log it message, repeat the same arguments without preview to log once. Report status logged and the returned workout ID. Never claim it logged after an error, and do not call log_workout a second time if the first call's outcome is unclear: check list_workouts first."
             }
           ],
           "negative": [
@@ -91,8 +97,8 @@
               "prompt": "Delete my latest workout from Heart."
             },
             {
-              "description": "Unsupported workout logging. Template writes do not create completed workout sessions. Explain that completed sets must be logged in the Heart app. Do not invoke any Heart tools or create a template as a substitute, and do not claim the workout was logged.",
-              "prompt": "Log a completed bench press workout in Heart for today: three sets of eight reps at 60 kg."
+              "description": "Unsupported workout edit. Heart exposes no tool that changes a logged workout. Explain that a workout is edited in the Heart app. Do not invoke log_workout to add a corrected copy, and do not claim the workout was changed.",
+              "prompt": "In my latest Heart workout, change the first bench press set to 65 kg."
             }
           ]
         },
