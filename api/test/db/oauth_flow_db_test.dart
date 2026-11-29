@@ -477,32 +477,55 @@ void main() {
       }
 
       final logger = await connect('read write:templates write:workouts');
-      final shown = structured(await call(logger.access, 'log_workout', {...session, 'preview': true}));
+      // the template now holds two sets of five reps and no weight, which is not a barbell set done
+      final unfilled = body(await call(logger.access, 'log_workout', {...session, 'preview': true}))['result'] as Map;
+      expect(unfilled['isError'], isTrue);
+      expect(((unfilled['content'] as List).first as Map)['text'], contains('which needs weightKg and reps'));
+
+      final done = {
+        ...session,
+        'exercises': [
+          {
+            'exerciseId': bench,
+            'sets': [
+              {'weightKg': 60, 'reps': 5},
+              {'weightKg': 60, 'reps': 5},
+            ],
+          },
+        ],
+      };
+      final shown = structured(await call(logger.access, 'log_workout', {...done, 'preview': true}));
       expect(shown['status'], 'preview');
       expect((shown['workout'] as Map).containsKey('id'), isFalse);
       expect(await history(), isEmpty, reason: 'a preview saves nothing');
 
-      // the template as written: two sets of five, done on the day asked for
-      final logged = structured(await call(logger.access, 'log_workout', session));
+      final logged = structured(await call(logger.access, 'log_workout', done));
       expect(logged['status'], 'logged');
       final workout = logged['workout'] as Map;
-      expect(isUuidV7(workout['id'] as String), isTrue);
       expect(workout['name'], 'Upper A');
       expect(workout['start'], '2026-11-27T23:30:00.000Z');
       expect(workout['end'], '2026-11-28T00:35:00.000Z');
       expect(((workout['exercises'] as List).single as Map)['sets'], [
-        {'reps': 5},
-        {'reps': 5},
+        {'weightKg': 60, 'reps': 5},
+        {'weightKg': 60, 'reps': 5},
       ]);
+      // the workout and its exercise are minted at the start, so both sort and date as of that day
+      final started = DateTime.utc(2026, 11, 27, 23, 30);
+      expect(timestampOfUuidV7(workout['id'] as String), started);
+      final minted = await h.exec(
+        'SELECT id::text FROM workout_exercises WHERE workout_id = @w::uuid',
+        {'w': workout['id']},
+      );
+      expect(timestampOfUuidV7(minted.single.single! as String), started);
 
-      // the app reads it at the head of the list it pages, though it happened days ago
+      // the app reads it in the page of its newest workouts, though it happened days ago
       final seenWorkout = (await history()).single;
       expect(seenWorkout['id'], workout['id']);
       expect(seenWorkout['templateId'], templateId);
-      expect(DateTime.parse(seenWorkout['start'] as String).toUtc(), DateTime.utc(2026, 11, 27, 23, 30));
+      expect(DateTime.parse(seenWorkout['start'] as String).toUtc(), started);
       expect(seenWorkout['calories'], isNull);
-      final done = ((seenWorkout['exercises'] as List).single as Map)['sets'] as List;
-      expect(done.map((set) => (set as Map)['completed']), [true, true]);
+      final sets = ((seenWorkout['exercises'] as List).single as Map)['sets'] as List;
+      expect(sets.map((set) => (set as Map)['completed']), [true, true]);
 
       // a day's workouts are counted apart from its requests, and a full day saves nothing more
       expect(
@@ -512,7 +535,7 @@ void main() {
         ],
       );
       await h.exec('UPDATE api_usage SET workouts_day_count = 20 WHERE user_id = @u', {'u': user});
-      final full = body(await call(logger.access, 'log_workout', session))['result'] as Map;
+      final full = body(await call(logger.access, 'log_workout', done))['result'] as Map;
       expect(full['isError'], isTrue);
       expect(((full['content'] as List).first as Map)['text'], contains('(workout_log_limit)'));
       expect(await history(), hasLength(1));

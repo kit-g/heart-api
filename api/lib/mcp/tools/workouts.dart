@@ -14,14 +14,17 @@ final List<McpTool> _workoutWrites = [
         'would be saved, saving nothing. Show it to the user, and once they agree call again without preview. '
         'Pass templateId (from list_templates) to log a session of a template: with exercises left out, the '
         'workout is the template as written, every set with the weight and reps the template fills in; the '
-        'preview returns those sets, so to change what was done, pass exercises with the corrected sets. Without '
-        'a template, pass exercises, with ids from search_exercises. Every set passed is a set done. start is '
-        "when it began, with the user's UTC offset (2026-11-27T18:30:00-05:00), and minutes how long it took: "
-        'ask the user for either you do not know rather than guess. Weights in kg, distances in km, durations in '
-        'seconds. A session of a program is logged in the app, and so is a workout still going on. Nothing here '
-        'changes or deletes a workout once it is logged, so a mistake is fixed in the app; a call that seemed to '
-        'fail may have saved, so check list_workouts before trying again. The app shows the workout when it next '
-        'syncs.',
+        "preview returns those sets, so to change what was done, pass exercises (exerciseId is the preview's "
+        'exercise id) with the corrected sets. A template that leaves a set unfilled is not logged as written: '
+        'ask the user what they did. Without a template, pass exercises, with ids from search_exercises. Every '
+        "set passed is a set done, with what its exercise's category measures: weight and reps for a loaded "
+        'lift, reps alone for a bodyweight one, distance and time for cardio. start is when it began, with the '
+        "user's UTC offset (2026-11-27T18:30:00-05:00), and minutes how long it took: ask the user for either "
+        'you do not know rather than guess. Weights in kg, distances in km, durations in seconds. A session of '
+        "a program is logged in the app, and so is a workout still going on, or one older than the user's "
+        'twenty most recent. Nothing here changes or deletes a workout once it is logged, so a mistake is fixed '
+        'in the app; a call that seemed to fail may have saved, so check list_workouts before trying again. The '
+        'app shows the workout when it next syncs.',
     inputSchema: _logSchema,
     widget: workoutLogWidget,
     scope: .writeWorkouts,
@@ -57,8 +60,25 @@ const _maxLoggedSets = 50;
 /// The longest a logged workout runs.
 const _maxLoggedMinutes = 24 * 60;
 
+/// The most a logged set's measures may be, each in the body's key: past
+/// anything done, and inside what the columns hold.
+const _maxLogged = {'weight': 10000, 'reps': 10000, 'distance': 10000, 'duration': _maxLoggedMinutes * 60};
+
+/// How many of the user's newest workouts their app reads again when it is
+/// opened. One logged for a day before those would be saved and never shown.
+const _appReads = 20;
+
+/// The earliest day a workout is logged for: before it is a typo, not a
+/// session.
+final _earliest = DateTime.utc(2000);
+
 /// A moment that says where it is: a date, a time, and `Z` or an offset.
-final _moment = RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$');
+final _moment = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$',
+);
+
+/// A set's measures in the body's keys, as the tool names them.
+const _measureNames = {'weight': 'weightKg', 'reps': 'reps', 'distance': 'distanceKm', 'duration': 'seconds'};
 
 final _logSchema = <String, dynamic>{
   'type': 'object',
@@ -89,7 +109,7 @@ final _logSchema = <String, dynamic>{
           },
           'sets': {
             'type': 'array',
-            'description': 'The sets done, each with what it was: weightKg and reps, or distanceKm, or seconds.',
+            'description': "The sets done, each with what its exercise's category measures.",
             'minItems': 1,
             'maxItems': _maxLoggedSets,
             'items': {
@@ -99,11 +119,16 @@ final _logSchema = <String, dynamic>{
                   'type': 'string',
                   'enum': [for (final type in SetType.values) type.value],
                 },
-                'weightKg': {'type': 'number', 'minimum': 0},
-                'reps': {'type': 'integer', 'minimum': 0},
-                'distanceKm': {'type': 'number', 'minimum': 0},
-                'seconds': {'type': 'integer', 'minimum': 0},
+                'weightKg': {'type': 'number', 'minimum': 0, 'maximum': _maxLogged['weight']},
+                'reps': {'type': 'integer', 'minimum': 0, 'maximum': _maxLogged['reps']},
+                'distanceKm': {'type': 'number', 'minimum': 0, 'maximum': _maxLogged['distance']},
+                'seconds': {'type': 'integer', 'minimum': 0, 'maximum': _maxLogged['duration']},
                 'rpe': {'type': 'number', 'minimum': 1, 'maximum': 10, 'description': 'In half steps.'},
+                'target': {
+                  'type': 'object',
+                  'description':
+                      'What the set aimed for, as a preview returns it: the plan, kept beside what was done.',
+                },
               },
               'additionalProperties': false,
             },
@@ -128,10 +153,11 @@ final _logSchema = <String, dynamic>{
 typedef _Log = ({WorkoutRequest body, Map<String, dynamic> preview, _Coached coached});
 
 extension on Request {
-  /// Reads and checks a `log_workout` call, everything a save checks: the
-  /// arguments, the template (the user's, and no program's session), and every
-  /// exercise against the user's library, since the save would leave out one it
-  /// doesn't know without a word.
+  /// Reads and checks a `log_workout` call, everything a save checks and what
+  /// it doesn't: the arguments, the template (the user's, and no program's
+  /// session), every exercise against the user's library, since the save
+  /// would leave out one it doesn't know without a word, every set against
+  /// what its exercise measures, and the day against what the app reads back.
   Future<_Log> readLog(Map<String, dynamic> arguments) async {
     if (arguments['preview'] case final Object preview when preview is! bool) {
       throw const ToolError('preview must be true or false.');
@@ -142,43 +168,85 @@ extension on Request {
       final String id when isUuidV7(id) => await _loggable(id),
       _ => throw const ToolError('templateId must be an id from list_templates.'),
     };
-    final exercises = switch ((arguments['exercises'], template)) {
+    final written = switch ((arguments['exercises'], template)) {
       (final List<dynamic> list, _) => list.toLoggedExercises(),
       (null, final Template template) => template.toLoggedExercises(),
       (null, null) => throw const ToolError('Pass exercises, or a templateId to log that template as written.'),
       _ => throw const ToolError('exercises must be a list of exercises, each with an exerciseId and its sets.'),
     };
-    final name = switch (arguments['name']) {
-      null => switch (template?.name) {
-        final String name when name.isNotEmpty => name,
-        _ => 'Workout',
-      },
-      final String name when name.trim().isNotEmpty && name.trim().runes.length <= 200 => name.trim(),
-      _ => throw const ToolError('name must be text, at most 200 characters.'),
+    final name = switch ((arguments['name'], template)) {
+      (final String name, _) when name.trim().isNotEmpty && name.trim().runes.length <= 200 => name.trim(),
+      (final Object _, _) => throw const ToolError('name must be text, at most 200 characters.'),
+      // an assigned template's name is its author's words, and a workout's
+      // name reads as the user's own from then on
+      (null, Template(assignedBy: Profile _)) => throw const ToolError(
+        "This template came from another account, so its name is not taken as the workout's: pass a name.",
+      ),
+      (null, Template(name: final String name)) when name.isNotEmpty => name,
+      (null, _) => 'Workout',
     };
     final body = WorkoutRequest(
       userId: userId,
       body: {
+        // minted at the start, as an import's is, so the workout sorts where
+        // its day puts it wherever ids are the order
+        'id': start.toUuidV7(),
         'name': name,
         'start': start.toIso8601String(),
         'end': end.toIso8601String(),
         if (arguments.containsKey('note')) 'note': arguments['note'],
         'templateId': ?template?.id,
-        'exercises': exercises,
+        // an exercise's start is read off its id, which is minted from this
+        'exercises': [
+          for (final exercise in written) {...exercise, 'start': start.toIso8601String()},
+        ],
       },
     );
     // the input layer's own checks (a note's length, a set's type and RPE),
-    // run now so a preview refuses what the save would
+    // run now so a preview refuses what the save would, and shows what it keeps
     final params = body.toParams();
+    final exercises = (jsonDecode(params['exercises'] as String) as List).cast<Map<String, dynamic>>();
 
-    final (library, coached) = await (exerciseService.getExercises(userId), coachedExercises()).wait;
+    final (library, coached, newest) = await (
+      exerciseService.getExercises(userId),
+      coachedExercises(),
+      workoutsService.getWorkouts(
+        userId: userId,
+        targetUserId: userId,
+        limit: _appReads,
+        imageUrl: config.cdnAssetUrl,
+      ),
+    ).wait;
+    if (newest.hasMore && body.id!.compareTo(newest.items.last.id) < 0) {
+      throw const ToolError(
+        "That day is before the user's $_appReads most recent workouts, which is as far back as their app "
+        'reads a workout it did not log itself. Log it in the Heart app (workout_too_old).',
+      );
+    }
+
     final known = <String, Map>{
       for (final row in (library['exercises'] as List? ?? const []).cast<Map>())
         if (row['id'] case final String id) id: row,
     };
     for (final (index, exercise) in exercises.indexed) {
-      if (!known.containsKey(exercise['exercise'])) {
+      final row = known[exercise['exercise_id']];
+      if (row == null) {
         throw ToolError('exercises[$index].exerciseId is not an exercise the user has. Use search_exercises for ids.');
+      }
+      final category = Category.values.where((category) => category.value == row['category']).firstOrNull;
+      for (final (setIndex, set) in (exercise['sets'] as List).cast<Map<String, dynamic>>().indexed) {
+        final wrong = category?.refuses(set);
+        if (wrong == null) continue;
+        final listed = [
+          for (final each in exercises) '${each['exercise_id']} (${(each['sets'] as List).length} sets)',
+        ];
+        throw ToolError(switch (arguments['exercises']) {
+          null =>
+            "The template can't be logged as written: set ${setIndex + 1} of its exercise ${index + 1} $wrong. Ask "
+                'the user what they did and pass exercises with the sets. Its exercises, in order: '
+                '${listed.join(', ')}.',
+          _ => 'exercises[$index].sets[$setIndex] $wrong.',
+        });
       }
     }
 
@@ -193,15 +261,15 @@ extension on Request {
         'exercises': [
           for (final exercise in exercises)
             {
-              'id': exercise['exercise'],
-              'name': ?known[exercise['exercise']]?['name'],
-              'category': ?known[exercise['exercise']]?['category'],
-              'quotedFrom': ?coached.from(exercise['exercise'] as String),
+              'id': exercise['exercise_id'],
+              'name': ?known[exercise['exercise_id']]?['name'],
+              'category': ?known[exercise['exercise_id']]?['category'],
+              'quotedFrom': ?coached.from(exercise['exercise_id'] as String),
               'note': ?exercise['note'],
               'sets': [
                 for (final set in (exercise['sets'] as List).cast<Map<String, dynamic>>())
                   {
-                    'type': ?set['set_type'],
+                    'type': ?(set['set_type'] == SetType.normal.value ? null : set['set_type']),
                     ...(
                       weight: set['weight'] as num?,
                       reps: set['reps'] as int?,
@@ -238,16 +306,53 @@ extension on Request {
   }
 }
 
+extension on Category {
+  /// What is wrong with a done [set] of this category, in the tool's names, or
+  /// null when it has what the category measures and nothing else: the rule
+  /// the app completes a set by, and the measures its model keeps.
+  String? refuses(Map<String, dynamic> set) {
+    final (needs, takes) = switch (this) {
+      .barbell || .dumbbell || .machine || .assistedBodyWeight => (const {'weight', 'reps'}, const <String>{}),
+      .weightedBodyWeight => (const {'reps'}, const {'weight'}),
+      .repsOnly => (const {'reps'}, const <String>{}),
+      .cardio => (const {'duration', 'distance'}, const <String>{}),
+      .duration => (const {'duration'}, const <String>{}),
+      .weightedDistance => (const {'weight', 'distance'}, const <String>{}),
+      .weightedDuration => (const {'weight', 'duration'}, const <String>{}),
+    };
+    String named(Iterable<String> keys) => keys.map((key) => _measureNames[key]).join(' and ');
+    final missing = needs.where((key) => set[key] == null);
+    if (missing.isNotEmpty) return 'is of a $value exercise, which needs ${named(needs)}; it has no ${named(missing)}';
+    final extra = _measureNames.keys.where((key) => set[key] != null && !needs.contains(key) && !takes.contains(key));
+    if (extra.isNotEmpty) {
+      return 'is of a $value exercise, which takes ${named({...needs, ...takes})}, not ${named(extra)}';
+    }
+    return null;
+  }
+}
+
+extension on DateTime {
+  /// A v7 id as one minted at this moment would be: its milliseconds, then
+  /// random bits.
+  String toUuidV7() {
+    final random = Random.secure();
+    String hex(int digits) => [for (var i = 0; i < digits; i++) random.nextInt(16).toRadixString(16)].join();
+    final ms = millisecondsSinceEpoch.toRadixString(16).padLeft(12, '0');
+    final variant = (8 + random.nextInt(4)).toRadixString(16);
+    return '${ms.substring(0, 8)}-${ms.substring(8)}-7${hex(3)}-$variant${hex(3)}-${hex(12)}';
+  }
+}
+
 extension on Map<String, dynamic> {
-  /// When the workout began and ended, from `start` and `minutes`: a moment
-  /// that names its offset, and a whole number of minutes, neither reaching
-  /// past now.
+  /// When the workout began and ended, from `start` and `minutes`: a real
+  /// moment that names its offset, and a whole number of minutes, neither
+  /// reaching past now.
   (DateTime, DateTime) toSpan() {
     final start = switch (this['start']) {
-      final String raw when _moment.hasMatch(raw) => DateTime.tryParse(raw)?.toUtc(),
+      final String raw => raw.toMoment(),
       _ => null,
     };
-    if (start == null) {
+    if (start == null || start.isBefore(_earliest)) {
       throw const ToolError('start must be a moment with its UTC offset, such as 2026-11-27T18:30:00-05:00.');
     }
     final minutes = switch (_whole(this['minutes'], at: 'minutes')) {
@@ -293,35 +398,56 @@ extension on Map<String, dynamic> {
     };
   }
 
-  /// One set of a `log_workout` call as the workout body's: done, with at
-  /// least one thing that says what it was.
+  /// One set of a `log_workout` call as the workout body's: done, its measures
+  /// numbers within what a set can be. Whether they are the ones its exercise
+  /// measures is checked once the exercise is known.
   Map<String, dynamic> _toLoggedSet(String at) {
-    const offered = {'type', 'weightKg', 'reps', 'distanceKm', 'seconds', 'rpe'};
+    const offered = {'type', 'weightKg', 'reps', 'distanceKm', 'seconds', 'rpe', 'target'};
     if (keys.where((key) => !offered.contains(key)).firstOrNull case final String key) {
       throw ToolError('$at.$key is not something a set takes: ${offered.join(', ')}.');
     }
     Object? measure(String key, {bool whole = false}) {
-      return switch (whole ? _whole(this[key], at: '$at.$key') : this[key]) {
+      final name = _measureNames[key]!;
+      final most = _maxLogged[key]!;
+      return switch (whole ? _whole(this[name], at: '$at.$name') : this[name]) {
         null => null,
-        final int n when n >= 0 => n,
-        final double n when !whole && n.isFinite && n >= 0 => n,
-        _ => throw ToolError('$at.$key must be a ${whole ? 'whole ' : ''}number, zero or more.'),
+        final int n when n >= 0 && n <= most => n,
+        final double n when !whole && n >= 0 && n <= most => n,
+        _ => throw ToolError('$at.$name must be a ${whole ? 'whole ' : ''}number from 0 to $most.'),
       };
     }
 
-    final set = {
-      'weight': ?measure('weightKg'),
-      'reps': ?measure('reps', whole: true),
-      'distance': ?measure('distanceKm'),
-      'duration': ?measure('seconds', whole: true),
-    };
-    if (set.isEmpty) throw ToolError('$at needs what was done: weightKg, reps, distanceKm or seconds.');
     return {
-      ...set,
+      'weight': ?measure('weight'),
+      'reps': ?measure('reps', whole: true),
+      'distance': ?measure('distance'),
+      'duration': ?measure('duration', whole: true),
       'completed': true,
       if (this['type'] case final Object type) 'set_type': type,
       if (this['rpe'] case final Object rpe) 'rpe': rpe,
+      // the plan a preview showed beside the set, passed back with it
+      if (this['target'] case final Object target)
+        'target': switch (target) {
+          final Map<String, dynamic> target => target._toTargetBody('$at.target'),
+          _ => throw ToolError('$at.target must be an object.'),
+        },
     };
+  }
+}
+
+extension on String {
+  /// The moment this names, when it is one: a date and a time that exist, and
+  /// `Z` or an offset. `DateTime.parse` alone rolls 30 February over into
+  /// March, which would log a workout on a day nobody named.
+  DateTime? toMoment() {
+    final match = _moment.firstMatch(this);
+    if (match == null) return null;
+    int part(int group) => int.parse(match[group] ?? '0');
+    final (year, month, day) = (part(1), part(2), part(3));
+    final date = DateTime.utc(year, month, day);
+    final real = date.year == year && date.month == month && date.day == day;
+    if (!real || part(4) > 23 || part(5) > 59 || part(6) > 59 || part(7) > 14 || part(8) > 59) return null;
+    return DateTime.tryParse(this)?.toUtc();
   }
 }
 
@@ -344,9 +470,8 @@ extension on List<dynamic> {
 
 extension on Template {
   /// The template as a workout body's exercises, done as written: every set
-  /// with what the template fills in, and its target beside it as the plan. A
-  /// set the template leaves empty says nothing of what was done, so the
-  /// caller is asked for the sets instead.
+  /// with what the template fills in, and its target beside it as the plan.
+  /// Whether that is enough to be a set done is checked with the rest.
   List<Map<String, dynamic>> toLoggedExercises() {
     final exercises = [
       for (final (index, exercise) in indexed)
@@ -355,21 +480,15 @@ extension on Template {
           'order': index,
           'superset': ?exercise.superset,
           'sets': [
-            for (final (setIndex, set) in exercise.indexed)
-              switch ((weight: set.weight, reps: set.reps, distance: set.distance, duration: set.duration)) {
-                (weight: null, reps: null, distance: null, duration: null) => throw ToolError(
-                  'The template fills nothing in for set ${setIndex + 1} of its exercise ${index + 1}, so it '
-                  "can't be logged as written. Ask the user what they did and pass exercises with the sets.",
-                ),
-                final filled => {
-                  'weight': ?filled.weight,
-                  'reps': ?filled.reps,
-                  'distance': ?filled.distance,
-                  'duration': ?filled.duration,
-                  'completed': true,
-                  if (set.setType != .normal) 'set_type': set.setType.value,
-                  if (set.target case final SetTarget target when !target.isEmpty) 'target': target.toMap(),
-                },
+            for (final set in exercise)
+              {
+                'weight': ?set.weight,
+                'reps': ?set.reps,
+                'distance': ?set.distance,
+                'duration': ?set.duration,
+                'completed': true,
+                if (set.setType != .normal) 'set_type': set.setType.value,
+                if (set.target case final SetTarget target when !target.isEmpty) 'target': target.toMap(),
               },
           ],
         },
