@@ -54,6 +54,17 @@ mixin _ApiTokens on _DatabaseBase implements ApiTokenService {
   }
 
   @override
+  Future<DateTime?> claimWorkoutLog(String userId, {required int perDay}) async {
+    final result = await _pool.execute(
+      _claimWorkoutLog.toSql(),
+      parameters: {'userId': userId, 'perDay': perDay},
+    );
+    final row = result.first.toColumnMap();
+    if (row['claimed'] == true) return null;
+    return row['day_start'] as DateTime;
+  }
+
+  @override
   Future<TokenUse?> useToken(Uint8List tokenHash, {bool count = true, String? resource}) async {
     final result = await _pool.execute(
       _useApiToken.toSql(),

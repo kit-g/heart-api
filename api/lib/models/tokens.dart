@@ -66,9 +66,13 @@ class ApiLimits {
   final int perMinute;
   final int perDay;
 
-  const new({required this.perMinute, required this.perDay});
+  /// Workouts an assistant may log in a day, previews aside. Far under
+  /// [perDay] on purpose: a workout is history, and nobody trains this often.
+  final int workoutsPerDay;
 
-  static const free = ApiLimits(perMinute: 20, perDay: 200);
+  const new({required this.perMinute, required this.perDay, required this.workoutsPerDay});
+
+  static const free = ApiLimits(perMinute: 20, perDay: 200, workoutsPerDay: 20);
 }
 
 abstract interface class ApiTokenService {
@@ -96,6 +100,11 @@ abstract interface class ApiTokenService {
   /// claimed; otherwise when the last export started, which is what the wait
   /// counts from.
   Future<DateTime?> claimExport(String userId);
+
+  /// Claims one of [userId]'s workout logs for the day, of [perDay]. Null when
+  /// claimed; otherwise when the day that is full began, which is what the
+  /// wait counts from.
+  Future<DateTime?> claimWorkoutLog(String userId, {required int perDay});
 
   /// Resolves a token by its hash for the surface [resource] and, when
   /// [count] is set, counts the request against its account, in one round

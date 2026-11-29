@@ -10,7 +10,8 @@ import 'db_test_utility.dart';
 
 /// The Strong-format export against a live Postgres: import a Strong file,
 /// export the account, import the export into a fresh account, and the two
-/// histories match. Also the one-export-a-day allowance.
+/// histories match. Also the one-export-a-day allowance, and the day of
+/// workout logs counted beside it.
 ///
 /// Tagged `db` — skipped by the default `dart test`. Run with:
 ///   dart test --run-skipped -t db
@@ -144,6 +145,35 @@ void main() {
 
     await h.exec("UPDATE api_usage SET last_export_at = now() - interval '25 hours' WHERE user_id = @u", {'u': user});
     expect(await h.db.claimExport(user), isNull);
+  });
+
+  test('a day of workout logs: counted from the first, refused when full, open again a day on', () async {
+    final user = await profile();
+
+    // an account with no usage row yet claims its first
+    expect(await h.db.claimWorkoutLog(user, perDay: 2), isNull);
+    expect(await h.db.claimWorkoutLog(user, perDay: 2), isNull);
+    final began = await h.db.claimWorkoutLog(user, perDay: 2);
+    expect(began, isNotNull);
+    expect(await h.db.claimWorkoutLog(user, perDay: 2), began, reason: 'a refusal counts nothing and moves nothing');
+    expect(
+      await h.exec('SELECT workouts_day_count FROM api_usage WHERE user_id = @u', {'u': user}),
+      [
+        [2],
+      ],
+    );
+
+    await h.exec(
+      "UPDATE api_usage SET workouts_day_start = now() - interval '25 hours' WHERE user_id = @u",
+      {'u': user},
+    );
+    expect(await h.db.claimWorkoutLog(user, perDay: 2), isNull);
+    expect(
+      await h.exec('SELECT workouts_day_count FROM api_usage WHERE user_id = @u', {'u': user}),
+      [
+        [1],
+      ],
+    );
   });
 }
 
