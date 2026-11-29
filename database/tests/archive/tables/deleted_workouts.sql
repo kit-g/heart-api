@@ -1,9 +1,14 @@
 BEGIN;
 
-SELECT plan(26);
+SELECT plan(27);
 
 SELECT has_schema('archive'::name);
 SELECT has_table('archive'::name, 'deleted_workouts'::name);
+SELECT matches(
+    obj_description('archive.deleted_workouts'::regclass, 'pg_class'),
+    'analytics',
+    'the archive says what it is for'
+);
 
 SELECT columns_are(
                'archive',
