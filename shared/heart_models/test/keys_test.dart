@@ -107,6 +107,17 @@ void main() {
 
     test('QueuedItems round-trips', () => expectRoundTrip(QueuedItems([item]), QueuedItems.fromJson));
 
+    test('a key backup reads with its content, and without it as a write answers', () {
+      final stored = KeyBackup.fromRow({'content': 'sealed', 'revision': 'r1', 'updated_at': at});
+      expectRoundTrip(stored, KeyBackup.fromJson);
+      expect(wire(stored), {'content': 'sealed', 'revision': 'r1', 'updatedAt': '2026-11-01T09:30:00.000Z'});
+
+      final written = KeyBackup.fromRow({'revision': 'r2', 'updated_at': at});
+      expect(wire(written), {'revision': 'r2', 'updatedAt': '2026-11-01T09:30:00.000Z'});
+      expect(KeyBackup.fromJson(wire(written)).content, isNull);
+      expect(KeyBackup.maxLength, 1024 * 1024);
+    });
+
     test('EnqueuedItems says which of several items were taken, and why the others were not', () {
       const answered = EnqueuedItems([
         EnqueuedItem('q1'),

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.70.0
+
+A sealed backup of an account's keys (heart-api#485, heart-of-yours#764).
+
+- Added: `KeyBackup`: `content`, the sealed text, absent on the answer to a write; `revision`, a
+  UUIDv7 the writing device makes, which the next write names to replace it; `updatedAt`.
+  `KeyBackup.maxLength` is the most `content` can hold, in characters (code points).
+- Added: `KeyService.getKeyBackup`, `saveKeyBackup` and `deleteKeyBackup`.
+
 ## 2.69.0
 
 Several sealed items in one request (heart-api#497, heart-of-yours#778).

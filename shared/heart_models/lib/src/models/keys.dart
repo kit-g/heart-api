@@ -369,6 +369,48 @@ class EnqueuedItems implements Model {
   };
 }
 
+/// An account's keys, sealed with a recovery key only the person holds. The server
+/// keeps it and can't open it.
+class KeyBackup implements Model {
+  /// The most [content] can hold, in characters as the database counts them: code
+  /// points, not UTF-16 units.
+  static const maxLength = 1048576;
+
+  /// Ciphertext. Absent on the answer to a write, whose device holds it already.
+  final String? content;
+
+  /// Names this version of the backup: a UUIDv7 the device that wrote it made. A
+  /// write says which one it replaces.
+  final String revision;
+
+  final DateTime updatedAt;
+
+  const new({this.content, required this.revision, required this.updatedAt});
+
+  factory fromRow(Map row) {
+    return KeyBackup(
+      content: row['content'] as String?,
+      revision: row['revision'].toString(),
+      updatedAt: row['updated_at'] as DateTime,
+    );
+  }
+
+  factory fromJson(Map json) {
+    return KeyBackup(
+      content: json['content'] as String?,
+      revision: json['revision'] as String,
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toMap() => {
+    'content': ?content,
+    'revision': revision,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+}
+
 /// How many single-use keys a device holds.
 class OneTimeKeyCount implements Model {
   final int count;
