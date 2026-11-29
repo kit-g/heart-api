@@ -551,6 +551,67 @@ _receipts AS (
 SELECT seq FROM _confirmed
 ''';
 
+const _getKeyBackup = '''
+SELECT content, revision, updated_at
+FROM key_backups
+WHERE user_id = @userId
+''';
+
+/// A write names itself and the revision it replaces, or none for the first, and
+/// lands only if that is how things stand, so a device can't overwrite what another
+/// stored since it last read. Of two racing, the second waits for the first's row and
+/// then finds its revision gone. Otherwise the answer is what stood when the statement
+/// began, `stored` when that is this very write, sent again after its answer was lost.
+/// No row at all is an account with no backup, or a first write that lost a race.
+const _saveKeyBackup = '''
+WITH
+_standing AS (
+  SELECT revision, updated_at, content = @content AS same
+  FROM key_backups
+  WHERE user_id = @userId
+),
+_first AS (
+  INSERT INTO key_backups (user_id, content, revision)
+  SELECT @userId, @content, @revision::uuid
+  WHERE @replaces::uuid IS NULL
+  ON CONFLICT (user_id) DO NOTHING
+  RETURNING revision, updated_at
+),
+_replaced AS (
+  UPDATE key_backups
+  SET
+    content = @content,
+    revision = @revision::uuid,
+    updated_at = now()
+  WHERE user_id = @userId
+    AND revision = @replaces::uuid
+  RETURNING revision, updated_at
+)
+SELECT revision, updated_at, true AS stored FROM _first
+UNION ALL
+SELECT revision, updated_at, true FROM _replaced
+UNION ALL
+SELECT revision, updated_at, revision = @revision::uuid AND same
+FROM _standing
+WHERE NOT EXISTS (SELECT 1 FROM _first)
+  AND NOT EXISTS (SELECT 1 FROM _replaced)
+''';
+
+/// Turning off names the backup turned off, so one sent late, or twice, can't take
+/// a backup set up since. The answer is the revision left standing, if any.
+const _deleteKeyBackup = '''
+WITH _deleted AS (
+  DELETE FROM key_backups
+  WHERE user_id = @userId
+    AND revision = @revision::uuid
+  RETURNING revision
+)
+SELECT revision
+FROM key_backups
+WHERE user_id = @userId
+  AND NOT EXISTS (SELECT 1 FROM _deleted)
+''';
+
 /// Whoever `_shares_keys_with` says shares keys, so the people told to look are
 /// the people allowed to.
 const _listKeyPeers = '''

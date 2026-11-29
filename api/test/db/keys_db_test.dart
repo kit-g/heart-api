@@ -970,6 +970,150 @@ void main() {
     });
   });
 
+  group('the key backup', () {
+    /// Stores [content] as a new version, and answers it, or fails the test.
+    Future<KeyBackup> stored(String user, String content, {String? replaces, String? revision}) async {
+      final saved = await h.db.saveKeyBackup(
+        userId: user,
+        content: content,
+        revision: revision ?? uuidV7(),
+        replaces: replaces,
+      );
+      return saved.stored!;
+    }
+
+    /// What a write that mustn't land answers: the revision left standing, if any.
+    Future<String?> refused(String user, String content, {String? replaces}) async {
+      final saved = await h.db.saveKeyBackup(userId: user, content: content, revision: uuidV7(), replaces: replaces);
+      expect(saved.stored, isNull);
+      return saved.standing;
+    }
+
+    test('an account stores one, reads it back, and replaces it by naming the one it replaces', () async {
+      final me = await h.seedProfile();
+      expect(await h.db.getKeyBackup(userId: me), isNull);
+
+      final revision = uuidV7();
+      final first = await stored(me, 'sealed-1', revision: revision);
+      expect((first.revision, first.content), (revision, null), reason: 'the device holds what it just sent');
+      final read = (await h.db.getKeyBackup(userId: me))!;
+      expect((read.content, read.revision, read.updatedAt), ('sealed-1', revision, first.updatedAt));
+
+      final second = await stored(me, 'sealed-2', replaces: first.revision);
+      expect(second.revision, isNot(first.revision));
+      expect(second.updatedAt.isBefore(first.updatedAt), isFalse);
+      expect((await h.db.getKeyBackup(userId: me))!.content, 'sealed-2');
+    });
+
+    test(
+      'a write that names another revision, or none where there is one, stores nothing and says what stands',
+      () async {
+        final (me, other) = (await h.seedProfile(), await h.seedProfile());
+        final first = await stored(me, 'sealed-1');
+        final theirs = await stored(other, 'theirs');
+
+        expect(await refused(me, 'again'), first.revision, reason: 'there is one already');
+        expect(await refused(me, 'stale', replaces: uuidV7()), first.revision);
+        expect(await refused(me, 'not mine', replaces: theirs.revision), first.revision, reason: 'one account\'s');
+        expect((await h.db.getKeyBackup(userId: me))!.revision, first.revision);
+        expect((await h.db.getKeyBackup(userId: other))!.content, 'theirs');
+
+        final second = await stored(me, 'sealed-2', replaces: first.revision);
+        expect(await refused(me, 'late', replaces: first.revision), second.revision);
+        expect((await h.db.getKeyBackup(userId: me))!.revision, second.revision);
+      },
+    );
+
+    test('the same write sent again is the one write, and answers as it did', () async {
+      final me = await h.seedProfile();
+      final (one, two) = (uuidV7(), uuidV7());
+      final first = await stored(me, 'sealed-1', revision: one);
+      final again = await stored(me, 'sealed-1', revision: one);
+      expect((again.revision, again.updatedAt), (first.revision, first.updatedAt));
+
+      final second = await stored(me, 'sealed-2', revision: two, replaces: one);
+      final retried = await stored(me, 'sealed-2', revision: two, replaces: one);
+      expect((retried.revision, retried.updatedAt), (two, second.updatedAt));
+
+      // the same name on other content is no retry
+      final other = await h.db.saveKeyBackup(userId: me, content: 'else', revision: two, replaces: one);
+      expect((other.stored, other.standing), (null, two));
+      expect((await h.db.getKeyBackup(userId: me))!.content, 'sealed-2');
+    });
+
+    test('of two devices replacing the same one at once, one lands and the other is told what stands', () async {
+      final me = await h.seedProfile();
+      final first = await stored(me, 'sealed');
+
+      final saved = await h.runBlocked(
+        hold: (tx) async {
+          await tx.execute(
+            Sql.named('SELECT 1 FROM key_backups WHERE user_id = @me FOR UPDATE'),
+            parameters: {'me': me},
+          );
+        },
+        calls: [
+          for (final content in ['one', 'two'])
+            () => h.db.saveKeyBackup(userId: me, content: content, revision: uuidV7(), replaces: first.revision),
+        ],
+      );
+      final landed = saved.map((each) => each.stored).nonNulls;
+      expect(landed, hasLength(1));
+      expect((await h.db.getKeyBackup(userId: me))!.revision, landed.single.revision);
+    });
+
+    test('of two first backups at once, one lands and the other is told which', () async {
+      final me = await h.seedProfile();
+      final saved = await Future.wait([
+        for (final content in ['one', 'two']) h.db.saveKeyBackup(userId: me, content: content, revision: uuidV7()),
+      ]);
+      final landed = saved.map((each) => each.stored).nonNulls.single;
+      expect(saved.map((each) => each.standing).nonNulls.single, landed.revision);
+    });
+
+    test('turning off names the backup, so one sent late or twice leaves a newer one alone', () async {
+      final me = await h.seedProfile();
+      final first = await stored(me, 'old key');
+
+      expect(await h.db.deleteKeyBackup(userId: me, revision: first.revision), isNull);
+      expect(await h.db.getKeyBackup(userId: me), isNull);
+      expect(
+        await h.db.deleteKeyBackup(userId: me, revision: first.revision),
+        isNull,
+        reason: 'gone already',
+      );
+
+      expect(
+        await refused(me, 'stale', replaces: first.revision),
+        isNull,
+        reason: 'none to replace: it was turned off',
+      );
+      final again = await stored(me, 'new key');
+      expect(again.revision, isNot(first.revision));
+      expect(
+        await h.db.deleteKeyBackup(userId: me, revision: first.revision),
+        again.revision,
+        reason: 'the turn-off sent again names the old one',
+      );
+      expect(
+        await refused(me, 'stale', replaces: first.revision),
+        again.revision,
+        reason: 'nor is the new one written over, which another recovery key may lock',
+      );
+      expect((await h.db.getKeyBackup(userId: me))!.content, 'new key');
+    });
+
+    test('it holds a megabyte, and goes with the account', () async {
+      final me = await h.seedProfile();
+      await stored(me, 'x' * KeyBackup.maxLength);
+      expect((await h.db.getKeyBackup(userId: me))!.content, hasLength(KeyBackup.maxLength));
+
+      await h.exec('DELETE FROM profiles WHERE id = @me', {'me': me});
+      final left = await h.exec('SELECT count(*)::int AS n FROM key_backups WHERE user_id = @me', {'me': me});
+      expect(left.single.toColumnMap()['n'], 0);
+    });
+  });
+
   group('the queue', () {
     Future<void> send(String user, String from, String to, String content, {String? id, String kind = 'key'}) {
       return h.db.enqueue(

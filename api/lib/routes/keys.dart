@@ -186,3 +186,47 @@ Future<Model> confirmQueued(Request req) async {
   await req.keyService.confirm(userId: req.userId, deviceId: input.deviceId, ids: input.ids);
   throw const NoContent();
 }
+
+/// The account's backup, to any device signed in to it: a new device has nothing but
+/// the sign-in and the recovery key, which never comes here.
+Future<KeyBackup> getKeyBackup(Request req) async {
+  return switch (await req.keyService.getKeyBackup(userId: req.userId)) {
+    final backup? => backup,
+    null => throw NotFound(type: 'Key backup', id: req.userId),
+  };
+}
+
+/// Another backup standing where this one expected its own.
+Conflict _backupChanged(String standing) {
+  return Conflict(
+    code: 'backup_changed',
+    reason: 'another backup stands in place of the one named: read it again',
+    payload: {'revision': standing},
+  );
+}
+
+Future<KeyBackup> saveKeyBackup(Request req) async {
+  final input = await KeyBackupIn.fromRequest(req);
+  final saved = await req.keyService.saveKeyBackup(
+    userId: req.userId,
+    content: input.content,
+    revision: input.revision,
+    replaces: input.replaces,
+  );
+  return switch (saved) {
+    (stored: final backup?, standing: _) => backup,
+    (stored: null, standing: final String standing) => throw _backupChanged(standing),
+    _ => throw const Conflict(
+      code: 'no_backup',
+      reason: 'the account keeps no backup to replace: it was turned off',
+    ),
+  };
+}
+
+/// Gone already is as good as turned off, so only another backup standing refuses.
+Future<Model> deleteKeyBackup(Request req) async {
+  final query = KeyBackupQuery.fromRequest(req);
+  final standing = await req.keyService.deleteKeyBackup(userId: req.userId, revision: query.revision);
+  if (standing != null) throw _backupChanged(standing);
+  throw const NoContent();
+}

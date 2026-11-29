@@ -271,6 +271,60 @@ class EnqueueBatchIn {
   }
 }
 
+/// `PUT /keys/backup` — `{content, revision, replaces?}`: the sealed backup, the id
+/// the device gives this version, and the revision of the one it replaces, absent
+/// for the account's first.
+class KeyBackupIn {
+  final String content;
+  final String revision;
+  final String? replaces;
+
+  const new _({required this.content, required this.revision, this.replaces});
+
+  static Future<KeyBackupIn> fromRequest(Request req) async {
+    final json = await req.json();
+    // A string and nothing else, so nothing readable can ride in structure. Counted
+    // as the database counts it, and without the NUL it can't store.
+    final content = switch (json['content']) {
+      final String content
+          when content.isNotEmpty && content.runes.length <= KeyBackup.maxLength && _storable(content) =>
+        content,
+      final String content when content.runes.length > KeyBackup.maxLength => throw const BadRequest(
+        code: 'backup_too_large',
+        reason: 'a key backup is at most ${KeyBackup.maxLength} characters',
+      ),
+      _ => throw const BadRequest(reason: 'content must be text'),
+    };
+    final revision = switch (json['revision']) {
+      final String revision when isUuidV7(revision) => revision.toLowerCase(),
+      _ => throw const BadRequest(reason: 'revision must be a UUIDv7 the device makes for this version'),
+    };
+    return KeyBackupIn._(
+      content: content,
+      revision: revision,
+      replaces: switch (json['replaces']) {
+        null => null,
+        final String replaced when isUuidV7(replaced) && replaced.toLowerCase() != revision => replaced.toLowerCase(),
+        _ => throw const BadRequest(reason: 'replaces must be the revision of the backup this one replaces'),
+      },
+    );
+  }
+}
+
+/// `DELETE /keys/backup` — `?revision=`, the backup being turned off.
+class KeyBackupQuery {
+  final String revision;
+
+  const new _(this.revision);
+
+  factory fromRequest(Request req) {
+    return switch (req.url.queryParameters['revision']) {
+      final String revision when isUuidV7(revision) => KeyBackupQuery._(revision.toLowerCase()),
+      _ => throw const BadRequest(reason: 'revision must be the revision of the backup to turn off'),
+    };
+  }
+}
+
 /// `GET /keys/queue` — `?deviceId=`, a device of the caller's.
 class QueueQuery {
   final String deviceId;

@@ -312,6 +312,147 @@ void main() {
     });
   });
 
+  group('the key backup', () {
+    const revision = '01900000-0000-7000-8000-00000000000a';
+    const next = '01900000-0000-7000-8000-00000000000b';
+    final stored = KeyBackup(revision: revision, updatedAt: DateTime.utc(2026, 11, 29));
+
+    void stubSave(({KeyBackup? stored, String? standing}) answer) {
+      when(
+        app.db.saveKeyBackup(
+          userId: anyNamed('userId'),
+          content: anyNamed('content'),
+          revision: anyNamed('revision'),
+          replaces: anyNamed('replaces'),
+        ),
+      ).thenAnswer((_) async => answer);
+    }
+
+    Future<(int, Map)> put(Map<String, Object?> body) async {
+      final res = await app.send('PUT', '/keys/backup', body: body);
+      return (res.status, jsonDecode(res.body) as Map);
+    }
+
+    test('GET answers the sealed backup, or 404 when the account keeps none', () async {
+      when(app.db.getKeyBackup(userId: 'u1')).thenAnswer(
+        (_) async => KeyBackup(content: 'sealed', revision: revision, updatedAt: DateTime.utc(2026, 11, 29)),
+      );
+      final res = await app.send('GET', '/keys/backup');
+      expect(res.status, 200);
+      expect(jsonDecode(res.body), {
+        'content': 'sealed',
+        'revision': revision,
+        'updatedAt': '2026-11-29T00:00:00.000Z',
+      });
+
+      when(app.db.getKeyBackup(userId: 'u1')).thenAnswer((_) async => null);
+      final none = await app.send('GET', '/keys/backup');
+      expect((none.status, (jsonDecode(none.body) as Map)['code']), (404, 'not_found'));
+    });
+
+    test('PUT stores the first, or replaces the one it names, and answers the revision without the content', () async {
+      stubSave((stored: stored, standing: null));
+
+      final (status, body) = await put({'content': 'sealed', 'revision': revision});
+      expect(status, 200);
+      expect(body, {'revision': revision, 'updatedAt': '2026-11-29T00:00:00.000Z'});
+      verify(app.db.saveKeyBackup(userId: 'u1', content: 'sealed', revision: revision, replaces: null)).called(1);
+
+      final (replaced, _) = await put({
+        'content': 'sealed-2',
+        'revision': next.toUpperCase(),
+        'replaces': revision.toUpperCase(),
+      });
+      expect(replaced, 200);
+      verify(app.db.saveKeyBackup(userId: 'u1', content: 'sealed-2', revision: next, replaces: revision)).called(1);
+    });
+
+    test('PUT over another backup says which stands, and over none says it was turned off', () async {
+      stubSave((stored: null, standing: next));
+      final (changed, body) = await put({'content': 'sealed', 'revision': uuidV7(), 'replaces': revision});
+      expect((changed, body['code'], body['revision']), (409, 'backup_changed', next));
+
+      stubSave((stored: null, standing: null));
+      final (off, gone) = await put({'content': 'sealed', 'revision': uuidV7(), 'replaces': revision});
+      expect((off, gone['code']), (409, 'no_backup'));
+      expect(gone.containsKey('revision'), isFalse);
+    });
+
+    test('the content is text of at most a megabyte that the database can store, and nothing else', () async {
+      stubSave((stored: stored, standing: null));
+      final (most, _) = await put({'content': 'x' * KeyBackup.maxLength, 'revision': revision});
+      expect(most, 200);
+      // counted as the database counts: a character outside the BMP is one
+      final (astral, _) = await put({'content': '\u{1F512}' * 600000, 'revision': revision});
+      expect(astral, 200);
+
+      final (over, body) = await put({'content': 'x' * (KeyBackup.maxLength + 1), 'revision': revision});
+      expect((over, body['code']), (400, 'backup_too_large'));
+
+      for (final body in <Map<String, Object?>>[
+        {'revision': revision},
+        {'content': '', 'revision': revision},
+        {'content': null, 'revision': revision},
+        {
+          'content': {'keys': 'readable'},
+          'revision': revision,
+        },
+        {
+          'content': ['sealed'],
+          'revision': revision,
+        },
+        {'content': 'sealed\u0000', 'revision': revision},
+        {'content': 'sealed'},
+        {'content': 'sealed', 'revision': 'nope'},
+        {'content': 'sealed', 'revision': revision, 'replaces': 'nope'},
+        {'content': 'sealed', 'revision': revision, 'replaces': 3},
+        {'content': 'sealed', 'revision': revision, 'replaces': revision},
+      ]) {
+        final (status, answer) = await put(body);
+        expect((status, answer['code']), (400, 'bad_request'), reason: '$body');
+      }
+      verify(
+        app.db.saveKeyBackup(
+          userId: anyNamed('userId'),
+          content: anyNamed('content'),
+          revision: anyNamed('revision'),
+          replaces: anyNamed('replaces'),
+        ),
+      ).called(2);
+    });
+
+    test('DELETE turns off the backup it names, 204 when that one or none is left', () async {
+      when(
+        app.db.deleteKeyBackup(userId: anyNamed('userId'), revision: anyNamed('revision')),
+      ).thenAnswer((_) async => null);
+      expect((await app.send('DELETE', '/keys/backup?revision=${revision.toUpperCase()}')).status, 204);
+      verify(app.db.deleteKeyBackup(userId: 'u1', revision: revision)).called(1);
+    });
+
+    test('DELETE leaves another backup standing, and says which', () async {
+      when(
+        app.db.deleteKeyBackup(userId: anyNamed('userId'), revision: anyNamed('revision')),
+      ).thenAnswer((_) async => next);
+      final res = await app.send('DELETE', '/keys/backup?revision=$revision');
+      final body = jsonDecode(res.body) as Map;
+      expect((res.status, body['code'], body['revision']), (409, 'backup_changed', next));
+    });
+
+    test('DELETE names a revision', () async {
+      for (final query in ['', '?revision=nope', '?revision=']) {
+        expect((await app.send('DELETE', '/keys/backup$query')).status, 400, reason: query);
+      }
+      verifyNever(app.db.deleteKeyBackup(userId: anyNamed('userId'), revision: anyNamed('revision')));
+    });
+
+    test('needs a sign-in', () async {
+      for (final method in ['GET', 'PUT', 'DELETE']) {
+        expect((await app.send(method, '/keys/backup', token: null)).status, 401, reason: method);
+      }
+      verifyZeroInteractions(app.db);
+    });
+  });
+
   test('publishing and removing a device tell the people who share keys, through the real app', () async {
     stubPublish(added: true);
     when(

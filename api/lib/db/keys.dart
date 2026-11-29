@@ -500,6 +500,52 @@ mixin _Keys on _DatabaseBase implements KeyService {
   }
 
   @override
+  Future<KeyBackup?> getKeyBackup({required String userId}) async {
+    final rows = await _pool.execute(_getKeyBackup.toSql(), parameters: {'userId': userId});
+    return switch (rows.firstOrNull) {
+      final row? => KeyBackup.fromRow(row.toColumnMap()),
+      null => null,
+    };
+  }
+
+  @override
+  Future<({KeyBackup? stored, String? standing})> saveKeyBackup({
+    required String userId,
+    required String content,
+    required String revision,
+    String? replaces,
+  }) async {
+    Future<Map<String, dynamic>?> save() async {
+      final rows = await _pool.execute(
+        _saveKeyBackup.toSql(),
+        parameters: {'userId': userId, 'content': content, 'revision': revision, 'replaces': replaces},
+      );
+      return rows.firstOrNull?.toColumnMap();
+    }
+
+    // A first write racing another finds the row taken and nothing in the snapshot
+    // it read. Asking again sees what the other stored.
+    final row = switch ((await save(), replaces)) {
+      (null, null) => await save(),
+      (final row, _) => row,
+    };
+    return switch (row) {
+      null => (stored: null, standing: null),
+      {'stored': true} => (stored: KeyBackup.fromRow(row), standing: null),
+      _ => (stored: null, standing: '${row['revision']}'),
+    };
+  }
+
+  @override
+  Future<String?> deleteKeyBackup({required String userId, required String revision}) async {
+    final rows = await _pool.execute(
+      _deleteKeyBackup.toSql(),
+      parameters: {'userId': userId, 'revision': revision},
+    );
+    return rows.firstOrNull?[0]?.toString();
+  }
+
+  @override
   Future<List<String>> getKeyPeers({required String userId}) async {
     final rows = await _pool.execute(_listKeyPeers.toSql(), parameters: {'userId': userId});
     return [for (final row in rows) row[0] as String];

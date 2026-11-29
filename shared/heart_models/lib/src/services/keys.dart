@@ -94,6 +94,27 @@ abstract interface class KeyService {
   /// Drops what a device has safely received.
   Future<void> confirm({required String userId, required String deviceId, required List<String> ids});
 
+  /// The account's key backup, or null when it keeps none.
+  Future<KeyBackup?> getKeyBackup({required String userId});
+
+  /// Stores [content] as the account's key backup, named [revision], in place of the
+  /// one whose revision is [replaces], or as its first when [replaces] is null, and
+  /// answers it as `stored`, without its content. The same write again answers what
+  /// it stored the first time. When that isn't how things stand, nothing is stored
+  /// and `stored` is null: `standing` is the revision of the backup that is there,
+  /// or null when the account keeps none.
+  Future<({KeyBackup? stored, String? standing})> saveKeyBackup({
+    required String userId,
+    required String content,
+    required String revision,
+    String? replaces,
+  });
+
+  /// Removes the account's key backup if it is the one named [revision]. Answers the
+  /// revision of another that stands in its place, which is left alone, or null when
+  /// the account keeps none now.
+  Future<String?> deleteKeyBackup({required String userId, required String revision});
+
   /// Who to tell when [userId]'s devices change: everyone who shares keys with them.
   Future<List<String>> getKeyPeers({required String userId});
 }
