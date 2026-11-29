@@ -61,7 +61,8 @@ mixin _ApiTokens on _DatabaseBase implements ApiTokenService {
     );
     final row = result.first.toColumnMap();
     if (row['claimed'] == true) return null;
-    return row['day_start'] as DateTime;
+    // no day has begun where the limit is none: the wait counts from now
+    return row['day_start'] as DateTime? ?? DateTime.timestamp();
   }
 
   @override

@@ -150,6 +150,10 @@ void main() {
   test('a day of workout logs: counted from the first, refused when full, open again a day on', () async {
     final user = await profile();
 
+    // a limit of none claims nothing, with no day begun or with one
+    expect(await h.db.claimWorkoutLog(user, perDay: 0), isNotNull);
+    expect(await h.exec('SELECT 1 FROM api_usage WHERE user_id = @u', {'u': user}), isEmpty);
+
     // an account with no usage row yet claims its first
     expect(await h.db.claimWorkoutLog(user, perDay: 2), isNull);
     expect(await h.db.claimWorkoutLog(user, perDay: 2), isNull);
@@ -166,6 +170,11 @@ void main() {
     await h.exec(
       "UPDATE api_usage SET workouts_day_start = now() - interval '25 hours' WHERE user_id = @u",
       {'u': user},
+    );
+    expect(
+      await h.db.claimWorkoutLog(user, perDay: 0),
+      isNotNull,
+      reason: 'a new day opens nothing at a limit of none',
     );
     expect(await h.db.claimWorkoutLog(user, perDay: 2), isNull);
     expect(
