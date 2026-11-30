@@ -98,6 +98,17 @@ data "aws_iam_policy_document" "static_bucket" {
     actions   = ["s3:ListBucket"]
     resources = [local.static_bucket_arn]
   }
+  # The private half of the report review key: what opens a report's words. No
+  # workflow needs it, and the role that can read the database's password must
+  # not be able to read this as well.
+  statement {
+    effect = "Deny"
+    actions = [
+      "s3:GetObject",
+      "s3:GetObjectVersion",
+    ]
+    resources = ["${local.static_bucket_arn}/secrets/review/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "static_bucket" {

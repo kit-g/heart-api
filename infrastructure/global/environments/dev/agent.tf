@@ -35,6 +35,26 @@ resource "aws_iam_role_policy_attachment" "agent_read_only" {
   policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
 }
 
+# ReadOnlyAccess reads every bucket, the static one's secrets included. The
+# private half of the report review key is the one object there an agent must
+# not read: with the database's password it would open any report.
+data "aws_iam_policy_document" "agent_no_review_key" {
+  statement {
+    effect = "Deny"
+    actions = [
+      "s3:GetObject",
+      "s3:GetObjectVersion",
+    ]
+    resources = ["arn:aws:s3:::*/secrets/review/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "agent_no_review_key" {
+  name   = "no-review-key"
+  role   = aws_iam_role.agent.id
+  policy = data.aws_iam_policy_document.agent_no_review_key.json
+}
+
 output "agent_role_arn" {
   value = aws_iam_role.agent.arn
 }

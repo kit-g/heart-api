@@ -103,3 +103,17 @@ run "reject_wildcard_repository_trust" {
   }
   expect_failures = [var.github_oidc_subjects]
 }
+
+run "the_deploy_role_cannot_read_the_review_keys_private_half" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for statement in jsondecode(data.aws_iam_policy_document.static_bucket.json).Statement :
+      statement.Effect == "Deny" &&
+      contains(flatten([statement.Action]), "s3:GetObject") &&
+      contains(flatten([statement.Resource]), "arn:aws:s3:::static/secrets/review/*")
+    ])
+    error_message = "The role that reads the database's password must be denied what opens a report."
+  }
+}
