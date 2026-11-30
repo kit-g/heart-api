@@ -310,7 +310,7 @@ abstract interface class AppConfig {
   /// The keys that make a message's tag. Null where messaging isn't configured.
   MessageTags? get messageTags;
 
-  /// The public key reports are sealed to, whose private half is on no server.
+  /// The public key reports are sealed to, whose private half the API can't read.
   /// Null where reports aren't configured.
   String? get reportReviewKey;
 
