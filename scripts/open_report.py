@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Opens a report's sealed words, which only the holder of the private key can do.
 
-Usage: REPORT_REVIEW_PRIVATE_KEY=<base64> scripts/open_report.py < sealed.txt
+Usage: REPORT_REVIEW_PRIVATE_KEY=<base64> uv run python scripts/open_report.py < sealed.txt
 
-Generate the pair with --generate. The public half goes in REPORT_REVIEW_KEY on
-the API, and the private half stays off every server.
+Through uv, since it needs `cryptography`, which the project's environment has
+and a bare python3 usually doesn't. Generate the pair with
+`uv run python scripts/open_report.py --generate`. The public half goes in
+REPORT_REVIEW_KEY on the API, and the private half stays off every server.
 
 The format is what api/lib/notifications/sealing.dart writes.
 """
