@@ -425,6 +425,34 @@ void main() {
     test('is a no-op for an unknown user id', () async {
       await expectLater(h.db.deleteAccount(userId: h.uid('ghost')), completes);
     });
+
+    test('takes an account that trained and planned its own exercise', () async {
+      final id = await h.seedProfile();
+      final exercise = await h.insertId(
+        "INSERT INTO exercises (name, category, target, user_id) VALUES (@n, 'Barbell', 'Chest', @u) RETURNING id",
+        {'n': h.uniqueName('Own press'), 'u': id},
+      );
+      final workout = await h.seedWorkout(userId: id);
+      await h.exec(
+        'INSERT INTO workout_exercises (workout_id, exercise_id, exercise_order) VALUES (@w::uuid, @e::uuid, 0)',
+        {'w': workout, 'e': exercise},
+      );
+      final template = await h.insertId(
+        "INSERT INTO templates (user_id, name) VALUES (@u, 'Push') RETURNING id",
+        {'u': id},
+      );
+      await h.exec(
+        'INSERT INTO template_exercises (template_id, exercise_id, exercise_order) VALUES (@t::uuid, @e::uuid, 0)',
+        {'t': template, 'e': exercise},
+      );
+
+      await h.db.deleteAccount(userId: id);
+
+      expect(await h.exec('SELECT 1 FROM profiles WHERE id = @u', {'u': id}), isEmpty);
+      expect(await h.exec('SELECT 1 FROM exercises WHERE id = @e::uuid', {'e': exercise}), isEmpty);
+      expect(await h.exec('SELECT 1 FROM workouts WHERE id = @w::uuid', {'w': workout}), isEmpty);
+      expect(await h.exec('SELECT 1 FROM templates WHERE id = @t::uuid', {'t': template}), isEmpty);
+    });
   });
 
   group('getProfile', () {

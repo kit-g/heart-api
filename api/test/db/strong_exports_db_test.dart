@@ -51,13 +51,7 @@ void _exports(
   final exports = {for (final entry in files.entries) entry.key: '$directory/${entry.value}'};
   final present = exports.values.every((path) => File(path).existsSync());
   late Map<String, WorkoutImport> batches;
-  final profiles = <String>[];
-
-  Future<String> profile() async {
-    final id = await h.seedProfile();
-    profiles.add(id);
-    return id;
-  }
+  Future<String> profile() => h.seedProfile();
 
   Future<WorkoutImportReport> import(String owner, String export) =>
       h.db.importWorkouts(userId: owner, batch: batches[export]!);
@@ -116,11 +110,7 @@ void _exports(
         referenceTimers = await restTimers(once);
       });
 
-      tearDownAll(() async {
-        await h.exec('DELETE FROM workouts WHERE user_id = ANY(@ids)', {'ids': profiles});
-        await h.exec('DELETE FROM archive.deleted_workouts WHERE user_id = ANY(@ids)', {'ids': profiles});
-        await h.teardownDatabase();
-      });
+      tearDownAll(h.teardownDatabase);
 
       test('the four exports are one history: same workouts, same sets', () {
         final identities = {for (final b in batches.values) b.workouts.map((w) => w.importId).join(',')};

@@ -40,23 +40,9 @@ void main() {
     await h.seedGlobalExercise(name: benchName);
   });
 
-  final extraProfiles = <String>[];
+  Future<String> freshProfile() => h.seedProfile();
 
-  Future<String> freshProfile() async {
-    final id = await h.seedProfile();
-    extraProfiles.add(id);
-    return id;
-  }
-
-  tearDownAll(() async {
-    // workout_exercises.exercise_id is ON DELETE RESTRICT; drop the imported
-    // workouts before the profile cascade tries to take the users' custom
-    // exercises with it.
-    await h.exec('DELETE FROM workouts WHERE user_id = ANY(@ids)', {
-      'ids': [ownerId, ...extraProfiles],
-    });
-    await h.teardownDatabase();
-  });
+  tearDownAll(h.teardownDatabase);
 
   test('imports a parsed export end to end', () async {
     final batch = WorkoutImport.fromStrongCsv(csv());
@@ -925,11 +911,6 @@ void main() {
       {'id': hoarder},
     );
     expect(counts.first.toColumnMap(), {'workouts': 20000, 'exercises': 0});
-
-    // drop the bulk rows here (and their archive copies) rather than letting
-    // teardown route 20k rows through the delete-archival trigger for keeps
-    await h.exec('DELETE FROM workouts WHERE user_id = @id', {'id': hoarder});
-    await h.exec('DELETE FROM archive.deleted_workouts WHERE user_id = @id', {'id': hoarder});
   });
 }
 

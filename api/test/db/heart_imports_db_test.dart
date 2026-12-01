@@ -78,16 +78,7 @@ void main() {
     );
   });
 
-  final extraProfiles = <String>[];
-
-  tearDownAll(() async {
-    // workout_exercises.exercise_id is ON DELETE RESTRICT; drop the imported
-    // workouts before the profile cascade takes the custom exercises with it
-    await h.exec('DELETE FROM workouts WHERE user_id = ANY(@ids)', {
-      'ids': [ownerId, ...extraProfiles],
-    });
-    await h.teardownDatabase();
-  });
+  tearDownAll(h.teardownDatabase);
 
   test('the preview counts the user\'s own workout as already imported and matches the German title by id', () async {
     final batch = WorkoutImport.fromHeartCsv(csv());
@@ -150,7 +141,6 @@ void main() {
 
   test('in another account every workout is created once, under fresh ids', () async {
     final user = await h.seedProfile();
-    extraProfiles.add(user);
     final batch = WorkoutImport.fromHeartCsv(csv());
 
     final report = await h.db.importWorkouts(userId: user, batch: batch);

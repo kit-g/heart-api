@@ -58,22 +58,11 @@ void main() {
     );
   });
 
-  final extraProfiles = <String>[];
-
-  Future<String> freshProfile() async {
-    final id = await h.seedProfile();
-    extraProfiles.add(id);
-    return id;
-  }
+  Future<String> freshProfile() => h.seedProfile();
 
   tearDownAll(() async {
     await h.exec('DELETE FROM import_names WHERE title = ANY(@titles)', {
       'titles': [benchDe, pistolDe],
-    });
-    // workout_exercises.exercise_id is ON DELETE RESTRICT; drop the imported
-    // workouts before the profile cascade takes the custom exercises with it
-    await h.exec('DELETE FROM workouts WHERE user_id = ANY(@ids)', {
-      'ids': [ownerId, ...extraProfiles],
     });
     await h.teardownDatabase();
   });
