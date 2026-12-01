@@ -261,7 +261,7 @@ variable "message_tag_keys" {
 }
 
 variable "report_review_key" {
-  description = "The public key reports are sealed to, base64; the private half stays off every server"
+  description = "The public key reports are sealed to, base64"
   type        = string
   default     = ""
 }

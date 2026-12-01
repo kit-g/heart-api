@@ -59,6 +59,16 @@ resource "aws_s3_bucket_policy" "static_cloudfront_access" {
             "AWS:SourceArn" = aws_cloudfront_distribution.web.arn
           }
         }
+      },
+      # The site is served from site/ by the origin's path alone. This holds
+      # whatever an origin or a behavior added later says: nothing under
+      # secrets/ is ever CloudFront's to read.
+      {
+        Sid       = "DenySecrets"
+        Effect    = "Deny"
+        Principal = { Service = "cloudfront.amazonaws.com" }
+        Action    = "s3:GetObject"
+        Resource  = "${var.static_bucket.arn}/secrets/*"
       }
     ]
   })

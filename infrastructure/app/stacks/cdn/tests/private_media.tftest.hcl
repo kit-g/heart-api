@@ -51,3 +51,27 @@ run "private_prefixes_are_denied_at_the_origin" {
     error_message = "Existing public content must retain its CDN access."
   }
 }
+
+run "the_static_buckets_secrets_are_denied_at_the_origin" {
+  command = apply
+
+  assert {
+    condition = anytrue([
+      for statement in jsondecode(aws_s3_bucket_policy.static_cloudfront_access.policy).Statement :
+      statement.Effect == "Deny" && try(
+        statement.Principal.Service == "cloudfront.amazonaws.com" &&
+        statement.Resource == "arn:aws:s3:::static/secrets/*",
+        false,
+      )
+    ])
+    error_message = "S3 must refuse CloudFront reads of the static bucket's secrets."
+  }
+
+  assert {
+    condition = anytrue([
+      for statement in jsondecode(aws_s3_bucket_policy.static_cloudfront_access.policy).Statement :
+      statement.Effect == "Allow" && statement.Resource == "arn:aws:s3:::static/*"
+    ])
+    error_message = "The site must retain its CDN access."
+  }
+}
