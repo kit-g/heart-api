@@ -3,7 +3,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "6.71.0"
+      version = "6.74.0"
     }
 
     archive = {
@@ -13,7 +13,7 @@ terraform {
 
     supabase = {
       source  = "supabase/supabase"
-      version = "1.11.0"
+      version = "1.11.1"
     }
 
     random = {
