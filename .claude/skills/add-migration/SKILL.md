@@ -37,6 +37,9 @@ Renaming a migration file is the same hazard in reverse: the new name is unrecor
 - FKs: `REFERENCES <table> ON DELETE CASCADE` where the child is owned.
 - Polymorphic "exactly one of N" → separate nullable FK columns + a `CHECK ((a IS NOT NULL)::int + (b IS NOT NULL)::int + ... = 1)`. (See `comments`.)
 - Partial indexes for the nullable-FK columns: `CREATE INDEX ... WHERE col IS NOT NULL`.
+- **Every FK gets an index led by its first column**, in the same migration. Deleting the row it points at looks the pointing rows up, and without the index that is a full scan per deleted row. A partial index only counts with the predicate above: one that leaves out anything else (`WHERE NOT archived`, `WHERE lifted_at IS NULL`) can't serve the lookup. `database/tests/public/foreign_key_indexes.sql` fails the suite on a key without one.
+- **Before adding a table, check it earns one** (`docs/style.md`, *A table earns its place*): many per parent, far more writes than its parent, large, its own lifetime, or history. Otherwise it is a column. A list of words about one row is an array on that row, not a link table.
+- **A table keyed by a plain user id, with no FK to `profiles`, outlives the account.** If that is the point (as `reports`, and `archive.deleted_workouts`, the full archive kept for analytics), say so in its comment and add it to the exemptions in `database/tests/public/account_deletion.sql`; if not, give it the FK.
 - `COMMENT ON TABLE/COLUMN/CONSTRAINT` for every object — the codebase documents schema inline.
 - **Comments describe the schema, not its callers.** The header and every `COMMENT ON` cover what
   the column holds, its bound, and why that bound. How the API reads or writes it, which handler

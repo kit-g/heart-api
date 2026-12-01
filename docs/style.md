@@ -157,6 +157,31 @@ null, a key is its value, null included), and the SQL is
 nothing about a query; pgtap covers schema and signatures only. A query
 with neither is untested, however obvious it looks.
 
+**A table earns its place.** One of five things makes a table right: there are
+many per parent; it is written far more often than its parent; it is large; it
+has a lifetime of its own (it expires, is cleaned up, or outlives its parent); or
+it is history. When none holds it is a column: a word, a flag or a timestamp
+about one row belongs on that row. `profiles` is the other way round, since
+everything reads it and the app rewrites it several times a launch: nothing
+large and nothing that churns goes on it. (`docs/2026-11-28.table-review.md`.)
+
+**A link table links two tables.** A list of words about one row, with no table
+on the other side, is an array on that row.
+
+**A surrogate `id` is for rows something points at or the wire names.** A row
+already keyed by what it joins doesn't need one.
+
+**Every foreign key's first column leads an index**, or deleting what it points
+at reads the whole table. A partial index counts only if it leaves out nothing
+but NULLs. `database/tests/public/foreign_key_indexes.sql` fails otherwise.
+
+**What keeps a person's id goes with the account, or says why it stays.** A
+snapshot, an archive or a cache keyed by a plain id is out of a cascade's
+reach. `database/tests/public/account_deletion.sql` looks for a deleted
+account's id in every table; an exemption there is a decision, with its reason
+beside it and in the table's comment (`reports`, until their deadline; the
+workout archive, kept whole for analytics).
+
 **Migrations are new files, in house style** — `add-migration` skill:
 dated name, `DROP … IF EXISTS` then `CREATE … IF NOT EXISTS` so dev can
 replay, snake_case, `COMMENT ON` every object, short constraint names.

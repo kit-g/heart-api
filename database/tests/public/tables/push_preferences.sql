@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(17);
+SELECT plan(18);
 
 SELECT has_table('public'::name, 'push_preferences'::name);
 
@@ -29,6 +29,7 @@ SELECT fk_ok('public', 'push_preferences', 'connection_id', 'public', 'connectio
 SELECT has_index('public'::name, 'push_preferences'::name, 'push_preferences_topic_key'::name);
 SELECT has_index('public'::name, 'push_preferences'::name, 'push_preferences_person_key'::name);
 SELECT has_index('public'::name, 'push_preferences'::name, 'push_preferences_connection_idx'::name);
+SELECT has_index('public'::name, 'push_preferences'::name, 'push_preferences_user_idx'::name);
 
 DO
 $$

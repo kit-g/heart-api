@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(29);
+SELECT plan(31);
 
 SELECT has_table('public'::name, 'oauth_requests'::name);
 
@@ -56,6 +56,8 @@ SELECT fk_ok('public', 'oauth_requests', 'user_id', 'public', 'profiles', 'id');
 
 SELECT col_is_unique('public'::name, 'oauth_requests'::name, 'code_hash'::name);
 SELECT has_index('public'::name, 'oauth_requests'::name, 'oauth_requests_expires_idx'::name);
+SELECT has_index('public'::name, 'oauth_requests'::name, 'oauth_requests_user_idx'::name);
+SELECT has_index('public'::name, 'oauth_requests'::name, 'oauth_requests_client_idx'::name);
 
 SELECT * FROM finish();
 

@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(23);
+SELECT plan(24);
 
 SELECT has_table('public'::name, 'exercise_preferences'::name);
 
@@ -79,6 +79,8 @@ SELECT throws_ok(
                NULL,
                'a note over 200 chars is rejected'
        );
+
+SELECT has_index('public'::name, 'exercise_preferences'::name, 'exercise_preferences_exercise_id_idx'::name);
 
 SELECT * FROM finish();
 

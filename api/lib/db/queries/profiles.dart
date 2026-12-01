@@ -73,11 +73,10 @@ WHERE id = @userId
 /// Fifteen independent counts in one round trip; the final cross join is
 /// fifteen one-row relations. Most ride an existing index on their owner
 /// column; `program_actions` and `program_bases` are indexed by program, not
-/// owner, and scan like the two below; `reactions` rides `reactions_author_idx`. The exceptions are `comments` (no `author_id` index — the table's
-/// indexes are all on the four target columns) and `goals` (`goals_user_id_idx`
-/// is partial on `NOT archived`, and an export counts archived goals too), both
-/// of which scan. Fine for a call made once before an export; the thing to
-/// revisit first if this ever gets polled.
+/// owner, and scan; `reactions` rides `reactions_author_idx`, `comments` its
+/// `comments_author_idx`, and `goals` its `goals_user_id_idx`, which covers
+/// archived goals too. Fine for a call made once before an export; the two that
+/// scan are the thing to revisit first if this ever gets polled.
 ///
 /// `latest` is the newest row's id. Ids are uuid v7, so `max()` is chronological
 /// and the value doubles as a high-water mark: a mirror with the same count over
