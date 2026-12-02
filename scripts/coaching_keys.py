@@ -30,9 +30,14 @@ that was.
 
 Everything is worked out before anything is written, so a run that stops has
 changed nothing, and running it twice changes nothing. Nothing secret is printed
-or touches the disk: the keys go from memory to S3. Afterwards, apply Terraform
-in infrastructure/app/environments/<env>, which puts the public half and the tag
-keys on the Lambdas.
+or touches the disk: the keys go from memory to S3.
+
+Order, in an environment that gets a private half for the first time: apply
+Terraform in infrastructure/global/environments/<env> first, which keeps the
+deploy role out of secrets/review/; then run this (`--dry-run` says what it
+would do); then apply Terraform in infrastructure/app/environments/<env>, which
+puts the public half and the tag keys on the Lambdas. Until that last apply the
+API seals reports to the public half it had.
 """
 
 import argparse

@@ -102,18 +102,35 @@ every changed tool exactly. The site ships by hand (`scripts/site.sh`): a releas
 
 ### Before tagging
 
-An ordered checklist with a box per step, written so it can be followed cold:
+An ordered checklist with a box per step. Every step is one statement of what has to be true,
+never how to make it true:
 
-1. Terraform applies the release depends on, per stack and account (global, prod, dns), and the
-   order between them. Mark the ones already done with the date.
-2. Migrations the deploy will apply, by filename.
-3. Anything the deploy does after the code lands (the `db.schedule` message for pg_cron jobs).
-4. Anything that is broken between an apply and the tag. Example: a new Lambda carries the
+1. Terraform the release depends on, one step per stack and account (global, prod, dns), each
+   saying what the apply changes. Mark the ones already done with the date.
+2. State the release needs in prod that no apply or deploy creates (a secret in the bucket, a
+   loaded table): what has to be there, not the run that puts it there.
+3. Migrations the deploy will apply, by filename.
+4. Anything the deploy does after the code lands (the `db.schedule` message for pg_cron jobs).
+5. Anything that is broken between an apply and the tag. Example: a new Lambda carries the
    Terraform placeholder until the deploy, so its surface is down until the tag.
-5. After the deploy: the checks that prove it worked, one line each. A procedure (a loader to
-   run, a file to upload, a verification request) is not written here: it lives with the thing
-   it operates (the script's docstring, the nearest README) and the check points at it. The
-   notes are the record of a release, not a runbook.
+6. After the deploy: what is seen when it worked, one line each.
+
+**The notes are the record of a release, published as the GitHub release. They are not a
+runbook.** Before committing, read the section once for each of these and remove what you
+find:
+
+- a command line: a script with arguments, flags, an environment name or a profile, `uv run`,
+  `terraform apply`, a `curl`, a query. A step names a stack's directory or a route, nothing
+  that can be pasted into a shell;
+- "run X", "rerun", "then", "first", "before step N", "its docstring says how": instructions to
+  the operator. The numbering is the only order;
+- what to do when a step goes wrong;
+- a check that is a script's output rather than what prod does.
+
+A procedure lives with the thing it operates: the script's docstring, the nearest README. When
+the release needs one that isn't written there yet, write it there in the same PR. What the
+person tagging needs beyond the file (the commands, the order's reasons) goes in the PR's
+description and in the conversation, never in the file.
 
 ## 4. Ship it
 
@@ -138,8 +155,8 @@ An ordered checklist with a box per step, written so it can be followed cold:
    gh release create v<version> --verify-tag --title "$(head -n 1 release_notes/v<version>.md | sed 's/^# //')" \
      --notes-file <(tail -n +3 release_notes/v<version>.md)
    ```
-4. Walk the *after the deploy* checks, and record anything that went differently in the file
-   on `main`. The GitHub release can be edited to match.
+4. Walk the *after the deploy* checks, tick what was seen, and record anything that went
+   differently in the file on `main`, as what happened. The GitHub release can be edited to match.
 
 ## Rules
 
