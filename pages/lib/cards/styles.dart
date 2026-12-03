@@ -9,7 +9,7 @@
 library;
 
 /// What every card shares: the page, the card, its title, hero stats,
-/// hairline and rows.
+/// hairline and rows, and the status line of a card that draws a write.
 const cardCss = r'''
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -38,6 +38,10 @@ body {
 .row > :last-child { font-variant-numeric: tabular-nums; text-align: right; }
 .note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .warn { color: var(--destructive); font-size: 12px; margin: 10px 0 0; }
+.status { display: inline-block; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--accent-ink); border: 1px solid var(--accent-ink); border-radius: var(--radius-control);
+  padding: 1px 6px; margin-bottom: 8px; }
+.status.preview { color: var(--muted); border-color: var(--border); background: var(--fill); }
 ''';
 
 /// Each card's own styles, by the name of its script in `cards/`.
@@ -71,10 +75,6 @@ svg .dot { fill: var(--surface); stroke: var(--accent-ink); stroke-width: 2; }
 .record .when { grid-column: 1 / -1; color: var(--faint); font-size: 12px; }
 ''',
   'template': r'''
-.status { display: inline-block; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
-  color: var(--accent-ink); border: 1px solid var(--accent-ink); border-radius: var(--radius-control);
-  padding: 1px 6px; margin-bottom: 8px; }
-.status.preview { color: var(--muted); border-color: var(--border); background: var(--fill); }
 .quote { border-left: 2px solid var(--border); padding-left: 10px; }
 .exercise + .exercise { margin-top: 12px; }
 .exercise .name { font-weight: 600; }

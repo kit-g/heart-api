@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:heart/core/request.dart';
 import 'package:heart/db/db.dart' show apiExceptionForDbError;
 import 'package:heart/inputs/inputs.dart';
@@ -12,6 +15,7 @@ import 'package:heart/models/errors.dart';
 import 'package:heart/models/lens.dart';
 import 'package:heart/models/me.dart';
 import 'package:heart/models/me_coaching.dart';
+import 'package:heart/models/sets.dart' show maxExerciseNoteLength;
 import 'package:heart/models/workouts.dart';
 import 'package:heart/models/library.dart';
 import 'package:heart/routes/library.dart' show libraryView;
@@ -25,6 +29,7 @@ import 'package:relic/relic.dart';
 
 part 'tools/coaching.dart';
 part 'tools/templates.dart';
+part 'tools/workouts.dart';
 
 /// A tool the model can call. The reads are each backed by a `/me` route's
 /// service call: the MCP server never knows something the developer API
@@ -93,7 +98,7 @@ class ToolError implements Exception {
 }
 
 /// What the model is told about the server as a whole. [writes] is whether
-/// this credential is offered the template writes; a personal token never is.
+/// this credential is offered the writes; a personal token never is.
 /// [coaching] is whether it is offered a coach's tools.
 String instructionsFor({required bool writes, required bool coaching}) {
   return "Heart is the user's workout log: workouts, sets, templates, goals and custom exercises. "
@@ -112,9 +117,11 @@ String instructionsFor({required bool writes, required bool coaching}) {
 /// The writes, said once: what they may do, and that the user sees first.
 const _writes =
     'Reading changes nothing. create_template_folder, create_template and update_template build templates when '
-    'the user asks for that: call create_template or update_template with preview true first, show the user what '
-    'it returns, and save (the same call without preview) only once they agree. Connecting to Heart grants them, '
-    'unless the connection was made for reading only. Nothing here deletes a template or a folder, or logs a workout. ';
+    'the user asks for that, and log_workout records a workout they have already done: call create_template, '
+    'update_template or log_workout with preview true first, show the user what it returns, and save (the same '
+    'call without preview) only once they agree. For a workout, ask when it was and how long it took rather than '
+    'guess. Connecting to Heart grants them, unless the connection was made for reading only or before a write '
+    'existed. Nothing here deletes a template or a folder, or changes or deletes a workout. ';
 
 /// How text another account wrote comes back, said once.
 const _quotedRule =
@@ -895,6 +902,7 @@ final List<McpTool> tools = [
     },
   ),
   ..._templateWrites,
+  ..._workoutWrites,
   ..._coachTools,
 ];
 

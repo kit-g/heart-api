@@ -17,7 +17,7 @@ final _logger = Logger('Mcp');
 
 /// Who this server is, as a host shows it on the connector's page; the
 /// description, website and icons are read since 2025-11-25. [writes] is
-/// whether this credential is offered the template writes.
+/// whether this credential is offered the writes.
 Map<String, dynamic> _serverInfo({required bool writes}) {
   return {
     'name': 'heart',
@@ -25,8 +25,8 @@ Map<String, dynamic> _serverInfo({required bool writes}) {
     'version': '1.0.0',
     'description': switch (writes) {
       true =>
-        'Your Heart workout log: workouts, sets, templates, programs and goals; templates can be built with '
-            'your permission.',
+        'Your Heart workout log: workouts, sets, templates, programs and goals; templates can be built and '
+            'workouts logged with your permission.',
       false => 'Your Heart workout log: workouts, sets, templates, programs and goals, read-only.',
     },
     'websiteUrl': 'https://heart-of.me',
@@ -165,7 +165,7 @@ Future<Response> _respond(
           for (final tool in tools)
             if (switch (tool.scope) {
               .read => true,
-              .writeTemplates => writes,
+              .writeTemplates || .writeWorkouts => writes,
               .readCoaching => coaching,
             })
               tool.toJson(),
@@ -309,7 +309,10 @@ Response? _scopeRefusal(
           "Connect Heart to this assistant by signing in to read your clients' training.",
     (null, _) =>
       '${tool.name} needs a connection with the ${tool.scope.value} permission. Personal tokens only read; '
-          'connect Heart to this assistant by signing in to change templates.',
+          'connect Heart to this assistant by signing in to ${switch (tool.scope) {
+            .writeWorkouts => 'log workouts',
+            _ => 'change templates',
+          }}.',
     _ =>
       '${tool.name} needs the ${tool.scope.value} permission, which this connection was made without. Ask the user '
           'to reconnect Heart to this assistant, which grants it.',

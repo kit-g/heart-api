@@ -90,3 +90,31 @@ WITH _claim AS (
 SELECT EXISTS (SELECT 1 FROM _claim) AS claimed,
        (SELECT last_export_at FROM api_usage WHERE user_id = @userId) AS last_export_at
 ''';
+
+// Claims one of the day's workout logs: a rolling day that begins at the first
+// log in it. A claim past @perDay changes nothing, and the outer SELECT reads
+// the snapshot from before the write, so a refusal reports the day it ran into.
+// A limit of none claims nothing, on a new day either.
+const _claimWorkoutLog = '''
+WITH _claim AS (
+  INSERT INTO api_usage (user_id, workouts_day_start, workouts_day_count)
+  SELECT @userId, now(), 1
+  WHERE @perDay::int > 0
+  ON CONFLICT (user_id) DO UPDATE
+  SET
+    workouts_day_start = CASE
+      WHEN api_usage.workouts_day_start > now() - interval '1 day' THEN api_usage.workouts_day_start
+      ELSE now()
+    END,
+    workouts_day_count = CASE
+      WHEN api_usage.workouts_day_start > now() - interval '1 day' THEN api_usage.workouts_day_count + 1
+      ELSE 1
+    END
+  WHERE api_usage.workouts_day_start IS NULL
+    OR api_usage.workouts_day_start <= now() - interval '1 day'
+    OR api_usage.workouts_day_count < @perDay::int
+  RETURNING user_id
+)
+SELECT EXISTS (SELECT 1 FROM _claim) AS claimed,
+       (SELECT workouts_day_start FROM api_usage WHERE user_id = @userId) AS day_start
+''';

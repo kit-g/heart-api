@@ -100,14 +100,28 @@ function start() {
         // each scope asked for, in plain words; an older request carries read alone
         const scopes = Array.isArray(request.scopes) ? request.scopes : ['read'];
         const reads = scopes.includes('read');
-        const writes = scopes.includes('write:templates');
-        $('scope-read').hidden = !reads;
-        $('scope-read-coaching').hidden = !scopes.includes('read:coaching');
-        $('scope-read-only').hidden = writes;
-        $('scope-write-templates').hidden = !writes;
-        $('consent-ask').textContent = reads && writes
-            ? 'wants to read your training log and build your templates'
-            : writes ? 'wants to build your templates' : 'wants to read your training log';
+        const templates = scopes.includes('write:templates');
+        const workouts = scopes.includes('write:workouts');
+        const coaching = scopes.includes('read:coaching');
+        // by id, and a line this page's markup doesn't have yet is skipped: the
+        // script and the page are cached apart
+        const line = (id, shown) => { const el = $(id); if (el) el.hidden = !shown; };
+        line('scope-read', reads);
+        line('scope-read-coaching', coaching);
+        line('scope-read-only', !templates && !workouts);
+        line('scope-write-templates', templates);
+        line('scope-write-workouts', workouts);
+        // said only where it's still true: beside the templates, without the workouts
+        line('scope-keeps-workouts', templates && !workouts);
+        const does = [
+            reads ? 'read your training log' : null,
+            coaching && !reads ? 'read your clients\' training' : null,
+            templates ? 'build your templates' : null,
+            workouts ? 'log your workouts' : null,
+        ].filter(Boolean);
+        $('consent-ask').textContent = 'wants to ' + (does.length > 2
+            ? does.slice(0, -1).join(', ') + ' and ' + does[does.length - 1]
+            : does.join(' and ') || 'connect to your Heart account');
         $('signed-in-as').textContent = user.email || 'your account';
         show('consent');
     });

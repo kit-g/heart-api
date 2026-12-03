@@ -23,7 +23,7 @@ void main() {
   setUp(() {
     service = MockApiTokenService();
     config = MockAppConfig();
-    when(config.freeApiLimits).thenReturn(const ApiLimits(perMinute: 20, perDay: 200));
+    when(config.freeApiLimits).thenReturn(ApiLimits.free);
     when(config.oauth).thenReturn(null);
   });
 

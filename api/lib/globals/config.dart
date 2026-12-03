@@ -370,6 +370,7 @@ abstract interface class AppConfig {
           freeApiLimits: ApiLimits(
             perMinute: int.tryParse(env['API_FREE_PER_MINUTE'] ?? '') ?? ApiLimits.free.perMinute,
             perDay: int.tryParse(env['API_FREE_PER_DAY'] ?? '') ?? ApiLimits.free.perDay,
+            workoutsPerDay: int.tryParse(env['API_FREE_WORKOUTS_PER_DAY'] ?? '') ?? ApiLimits.free.workoutsPerDay,
           ),
         );
       default:
