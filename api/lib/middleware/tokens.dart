@@ -85,7 +85,8 @@ Future<TokenCheck> checkToken(
   List<AuthenticationParameter> challenge = const [],
   DateTime Function()? clock,
 }) async {
-  final secret = switch (request.headers.authorization) {
+  // `tryGet`: a header that does not parse is no token (see `authentication`).
+  final secret = switch (request.headers.tryGet(Headers.authorization)) {
     BearerAuthorizationHeader(:final token) when TokenSecret.looksValid(token) => token,
     _ => null,
   };

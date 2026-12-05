@@ -16,7 +16,11 @@ Middleware authentication({bool Function(Request)? shouldAuthenticate}) {
 
       final firebaseId = request.config.firebaseProjectId;
 
-      if (request.headers.authorization case BearerAuthorizationHeader auth) {
+      // `tryGet`, so a header that is not a scheme and its credentials (a
+      // token sent without `Bearer`) is no token, and the 401 below. Read with
+      // `headers.authorization` it throws, and relic answers a plain-text 400
+      // of its own and logs the header's value, token and all.
+      if (request.headers.tryGet(Headers.authorization) case BearerAuthorizationHeader auth) {
         try {
           final user = await request.authenticator(firebaseId, auth.token);
           request.user = user;

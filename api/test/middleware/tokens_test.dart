@@ -47,12 +47,12 @@ void main() {
     );
   }
 
-  Request build({String? bearer, String? userAgent, String path = '/me/workouts'}) {
+  Request build({String? bearer, String? authorization, String? userAgent, String path = '/me/workouts'}) {
     return bareRequest(
         method: Method.get,
         path: path,
         extraHeaders: {
-          'authorization': ?(bearer == null ? null : 'Bearer $bearer'),
+          'authorization': ?(authorization ?? (bearer == null ? null : 'Bearer $bearer')),
           'user-agent': ?userAgent,
         },
       )
@@ -98,6 +98,14 @@ void main() {
     for (final bearer in [null, 'not-a-token', TokenSecret.mint()]) {
       final response = await run(build(bearer: bearer));
       expect(response.statusCode, 401);
+      expect(response.headers['www-authenticate']!.single, 'Bearer realm="heart"');
+      expect((jsonDecode(await response.readAsString()) as Map)['code'], 'invalid_token');
+    }
+    // A header that is not a scheme and its credentials is the same 401:
+    // a token pasted without `Bearer`, another scheme, nothing after it.
+    for (final authorization in [TokenSecret.mint(), 'Token abc', 'Bearer', 'Bearer a b']) {
+      final response = await run(build(authorization: authorization));
+      expect(response.statusCode, 401, reason: authorization);
       expect(response.headers['www-authenticate']!.single, 'Bearer realm="heart"');
       expect((jsonDecode(await response.readAsString()) as Map)['code'], 'invalid_token');
     }
