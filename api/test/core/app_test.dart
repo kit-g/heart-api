@@ -142,6 +142,13 @@ void main() {
       expect((await send('POST', '/version', token: 'good')).status, 405);
     });
 
+    test('a HEAD on a GET-only path is the same 405, not the GET', () async {
+      // relic 2.0 routes a HEAD to the GET of a path that registers none.
+      // `addRoutes` registers every verb a path does not serve, HEAD among
+      // them, so the answer installed builds have always had stays.
+      expect((await send('HEAD', '/version')).status, 405);
+    });
+
     test('programs are wired: the list and a delete that keeps the templates', () async {
       when(db.getPrograms(any)).thenAnswer((_) async => [Program(id: 'p-1', name: 'Stretch')]);
       when(
