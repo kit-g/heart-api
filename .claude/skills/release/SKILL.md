@@ -1,6 +1,6 @@
 ---
 name: release
-description: Draft the notes for a prod API release (a `v*` tag) — the compatibility note CLAUDE.md requires, the developer-facing changelog for the /me, MCP and OAuth surfaces, and the ordered pre-tag checklist — from the diff since the last tag, into release_notes/v<version>.md, which becomes the tag message and the GitHub release. Triggers: "release", "cut a release", "tag", "prod deploy", "release notes", "compatibility note", "what's in this release".
+description: Draft the notes for a prod API release (a `v*` tag) — the compatibility note CLAUDE.md requires, the developer-facing changelog for the /me, MCP and OAuth surfaces, from the diff since the last tag, into release_notes/v<version>.md, which becomes the tag message and the GitHub release — and the pre-tag checklist, which goes in the notes PR's description and never in that file. Triggers: "release", "cut a release", "tag", "prod deploy", "release notes", "compatibility note", "what's in this release".
 ---
 
 # Releasing the API
@@ -9,16 +9,21 @@ A prod release is a `v*` tag on `main`: `deploy-api-prod.yml` deploys it, then p
 `release_notes/<tag>.md` as the GitHub release. The file is the one record of the release. It is
 committed to `main` **before** the tag and reused as the tag's message, so nothing is written twice.
 
-The release has three readers, so the file has three sections:
+The file is public: it is the GitHub release. It has two readers, so it has two sections:
 
 | Section           | Reader                                 | Question it answers                                   |
 |-------------------|----------------------------------------|-------------------------------------------------------|
 | **Compatibility** | installed app builds (CLAUDE.md floor) | what changed in any contract, and who is still served |
 | **Developers**    | people on `/me`, MCP and OAuth         | what they can now do, and what behaves differently    |
-| **Before tagging**| whoever pushes the tag                 | what must be applied first, in order, and what to check after |
+
+**Nothing for the person shipping it goes in the file**: no "Before tagging", no "After the
+deploy", no checklist, no boxes, no step that says what to apply, deploy, load or check, however
+it is worded. That is a runbook, and a runbook published is our operations read by strangers. It
+goes in the description of the PR that adds the notes (section 4). Notes up to v0.19.0 carry such
+a section; don't copy it.
 
 `release_notes/v0.8.0.md` predates the sections (it is the v0.8.0 tag message, backfilled); the
-file after it is the reference shape.
+files after it show the two sections.
 
 ## 1. Find the range
 
@@ -52,9 +57,9 @@ Where a change landed tells you its reader:
   Compatibility, classified.
 - `/me`, `/mcp`, `/oauth`, `api/lib/mcp/tools.dart` — also **Developers**.
 - `shared/heart_models/lib/**` — Compatibility, by its CHANGELOG version range.
-- `database/migrations/**` — Before tagging (the API deploy applies them). In Compatibility only
+- `database/migrations/**` — the PR's checklist (the API deploy applies them). In Compatibility only
   if a response changes because of it.
-- `infrastructure/**` — Before tagging, when prod or global changed. A gateway setting that
+- `infrastructure/**` — the PR's checklist, when prod or global changed. A gateway setting that
   changes a status code (a throttle, a gateway response) is also a contract.
 - `site/**` — the site deploys from `main` on its own; mention it only when the release depends on
   a page being live (the OAuth consent page, the issuer metadata).
@@ -100,42 +105,21 @@ than repeat what a route's schema says. MCP tools and OAuth have none, so this s
 every changed tool exactly. The site ships by hand (`scripts/site.sh`): a release that changes
 `/me` also needs a site deploy before the reference is true.
 
-### Before tagging
-
-An ordered checklist with a box per step. Every step is one statement of what has to be true,
-never how to make it true:
-
-1. Terraform the release depends on, one step per stack and account (global, prod, dns), each
-   saying what the apply changes. Mark the ones already done with the date.
-2. State the release needs in prod that no apply or deploy creates (a secret in the bucket, a
-   loaded table): what has to be there, not the run that puts it there.
-3. Migrations the deploy will apply, by filename.
-4. Anything the deploy does after the code lands (the `db.schedule` message for pg_cron jobs).
-5. Anything that is broken between an apply and the tag. Example: a new Lambda carries the
-   Terraform placeholder until the deploy, so its surface is down until the tag.
-6. After the deploy: what is seen when it worked, one line each.
-
-**The notes are the record of a release, published as the GitHub release. They are not a
-runbook.** Before committing, read the section once for each of these and remove what you
-find:
-
-- a command line: a script with arguments, flags, an environment name or a profile, `uv run`,
-  `terraform apply`, a `curl`, a query. A step names a stack's directory or a route, nothing
-  that can be pasted into a shell;
-- "run X", "rerun", "then", "first", "before step N", "its docstring says how": instructions to
-  the operator. The numbering is the only order;
-- what to do when a step goes wrong;
-- a check that is a script's output rather than what prod does.
-
-A procedure lives with the thing it operates: the script's docstring, the nearest README. When
-the release needs one that isn't written there yet, write it there in the same PR. What the
-person tagging needs beyond the file (the commands, the order's reasons) goes in the PR's
-description and in the conversation, never in the file.
-
 ## 4. Ship it
 
 1. Commit `release_notes/v<version>.md` to a branch, open a PR, merge. The notes are reviewed
-   like code. The user's call on wording wins.
+   like code. The user's call on wording wins. **The PR's description holds the checklist** for
+   whoever tags, in order, a box per step:
+   - Terraform the release depends on, one step per stack and account, each saying what the
+     apply changes, and the ones already done with their date;
+   - state the release needs in prod that no apply or deploy creates (a secret, a loaded table);
+   - the migrations the deploy will apply, by filename;
+   - anything the deploy does after the code lands, and anything broken between an apply and
+     the tag;
+   - after the deploy: what is seen when it worked, one line each.
+
+   A procedure itself lives with the thing it operates (the script's docstring, the nearest
+   README); the checklist points at it.
 2. Tag the merge, with the file as the message. The message comes from `origin/main`, not the
    working tree, so the command works from any checkout, however far behind. `--cleanup=verbatim`
    keeps the lines starting with `#`, which git would otherwise strip as comments, title and
@@ -155,13 +139,14 @@ description and in the conversation, never in the file.
    gh release create v<version> --verify-tag --title "$(head -n 1 release_notes/v<version>.md | sed 's/^# //')" \
      --notes-file <(tail -n +3 release_notes/v<version>.md)
    ```
-4. Walk the *after the deploy* checks, tick what was seen, and record anything that went
-   differently in the file on `main`, as what happened. The GitHub release can be edited to match.
+4. Walk the checks in the PR's description and tick what was seen there. Something that went
+   differently and changes what the release is (a contract, a limit) is corrected in the file on
+   `main` and in the GitHub release; how the deploy went is not recorded in either.
 
 ## Rules
 
 - **Versions.** Minor for a release with new surface, patch for fixes only. The API's pubspec
   version is inert. `heart_models` versions are reported, never chosen here.
-- **No session links, no local paths, no secrets** in the file. It is public on GitHub.
+- **No session links, no local paths, no secrets, no operator steps** in the file. It is public on GitHub.
 - **Real names only**: route paths, tool names and error codes exactly as the code spells them.
   Copy them from the diff, never from memory.
