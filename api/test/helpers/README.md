@@ -22,8 +22,10 @@ expect(() => createComment(req), throwsA(isA<NoContent>()));
 
 Relic's `Request` constructor is private (`Request._`). relic 2.0 keeps it
 for its adapters: `RequestInternal.create` is `@internal` and no longer
-exported, and nothing public makes a request without a server. `request.dart`
-is the one file that imports it from `src/`; every test builds its requests
+exported; its public route is a fake adapter run through a server
+(docs.dartrelic.dev/reference/testing), more than a handler called directly
+needs. `request.dart` is the one file that imports it from `src/`, and what an
+adapter does to a request on the way in is tested over HTTP in `app_test`; every test builds its requests
 through `jsonRequest`, `textRequest` and `bareRequest`, so a relic that moves
 the constructor again is a fix in one place.
 

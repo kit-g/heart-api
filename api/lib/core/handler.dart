@@ -85,9 +85,11 @@ Handler apiHandler(ModelHandler handler) {
         Accepted() => JsonResponse(202, body: response),
         Download(:final bytes, :final mimeType, :final filename) => Response.ok(
           body: Body.fromData(Uint8List.fromList(bytes), mimeType: mimeType),
+          // Written as text, the filename quoted: relic's typed header writes
+          // it bare from 2.0 on, and a script reading the name off a download
+          // is a parser we don't control.
           headers: Headers.build(
-            (headers) =>
-                headers.contentDisposition = ContentDispositionHeader.parse('attachment; filename="$filename"'),
+            (headers) => headers['content-disposition'] = ['attachment; filename="$filename"'],
           ),
         ),
         SeeOther(:final location) => JsonResponse(

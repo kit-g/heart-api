@@ -362,19 +362,19 @@ void main() {}
 
 ### Stubbing a Request
 
-relic's `Request` constructor is private, and since 2.0 nothing it exports makes a request without a server. `test/helpers/request.dart` is the one file that reaches for it; build every request through it:
+relic's `Request` constructor is private, and since 2.0 its public route to one is a fake adapter run through a server. `test/helpers/request.dart` is the one file that reaches for the constructor; build every request through it:
 
 ```dart
 import '../helpers/request.dart';
 
-final req = bareRequest(path: '/events');           // no body
-final req = jsonRequest(body: {'name': 'Legs'});    // what req.json() reads
+final bare = bareRequest(path: '/events');           // no body
+final json = jsonRequest(body: {'name': 'Legs'});    // what req.json() reads
 ```
 
 Then set context properties via the public extension setters:
 
 ```dart
-final req = _request()
+final req = bareRequest()
   ..imageDbService = mockImageDb
   ..imageStorageService = mockImageStorage
   ..profileService = mockProfileService

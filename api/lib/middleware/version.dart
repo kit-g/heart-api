@@ -24,7 +24,7 @@ Middleware version({required String minimal, bool Function(Request)? shouldCheck
     return (request) {
       final supported = Version.parse(minimal);
       final needsCheck = shouldCheckVersion?.call(request) ?? true;
-      return switch ((needsCheck, request.headers['x-app-version'])) {
+      return switch ((needsCheck, request.headers['x-app-version']?.toList())) {
         (true, [String v]) when _below(v, supported) => JsonResponse(
           426,
           body: const _UpgradeRequired(),

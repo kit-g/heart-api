@@ -65,12 +65,14 @@ void main() {
     String path, {
     String? token,
     String? appVersion,
+    String? contentType,
   }) async {
     final client = HttpClient();
     try {
       final request = await client.openUrl(method, Uri.parse('http://127.0.0.1:$port$path'));
       if (token != null) request.headers.set('authorization', 'Bearer $token');
       if (appVersion != null) request.headers.set('x-app-version', appVersion);
+      if (contentType != null) request.headers.set('content-type', contentType);
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
       return (status: response.statusCode, body: body);
@@ -147,6 +149,19 @@ void main() {
       // `addRoutes` registers every verb a path does not serve, HEAD among
       // them, so the answer installed builds have always had stays.
       expect((await send('HEAD', '/version')).status, 405);
+    });
+
+    test('a HEAD on the authorization endpoint never runs it', () async {
+      // Its GET stores a consent request; a link scanner's HEAD must not.
+      expect((await send('HEAD', '/oauth/authorize?client_id=c1')).status, 405);
+    });
+
+    test('JSON declared and nothing sent is a 400 malformed_request, not a 415', () async {
+      // relic 2.0 leaves a body without content untyped, whatever its
+      // Content-Type; `json()` asks the header, so the answer is 1.2's.
+      final res = await send('POST', '/templates', token: 'good', contentType: 'application/json');
+      expect(res.status, 400);
+      expect(jsonDecode(res.body), containsPair('code', 'malformed_request'));
     });
 
     test('programs are wired: the list and a delete that keeps the templates', () async {

@@ -71,6 +71,17 @@ void main() {
     expect((jsonDecode(response.body) as Map)['resource'], 'https://mcp.heart.example');
   });
 
+  test('a HEAD is the 405 it was, on the endpoint and on its metadata', () async {
+    // relic 2.0 answers a HEAD as the GET of a path that registers none.
+    final endpoint = await app.send('HEAD', '/', token: null);
+    expect(endpoint.status, 405);
+    expect(endpoint.headers['allow'], 'GET, POST, DELETE');
+
+    final metadata = await app.send('HEAD', '/.well-known/oauth-protected-resource', token: null);
+    expect(metadata.status, 405);
+    expect(metadata.headers['allow'], 'GET');
+  });
+
   group('behind CloudFront', () {
     late AppHarness locked;
     setUp(() async => locked = await AppHarness.start(surface: 'mcp', originSecret: 's3cret'));

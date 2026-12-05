@@ -116,7 +116,7 @@ void main() {
     expect(response.statusCode, 200);
     expect(await response.readAsString(), 'hi');
     expect(response.mimeType, MimeType.csv);
-    expect(response.headers.contentDisposition?.parameters.single.value, 'heart-strong.csv');
+    expect(response.headers['content-disposition']?.single, 'attachment; filename="heart-strong.csv"');
   });
 
   test('SeeOther becomes a 303 with Location', () async {

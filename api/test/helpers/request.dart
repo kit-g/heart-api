@@ -1,8 +1,12 @@
 import 'dart:convert';
 
 import 'package:relic_core/relic_core.dart';
-// relic 2.0 keeps the constructor of a Request for its adapters and exports no
-// way to make one in a test. This file is the one place that reaches for it.
+// relic 2.0 keeps the constructor of a Request for its adapters. Its public
+// route to one in a test is a fake adapter run through a server
+// (docs.dartrelic.dev/reference/testing); handlers here are called directly,
+// so this file reaches for the constructor, and is the one place that does.
+// What an adapter does to a request on the way in (typing the body from its
+// Content-Type) is tested over HTTP, in app_test.
 // ignore: implementation_imports, invalid_use_of_internal_member
 import 'package:relic_core/src/context/result.dart' show RequestInternal;
 
