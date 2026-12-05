@@ -114,6 +114,7 @@ abstract interface class PlannedSession implements Model {
         (final Stages rule, null) => exercise.laidOut(rule.stage(stage)),
         _ => [for (final set in exercise) (set, set.target)],
       };
+      final staged = rule is Stages && test == null;
       final working = all.where((each) => each.$1.setType != .warmup).length;
       final keep = lighter ? max(1, (working * volume).ceil()) : working;
 
@@ -160,7 +161,9 @@ abstract interface class PlannedSession implements Model {
         sets.add(
           PlannedSet(
             setType: set.setType,
-            sides: set.sides,
+            // a stage lays every working set out like the first, which says
+            // nothing about the side of the ones after it
+            sides: staged && !warmup ? .both : set.sides,
             target: target,
             weight: weight,
             // what the template stores, unless the target names the reps

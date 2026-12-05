@@ -129,6 +129,8 @@ extension PersonalRecords on List<RecordSet> {
             'value': set.volume,
             'weight': set.weight,
             'reps': set.reps,
+            // what the value counts the weight by, when that isn't once
+            if (set.multiplier != 1) 'multiplier': set.multiplier,
             'workoutId': set.workoutId,
             'at': set.at,
           };
@@ -363,10 +365,10 @@ extension SessionMetrics on List<RecordSet> {
         .estimatedOneRepMax => estimates.isEmpty ? null : estimates.reduce(max),
         .totalVolume => sets.fold<double>(0, (sum, set) => sum + set.volume),
         // the weight as logged, so a pair of 30s averages 30
-        .averageWorkingWeight =>
-          repSets.isEmpty
-              ? null
-              : repSets.fold<double>(0, (sum, set) => sum + (set.weight ?? 0) * set.reps!) / repTotal,
+        .averageWorkingWeight => switch (repSets) {
+          [] => null,
+          _ => repSets.fold<double>(0, (sum, set) => sum + (set.weight ?? 0) * set.reps!) / repTotal,
+        },
         .assistanceWeight => weights.reduce(min),
         .totalReps => reps.fold<int>(0, (sum, r) => sum + r),
         .maxConsecutiveReps => reps.isEmpty ? null : reps.reduce(max),

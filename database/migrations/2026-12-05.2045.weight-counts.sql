@@ -11,10 +11,10 @@
 -- The weight stays what was logged. A set's volume is its weight times its reps,
 -- times the implements, times the sides done on a one-sided exercise.
 --
--- No DROP before the ADDs: the columns hold what users wrote, which nothing can
--- reproduce.
 
 ALTER TABLE IF EXISTS exercises
+    DROP COLUMN IF EXISTS implements,
+    DROP COLUMN IF EXISTS one_sided,
     ADD COLUMN IF NOT EXISTS implements SMALLINT NOT NULL DEFAULT 1,
     ADD COLUMN IF NOT EXISTS one_sided BOOLEAN NOT NULL DEFAULT false;
 
@@ -31,6 +31,7 @@ COMMENT ON CONSTRAINT exercises_implements_check ON exercises IS
     'One implement or two.';
 
 ALTER TABLE IF EXISTS exercise_sets
+    DROP COLUMN IF EXISTS sides,
     ADD COLUMN IF NOT EXISTS sides TEXT;
 
 ALTER TABLE IF EXISTS exercise_sets
@@ -44,6 +45,7 @@ COMMENT ON CONSTRAINT exercise_sets_sides_check ON exercise_sets IS
     'One side is left or right; both sides is NULL, never a word.';
 
 ALTER TABLE IF EXISTS template_exercise_sets
+    DROP COLUMN IF EXISTS sides,
     ADD COLUMN IF NOT EXISTS sides TEXT;
 
 ALTER TABLE IF EXISTS template_exercise_sets
@@ -179,3 +181,29 @@ COMMENT ON FUNCTION _workout_exercises(UUID, TEXT) IS
     'A workout''s exercises as JSONB, in order: each with its exercise named in the locale and how its weight counts, its order, MET, note, superset and sets';
 COMMENT ON FUNCTION _template_exercises(UUID, TEXT) IS
     'A template''s exercises as JSONB, in order: each with its exercise named in the locale and how its weight counts, order, rest, superset, open-slot pattern, total reps and sets';
+
+-- A workout embeds how its exercise counts, so an edit of either on a user's
+-- own exercise is a change to the workouts using it, as a rename is.
+CREATE OR REPLACE FUNCTION _stamp_workouts_by_exercise() RETURNS trigger
+    LANGUAGE plpgsql
+AS
+$$
+BEGIN
+    UPDATE workouts
+    SET updated_at = now()
+    WHERE id IN (
+        SELECT we.workout_id
+        FROM workout_exercises we
+        JOIN new_rows n ON n.id = we.exercise_id
+        JOIN old_rows o ON o.id = n.id
+        WHERE n.user_id IS NOT NULL
+        AND (n.name, n.category, n.target, n.implements, n.one_sided)
+            IS DISTINCT FROM (o.name, o.category, o.target, o.implements, o.one_sided)
+    )
+    AND (changed_xid <> pg_current_xact_id() OR updated_at IS DISTINCT FROM now());
+    RETURN NULL;
+END
+$$;
+
+COMMENT ON FUNCTION _stamp_workouts_by_exercise() IS
+    'AFTER statement on exercises: stamps the workouts using a custom exercise whose name, category, target, implements or one_sided changed';

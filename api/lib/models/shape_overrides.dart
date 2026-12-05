@@ -61,7 +61,8 @@ final Map<String, ShapeOverride> shapeOverrides = {
     'one logged; volume counts it this many times.',
   ),
   'Exercise.oneSided': const .describe(
-    'Done one side at a time: a set is its reps on each side, so volume counts it twice unless its `sides` names one.',
+    'Done one side at a time: a set is its reps on each side, so volume counts it twice unless its `sides` names one. '
+    '1 or 0 here, as `own` is.',
   ),
   'MeExerciseSessionSet.multiplier': const .describe(
     'How many times volume counts `weight`: the exercise\'s implements, times the sides done when it is one-sided. '

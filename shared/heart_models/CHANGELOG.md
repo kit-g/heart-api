@@ -18,7 +18,7 @@ heart-of-yours#549).
   `ExerciseSet.volume`, weight × reps × `multiplier` for the categories whose weight is lifted
   (null for assisted work and the rest). `weight` and `total` stay what was logged.
 - Added: `RecordSet.multiplier` (1 when the row has none). `RecordSet.volume`, and so `totalVolume`
-  and `bestVolume`, count it; heaviest, the estimated 1RM, rep maxes and the average working weight
+  and `bestVolume`, count it, and a `bestVolume` record says the `multiplier` when it isn't 1; heaviest, the estimated 1RM, rep maxes and the average working weight
   read the weight as logged.
 - Added: `TemplateSetRequest.sides`, left out of the body when null, and `PlannedSet.sides`.
 

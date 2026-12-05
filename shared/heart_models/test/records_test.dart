@@ -183,6 +183,7 @@ void main() {
       expect(records['totalVolume'], 400 + 704 + 120);
       expect((records['bestVolume']! as Map)['value'], 704);
       expect((records['bestVolume']! as Map)['weight'], 22, reason: 'the set as logged');
+      expect((records['bestVolume']! as Map)['multiplier'], 4, reason: 'what the value counts the weight by');
       expect((records['heaviest']! as Map)['weight'], 24);
       expect((records['oneRepMax']! as Map)['value'], closeTo(27.3, 0.1), reason: '22 × 8 by Brzycki, never doubled');
     });
@@ -190,6 +191,8 @@ void main() {
     test('a row without one counts once', () {
       expect(RecordSet.fromRow(row(weight: 100, reps: 5)).multiplier, 1);
       expect(RecordSet.fromRow(row(weight: 100, reps: 5)).volume, 500);
+      final records = fold('Barbell', [row(weight: 100, reps: 5)])!;
+      expect(records['bestVolume']! as Map, isNot(contains('multiplier')));
     });
   });
 

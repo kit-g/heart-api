@@ -452,6 +452,7 @@ void main() {
         {'id': setId},
       )).single.toColumnMap()['sides'];
       await h.exec('UPDATE exercises SET one_sided = true WHERE id = @id::uuid', {'id': exerciseA});
+      addTearDown(() => h.exec('UPDATE exercises SET one_sided = false WHERE id = @id::uuid', {'id': exerciseA}));
 
       final created = await h.db.createTemplate(
         userId: coachId,
@@ -513,7 +514,6 @@ void main() {
       final read = await h.db.getTemplate(userId: coachId, templateId: created.id);
       expect(setsOf(read, 0).map((s) => s.sides), [SetSides.both, SetSides.right]);
       expect(read.single.exercise.oneSided, isTrue);
-      await h.exec('UPDATE exercises SET one_sided = false WHERE id = @id::uuid', {'id': exerciseA});
     });
 
     test('a replace updates kept rows in place, inserts new ones and deletes the dropped', () async {

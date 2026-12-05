@@ -3201,6 +3201,7 @@ exercises:
   preacher-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_flexion
@@ -3823,6 +3824,7 @@ exercises:
   seated-palms-up-wrist-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - forearm
@@ -18873,6 +18875,7 @@ exercises:
   reverse-wrist-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - forearm
@@ -19893,6 +19896,7 @@ exercises:
   triceps-kickback-dumbbell:
     category: Dumbbell
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_extension

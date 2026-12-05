@@ -222,7 +222,8 @@ final List<McpTool> tools = [
     title: 'Personal records',
     description:
         'Personal records per exercise, the same ones the app shows: heaviest set, estimated 1RM (Brzycki), '
-        'best volume set, rep maxes, most reps, longest distance or duration, best pace (seconds per km), with '
+        'best volume set (its value counts the weight by its multiplier, when it has one: two dumbbells, or both '
+        'sides of a one-sided lift), rep maxes, most reps, longest distance or duration, best pace (seconds per km), with '
         'the date and workout each was set in and what it beat. A rep max is the heaviest set of exactly that '
         'many reps, so a higher count can be heavier. Weights in kg, distances in km, durations in seconds. '
         'Exercises come by name, a page at a time: pass `exercise` to narrow to names containing that text, or '

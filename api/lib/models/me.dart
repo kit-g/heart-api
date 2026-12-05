@@ -218,6 +218,8 @@ class MeLibrarySearch implements Model {
             'target': exercise.target.value,
             if (exercise.aliases.isNotEmpty) 'aliases': [...exercise.aliases],
             if (exercise.isMine) 'own': true,
+            if (exercise.implementCount != 1) 'implements': exercise.implementCount,
+            if (exercise.oneSided) 'oneSided': true,
             'match': match.name,
           },
       ],
