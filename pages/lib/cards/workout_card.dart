@@ -10,9 +10,13 @@ import 'units.dart';
 /// under its exercise).
 ///
 /// No browser imports, so the same component draws the MCP Apps view in the
-/// browser and can render a share page on a server. The [workout] is the
+/// browser and can render a share page on a server. The [result] is the
 /// tool's `structuredContent`, read tolerantly: a missing or unexpected field
 /// leaves its line out rather than failing the card.
+///
+/// `log_workout` draws into it too: there the workout is under `workout`,
+/// beside a `status`, and the status line comes first, so a preview never
+/// reads as logged.
 ///
 /// Volume counts done working sets, as the app's does: warm-ups and sets not
 /// done are left out, and so is assisted work, whose weight is help, not load.
@@ -28,14 +32,21 @@ import 'units.dart';
 /// 14"), and exercises flow into columns when the frame is wide enough, so a
 /// long session stays short.
 class WorkoutCard extends StatelessComponent {
-  const new(this.workout, this.format, {super.key});
+  const new(this.result, this.format, {super.key});
 
-  final Map<String, Object?> workout;
+  final Map<String, Object?> result;
   final Format format;
+
+  static const _statuses = {
+    'preview': 'Preview · not logged yet',
+    'logged': 'Logged to Heart',
+  };
 
   @override
   Component build(BuildContext context) {
-    final units = Units.of(workout['unitSystem']);
+    final units = Units.of(result['unitSystem']);
+    final workout = result.object('workout') ?? result;
+    final status = result.text('status');
     final quoted = workout.object('quoted');
     final text = quoted ?? workout;
     final exercises = [
@@ -71,6 +82,8 @@ class WorkoutCard extends StatelessComponent {
     ];
 
     return section(classes: 'card', [
+      if (_statuses[status] case final label?)
+        div(classes: status == 'preview' ? 'status preview' : 'status', [.text(label)]),
       if (quoted != null) div(classes: 'muted', [.text('Logged by ${quoted.text('by') ?? 'another account'}')]),
       h1(classes: 'title', [.text(text.text('name') ?? 'Workout')]),
       if (workout['start'] case final String start) div(classes: 'muted', [.text(format.dateTime(start))]),

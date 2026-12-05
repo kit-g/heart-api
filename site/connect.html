@@ -21,7 +21,8 @@
     <script src="assets/site.js"></script>
     <!-- The environment's Firebase web config and API address, deployed per environment by scripts/site.sh. -->
     <script src="assets/connect-config.js"></script>
-    <script type="module" src="assets/connect.js"></script>
+    <!-- The query changes with the lines below, so a cached script never meets markup it predates. -->
+    <script type="module" src="assets/connect.js?v=2"></script>
 </head>
 <body class="bg-ground text-ink font-text min-h-screen flex flex-col overflow-x-hidden selection:bg-accent selection:text-on-accent">
 <!-- Navbar -->
@@ -107,8 +108,10 @@
                     read it, as your coaching shows it to you. Never your messages or notes with them.</li>
                 <li id="scope-read-only">Read only: it can't change or delete anything.</li>
                 <li id="scope-write-templates" hidden>Create templates and template folders, and change your
-                    templates when you ask it to, which replaces what they hold. It can't delete a template or a folder, and it
-                    can't touch your workouts.</li>
+                    templates when you ask it to, which replaces what they hold. It can't delete a template or a folder.</li>
+                <li id="scope-write-workouts" hidden>Log workouts you've done when you ask it to.
+                    It can't change or delete a workout once it's logged; you do that in the app.</li>
+                <li id="scope-keeps-workouts" hidden>It can't touch your workouts.</li>
             </ul>
             <p class="text-sm text-muted text-left mb-8">
                 Heart doesn't have your heart rate, sleep or any other health data. It stays on your phone, so there

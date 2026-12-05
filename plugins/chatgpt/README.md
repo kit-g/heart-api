@@ -30,7 +30,7 @@ The function URL renames the `401`'s `WWW-Authenticate` to `x-amzn-remapped-www-
 signs in regardless, through `/.well-known/oauth-protected-resource` at the host's root; hosts that read
 only the header don't find sign-in.
 
-The eight review cases describe expected behaviour, not test results. Run them against the saved
+The nine review cases describe expected behaviour, not test results. Run them against the saved
 submission version with the dedicated reviewer account. In particular, `list_templates` confirms
 exercise names and set counts; the saved `create_template` response supplies individual set reps.
 The dashboard takes the rest: domain verification, the tool scan, reviewer credentials and policy

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.71.0
+## 2.72.0
 
 How an exercise's weight counts, and which sides a set did (heart-api#445, heart-of-yours#624,
 heart-of-yours#549).
@@ -21,6 +21,11 @@ heart-of-yours#549).
   and `bestVolume`, count it, and a `bestVolume` record says the `multiplier` when it isn't 1; heaviest, the estimated 1RM, rep maxes and the average working weight
   read the weight as logged.
 - Added: `TemplateSetRequest.sides`, left out of the body when null, and `PlannedSet.sides`.
+
+## 2.71.0
+
+- Added: `uuidV7(at:)` mints an id as of a given moment, for something that happened earlier and
+  should sort by when it did. Without `at` it is what it was.
 
 ## 2.70.0
 
