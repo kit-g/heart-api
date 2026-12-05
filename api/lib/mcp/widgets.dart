@@ -99,6 +99,18 @@ const workoutWidget = McpWidget(
   html: _workoutHtml,
 );
 
+/// The workout card again, for `log_workout`: the same page, which draws the
+/// status line a logged workout carries. Under its own URI, so a host holding
+/// the page from before it drew one fetches this instead of showing a preview
+/// that reads as saved.
+const workoutLogWidget = McpWidget(
+  uri: 'ui://heart/workout-log.v1.html',
+  name: 'workout-log',
+  title: 'Logged workout',
+  description: 'A workout an assistant logs, as the app lays one out: before it is saved, or once it is.',
+  html: _workoutHtml,
+);
+
 const progressWidget = McpWidget(
   uri: 'ui://heart/exercise-progress.v1.html',
   name: 'exercise-progress',
@@ -123,6 +135,6 @@ const templateWidget = McpWidget(
   html: _templateHtml,
 );
 
-const List<McpWidget> widgets = [workoutWidget, progressWidget, recordsWidget, templateWidget];
+const List<McpWidget> widgets = [workoutWidget, workoutLogWidget, progressWidget, recordsWidget, templateWidget];
 
 final Map<String, McpWidget> widgetsByUri = {for (final widget in widgets) widget.uri: widget};

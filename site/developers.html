@@ -135,7 +135,7 @@
 
         <h2 id="mcp">AI assistants (MCP)</h2>
         <p>Heart’s MCP server is <code>https://mcp.heart-of.me</code>. Personal tokens are read-only; signing in can
-            also grant template writes. In ChatGPT, find <strong>Heart of Yours</strong> in the plugin directory and
+            also grant the writes: building templates and logging workouts. In ChatGPT, find <strong>Heart of Yours</strong> in the plugin directory and
             sign in with your Heart account. In Claude, add the server as a custom connector with that address
             and sign in the same way; no token needed. With a token, in Claude Code:</p>
         <pre><code>claude mcp add --transport http heart https://mcp.heart-of.me \
@@ -151,8 +151,10 @@
             exercises and the exercise library. If you coach, it can also read your clients who share their
             training with your apps and assistants: connected by signing in, or, after an upcoming app update, with a
             token made to. With a personal token it can’t change anything. Connected by
-            signing in instead (a Claude connector, a ChatGPT app), it can also build templates and template folders
-            once you allow that on the consent page; it is asked to show you each one before saving it. Only its
+            signing in instead (a Claude connector, a ChatGPT app), it can also build templates and template folders,
+            and log workouts you’ve already done, on the day you did them, once you allow each on the consent page;
+            it is asked to show you every one before saving it. It logs up to 20 workouts a day, and can’t change
+            or delete a workout: that stays in the app. Only its
             calls, reads and writes alike, count against your limits, not the tool listing it does at the start of a
             conversation.
             What it reads goes to the assistant’s provider and is covered by their privacy policy, not ours.</p>

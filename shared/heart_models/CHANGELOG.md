@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.71.0
+
+- Added: `uuidV7(at:)` mints an id as of a given moment, for something that happened earlier and
+  should sort by when it did. Without `at` it is what it was.
+
 ## 2.70.0
 
 A sealed backup of an account's keys (heart-api#485, heart-of-yours#764).

@@ -119,6 +119,42 @@ const _samples = <String, Map<String, dynamic>>{
       },
     ],
   },
+  'workout-log': {
+    'status': 'preview',
+    'workout': {
+      'start': '2026-11-27T23:30:00.000Z',
+      'name': 'Friday',
+      'end': '2026-11-28T00:35:00.000Z',
+      'exercises': [
+        {
+          'id': '01900000-0000-7000-8000-000000000001',
+          'name': 'Bench Press',
+          'category': 'Barbell',
+          'sets': [
+            {'type': 'warmup', 'weightKg': 40, 'reps': 10},
+            {
+              'weightKg': 80,
+              'reps': 8,
+              'target': {
+                'reps': {'min': 6, 'max': 10},
+              },
+            },
+            {'weightKg': 80, 'reps': 8},
+            {'weightKg': 80, 'reps': 7, 'rpe': 9},
+          ],
+        },
+        {
+          'id': '01900000-0000-7000-8000-000000000002',
+          'name': 'Pull Up',
+          'category': 'Reps Only',
+          'sets': [
+            {'reps': 10},
+            {'reps': 9},
+          ],
+        },
+      ],
+    },
+  },
   'exercise-progress': {
     'exercise': {'id': '01900000-0000-7000-8000-000000000001', 'name': 'Bench Press', 'category': 'Barbell'},
     'sessions': [
