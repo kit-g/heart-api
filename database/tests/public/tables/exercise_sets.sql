@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(42);
+SELECT plan(45);
 
 SELECT has_table('public'::name, 'exercise_sets'::name);
 
@@ -20,7 +20,8 @@ SELECT columns_are(
                    'set_order',
                    'set_type',
                    'rpe',
-                   'target'
+                   'target',
+                   'sides'
                    ]
        );
 
@@ -37,6 +38,7 @@ SELECT col_type_is('public'::name, 'exercise_sets'::name, 'set_order'::name, 'in
 SELECT col_type_is('public'::name, 'exercise_sets'::name, 'set_type'::name, 'character(1)'::name);
 SELECT col_type_is('public'::name, 'exercise_sets'::name, 'rpe'::name, 'real'::name);
 SELECT col_type_is('public'::name, 'exercise_sets'::name, 'target'::name, 'jsonb'::name);
+SELECT col_type_is('public'::name, 'exercise_sets'::name, 'sides'::name, 'text'::name);
 
 SELECT has_pk('public'::name, 'exercise_sets'::name, 'exercise_sets has a primary key');
 SELECT col_is_pk('public'::name, 'exercise_sets'::name, 'id'::name, 'id is the primary key');
@@ -273,6 +275,30 @@ SELECT throws_ok(
                '23514',
                NULL,
                'a target that is not an object is rejected'
+       );
+
+SELECT lives_ok(
+               $$
+               INSERT INTO exercise_sets (workout_exercise_id, set_order, sides)
+               VALUES (
+                   (SELECT we.id FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE w.name = 'es check workout'),
+                   1, 'left'
+               )
+               $$,
+               'one side is left or right'
+       );
+
+SELECT throws_ok(
+               $$
+               INSERT INTO exercise_sets (workout_exercise_id, set_order, sides)
+               VALUES (
+                   (SELECT we.id FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE w.name = 'es check workout'),
+                   1, 'both'
+               )
+               $$,
+               '23514',
+               NULL,
+               'both sides has no word: it is NULL'
        );
 
 SELECT * FROM finish();

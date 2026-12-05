@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(31);
+SELECT plan(34);
 
 SELECT has_table('public'::name, 'template_exercise_sets'::name);
 
@@ -16,7 +16,8 @@ SELECT columns_are(
                    'distance',
                    'set_order',
                    'set_type',
-                   'target'
+                   'target',
+                   'sides'
                    ]
        );
 
@@ -29,6 +30,7 @@ SELECT col_type_is('public'::name, 'template_exercise_sets'::name, 'distance'::n
 SELECT col_type_is('public'::name, 'template_exercise_sets'::name, 'set_order'::name, 'integer'::name);
 SELECT col_type_is('public'::name, 'template_exercise_sets'::name, 'set_type'::name, 'character(1)'::name);
 SELECT col_type_is('public'::name, 'template_exercise_sets'::name, 'target'::name, 'jsonb'::name);
+SELECT col_type_is('public'::name, 'template_exercise_sets'::name, 'sides'::name, 'text'::name);
 
 SELECT has_pk('public'::name, 'template_exercise_sets'::name, 'template_exercise_sets has a primary key');
 SELECT col_is_pk('public'::name, 'template_exercise_sets'::name, 'id'::name, 'id is the primary key');
@@ -202,6 +204,30 @@ SELECT throws_ok(
                '23514',
                NULL,
                'a target that is not an object is rejected'
+       );
+
+SELECT lives_ok(
+               $$
+               INSERT INTO template_exercise_sets (template_exercise_id, set_order, sides)
+               VALUES (
+                   (SELECT te.id FROM template_exercises te JOIN templates t ON t.id = te.template_id WHERE t.name = 'tes check template'),
+                   1, 'left'
+               )
+               $$,
+               'one side is left or right'
+       );
+
+SELECT throws_ok(
+               $$
+               INSERT INTO template_exercise_sets (template_exercise_id, set_order, sides)
+               VALUES (
+                   (SELECT te.id FROM template_exercises te JOIN templates t ON t.id = te.template_id WHERE t.name = 'tes check template'),
+                   1, 'both'
+               )
+               $$,
+               '23514',
+               NULL,
+               'both sides has no word: it is NULL'
        );
 
 SELECT * FROM finish();
