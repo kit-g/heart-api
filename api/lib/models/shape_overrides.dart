@@ -51,6 +51,22 @@ final Map<String, ShapeOverride> shapeOverrides = {
   'ExerciseSet.set_type': const .describe(
     'What kind of set: `normal`, `warmup`, `drop` or `failure`, and a word you don\'t know may be added.',
   ),
+  'ExerciseSet.sides': const .describe(
+    'Which sides a set of a one-sided exercise did: `both`, `left` or `right`, and a word you don\'t know may be '
+    'added. It says what was lifted, never why.',
+  ),
+  'PlannedSet.sides': const .describe('`left` or `right` when the set is planned for that side only.'),
+  'Exercise.implements': const .describe(
+    'How many of the logged weight a rep moves at once: 1, or 2 for one in each hand. A set\'s `weight` stays the '
+    'one logged; volume counts it this many times.',
+  ),
+  'Exercise.oneSided': const .describe(
+    'Done one side at a time: a set is its reps on each side, so volume counts it twice unless its `sides` names one.',
+  ),
+  'MeExerciseSessionSet.multiplier': const .describe(
+    'How many times volume counts `weight`: the exercise\'s implements, times the sides done when it is one-sided. '
+    'Left out when it is 1.',
+  ),
   'Goal.pattern': const .describe('A movement pattern key from the exercise library (`horizontal_press`).'),
   'Goal.muscle': const .describe('A muscle id prefix (`triceps_brachii`) or a muscle group (`chest`).'),
   'Warning.reason': const .describe('Why the entry looks wrong. A word you don\'t know may be added.'),
@@ -92,6 +108,14 @@ final Shape<Object?> _customExercise = .described('CustomExercise', {
   'archived': const .required(.boolean),
   'unit_system': .required(.nullable(.string)),
   'rest_timer': .required(.nullable(.integer), 'Seconds.'),
+  'implements': const .required(
+    .integer,
+    'How many of the logged weight a rep moves at once: 1, or 2 for one in each hand. Volume counts it that many times.',
+  ),
+  'oneSided': const .required(
+    .boolean,
+    'Done one side at a time: a set is its reps on each side, and volume counts it once per side done.',
+  ),
 });
 
 /// `GET /me/library/programs`.

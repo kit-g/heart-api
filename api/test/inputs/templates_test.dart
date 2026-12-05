@@ -308,6 +308,40 @@ void main() {
       expect(request.exercises.single.sets.map((s) => s.setType), [null, SetType.normal, SetType.warmup]);
     });
 
+    test('sides: absent is unsaid, null is both, a word is that side (heart-api#445)', () async {
+      final request = await parse([
+        {'reps': 5},
+        {'reps': 5, 'sides': null},
+        {'reps': 5, 'sides': 'both'},
+        {'reps': 5, 'sides': 'left'},
+        {'reps': 5, 'sides': 'right'},
+      ]);
+      expect(request.exercises.single.sets.map((s) => s.sides), [
+        null,
+        SetSides.both,
+        SetSides.both,
+        SetSides.left,
+        SetSides.right,
+      ]);
+    });
+
+    test('unknown sides are a 400 naming the set', () async {
+      for (final bad in ['Left', 'alternating', 1, '']) {
+        await expectLater(
+          parse([
+            {'reps': 5},
+            {'reps': 5, 'sides': bad},
+          ]),
+          throwsA(
+            isA<BadRequest>()
+                .having((e) => e.code, 'code', 'invalid_sides')
+                .having((e) => e.reason, 'reason', contains('exercises[0].sets[1]')),
+          ),
+          reason: '$bad',
+        );
+      }
+    });
+
     test('an unknown set type is a 400 naming the set', () async {
       await expectLater(
         parse([

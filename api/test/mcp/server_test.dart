@@ -381,6 +381,77 @@ void main() {
       },
     );
 
+    test('get_workout says how an exercise\'s weight counts and the side a set did (heart-api#445)', () async {
+      const workoutId = '019a0000-0000-7000-8000-0000000000c1';
+      Map<String, dynamic> set(int order, {String? sides}) => {
+        'id': '019a0000-0000-7000-8000-0000000000d$order',
+        'weight': 20,
+        'reps': 8,
+        'completed': true,
+        'set_order': order,
+        'sides': ?sides,
+      };
+      final workout = Workout.fromRow(
+        {
+          'id': workoutId,
+          'name': 'Legs',
+          'started_at': '2026-12-01T10:00:00Z',
+          'completed_at': '2026-12-01T11:00:00Z',
+          'exercises': [
+            {
+              'id': '019a0000-0000-7000-8000-0000000000c2',
+              'exercise': {
+                'id': '019a0000-0000-7000-8000-0000000000c3',
+                'name': 'Bulgarian Split Squat',
+                'category': 'Dumbbell',
+                'target': 'Legs',
+                'implements': 2,
+                'oneSided': true,
+              },
+              'exercise_order': 0,
+              'sets': [set(0, sides: 'both'), set(1, sides: 'left')],
+            },
+            {
+              'id': '019a0000-0000-7000-8000-0000000000c4',
+              'exercise': {
+                'id': '019a0000-0000-7000-8000-0000000000c5',
+                'name': 'Squat',
+                'category': 'Barbell',
+                'target': 'Legs',
+                'implements': 1,
+                'oneSided': false,
+              },
+              'exercise_order': 1,
+              'sets': [set(2)],
+            },
+          ],
+        },
+        imageUrl: (k) => k,
+      );
+      when(
+        app.db.getWorkout(userId: 'u1', workoutId: workoutId, imageUrl: anyNamed('imageUrl')),
+      ).thenAnswer((_) async => workout);
+
+      final result =
+          (await rpc(
+                'tools/call',
+                params: {
+                  'name': 'get_workout',
+                  'arguments': {'workoutId': workoutId},
+                },
+              )).body['result']
+              as Map;
+      expect(result['isError'], isFalse);
+      final [split as Map, squat as Map] = (result['structuredContent'] as Map)['exercises'] as List;
+      expect(split, allOf(containsPair('implements', 2), containsPair('oneSided', true)));
+      final [both as Map, left as Map] = split['sets'] as List;
+      expect(both, isNot(contains('sides')), reason: 'both is what a set means unless it says');
+      expect(left, containsPair('sides', 'left'));
+      expect(left, containsPair('weightKg', 20), reason: 'the weight as logged');
+      expect(squat, isNot(contains('implements')));
+      expect(squat, isNot(contains('oneSided')));
+    });
+
     test('get_personal_records narrows by name, and says so when nothing matches', () async {
       when(app.db.getRecordSets(userId: 'u1', exerciseId: null)).thenAnswer(
         (_) async => [
@@ -1645,6 +1716,42 @@ void main() {
       });
     });
 
+    test('a set for one side is previewed and saved as that side (heart-api#445)', () async {
+      connect(['read', 'write:templates']);
+      final sided = {
+        'name': 'Legs',
+        'exercises': [
+          {
+            'exerciseId': bench,
+            'sets': [
+              {'reps': 8, 'sides': 'left'},
+              {'reps': 8, 'sides': 'both'},
+              {'reps': 8},
+            ],
+          },
+        ],
+      };
+      final shown = await result('create_template', {...sided, 'preview': true});
+      expect(shown['isError'], isFalse, reason: text(shown));
+      final sets =
+          ((((shown['structuredContent'] as Map)['template'] as Map)['exercises'] as List).single as Map)['sets']
+              as List;
+      expect(sets, [
+        {'reps': 8, 'sides': 'left'},
+        {'reps': 8},
+        {'reps': 8},
+      ]);
+
+      when(
+        app.db.createTemplateOrExisting(userId: 'u1', body: anyNamed('body')),
+      ).thenAnswer((_) async => (stored(), true));
+      await result('create_template', sided);
+      final body =
+          verify(app.db.createTemplateOrExisting(userId: 'u1', body: captureAnyNamed('body'))).captured.single
+              as TemplateRequest;
+      expect(body.exercises.single.sets.map((set) => set.sides), [SetSides.left, SetSides.both, null]);
+    });
+
     test("a bad argument is a tool error in the tool's own names, with the REST code", () async {
       connect(['read', 'write:templates']);
       Map<String, dynamic> one(Map<String, dynamic> set) => {
@@ -1655,6 +1762,15 @@ void main() {
           },
         ],
       };
+
+      expect(
+        text(await result('create_template', one({'reps': 8, 'sides': 'alternating'}))),
+        contains('exercises[0].sets[0].sides'),
+      );
+      expect(
+        text(await result('create_template', one({'reps': 8, 'sides': 'alternating'}))),
+        contains('invalid_sides'),
+      );
 
       expect(
         text(await result('create_template', one({'reps': -1}))),

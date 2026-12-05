@@ -186,6 +186,8 @@ void main() {
               'rest_timer': 90,
               'unit_system': null,
               'instructions': null,
+              'implements': 1,
+              'oneSided': false,
             },
           ],
           'glossary': {

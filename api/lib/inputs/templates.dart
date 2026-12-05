@@ -277,6 +277,11 @@ TemplateSetRequest _set(Map<String, dynamic> json, int index, int setIndex) {
       true => setTarget(json['target'], at: at),
       false => null,
     },
+    // absent leaves a stored set's sides alone; null is both
+    sides: switch (json.containsKey('sides')) {
+      true => setSides(json['sides'], at: at),
+      false => null,
+    },
     // Weight is the one measure that can legitimately go below zero — assisted
     // movements and deficit work are expressed against bodyweight — and the
     // column has never constrained it, so this layer must not start.

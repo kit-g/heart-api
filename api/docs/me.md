@@ -76,6 +76,15 @@ there's more: pass it back as `?cursor=` for the next page. No `cursor` means th
 | `/me/template-folders`    | `{folders}`                                                                                      |
 | `/me/goals`               | `{goals}`; `?archived=true` for archived ones. Goals backed by health data carry their definition only; their progress lives on your phone |
 
+**How a weight counts.** A set's `weight` is what was logged, and stays that everywhere: records,
+rep maxes and the estimated 1RM read it as is. Volume counts the whole load. An exercise says how:
+`implements` is how many of that weight a rep moves at once (2 for a dumbbell in each hand), and
+`oneSided` says a set is done on each side in turn. A set of a one-sided exercise carries `sides`:
+`both`, or `left` or `right` when only that side was done. So a set's volume is `weight` × `reps` ×
+`implements`, × 2 on a one-sided exercise unless `sides` names one. `totalVolume`, the best-volume
+record and an exercise's history count it this way; a history set carries the `multiplier` it was
+counted by when that isn't 1.
+
 **Spans.** `?from=` and `?to=` bound workouts by when they started: `from` inclusive, `to`
 exclusive, either one optional. Each is a date (`2026-01-01`, that day from midnight UTC) or an ISO
 moment. Records over a span are the best of that span ("heaviest this year"), and what a record

@@ -10,6 +10,13 @@ class ExerciseCreateIn {
   /// The movement pattern the user gave it, a library key; null for none.
   final String? pattern;
 
+  /// How many of the logged weight a rep moves at once, 1 or 2; null is unsaid,
+  /// which is 1.
+  final int? implements;
+
+  /// Whether it is done one side at a time; null is unsaid, which is not.
+  final bool? oneSided;
+
   const new _({
     required this.id,
     required this.name,
@@ -17,6 +24,8 @@ class ExerciseCreateIn {
     required this.target,
     required this.instructions,
     required this.pattern,
+    required this.implements,
+    required this.oneSided,
   });
 
   static Future<ExerciseCreateIn> fromRequest(Request req) async {
@@ -33,6 +42,8 @@ class ExerciseCreateIn {
       target: json.string('target', maxLength: 100),
       instructions: json.instructions(),
       pattern: json.pattern(),
+      implements: json.implements(),
+      oneSided: json.booleanOrNull('oneSided'),
     );
   }
 }
@@ -88,6 +99,11 @@ class ExerciseUpdateIn {
   /// predates patterns sends no key, so its edit never clears one.
   final ({String? value})? pattern;
 
+  /// Null leaves either alone, so an edit from a build that predates them
+  /// changes neither.
+  final int? implements;
+  final bool? oneSided;
+
   const new _({
     required this.name,
     required this.category,
@@ -95,6 +111,8 @@ class ExerciseUpdateIn {
     required this.instructions,
     required this.archived,
     required this.pattern,
+    required this.implements,
+    required this.oneSided,
   });
 
   static Future<ExerciseUpdateIn> fromRequest(Request req) async {
@@ -111,6 +129,8 @@ class ExerciseUpdateIn {
       instructions: json.present('instructions', json.instructions),
       archived: json.booleanOrNull('archived'),
       pattern: json.present('pattern', json.pattern),
+      implements: json.implements(),
+      oneSided: json.booleanOrNull('oneSided'),
     );
   }
 }
@@ -124,6 +144,16 @@ extension on Map<String, dynamic> {
       final String text when text.trim().isEmpty => null,
       final String text when text.length <= 10000 => text,
       _ => throw const BadRequest(reason: 'instructions must be text of at most 10000 characters, or null'),
+    };
+  }
+
+  /// How many of the logged weight a rep moves at once: one implement or two,
+  /// or null when the body doesn't say.
+  int? implements() {
+    return switch (this['implements']) {
+      null => null,
+      final int count when count == 1 || count == 2 => count,
+      _ => throw const BadRequest(code: 'invalid_implements', reason: 'implements must be 1 or 2'),
     };
   }
 

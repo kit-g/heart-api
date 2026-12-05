@@ -16,10 +16,12 @@ abstract interface class ExerciseService {
     required String target,
     String? instructions,
     String? pattern,
+    int? implements,
+    bool? oneSided,
   });
 
   /// [instructions] and [pattern] null leave them alone; `(value: null)`
-  /// clears one. A [name] another of [userId]'s exercises already has, in any case,
+  /// clears one. [implements] and [oneSided] null leave them alone too. A [name] another of [userId]'s exercises already has, in any case,
   /// throws [Conflict] (`name_taken`): the create and the imports resolve a
   /// name to an exercise that way.
   Future<Map<String, dynamic>> updateExercise({
@@ -31,6 +33,8 @@ abstract interface class ExerciseService {
     ({String? value})? instructions,
     bool? archived,
     ({String? value})? pattern,
+    int? implements,
+    bool? oneSided,
   });
 
   /// Persists processed media onto the global exercise (user_id IS NULL) named

@@ -1,7 +1,8 @@
 /// What a set's effort may hold, and how long an exercise's note may run —
 /// one definition for every writer (the workout input, the CSV import),
 /// matching the database's own CHECKs. A set's type is `heart_models`'
-/// `SetType`, sent to the database as its wire word.
+/// `SetType`, and its sides `SetSides`, sent to the database as their wire
+/// words.
 library;
 
 import 'package:heart_models/heart_models.dart';
@@ -26,6 +27,26 @@ SetType setType(Object? value, {required String at}) {
       reason: '$at.set_type must be one of ${SetType.values.map((type) => type.value).join(', ')}, or null',
     ),
   };
+}
+
+/// A set's `sides` as a body sent it: a wire word, or null for both. Anything
+/// else is a 400 naming the set at [at].
+SetSides setSides(Object? value, {required String at}) {
+  return switch (value) {
+    null => SetSides.both,
+    final String word => switch (SetSides.tryParse(word)) {
+      final SetSides sides => sides,
+      null => throw _invalidSides(at),
+    },
+    _ => throw _invalidSides(at),
+  };
+}
+
+BadRequest _invalidSides(String at) {
+  return BadRequest(
+    code: 'invalid_sides',
+    reason: '$at.sides must be one of ${SetSides.values.map((sides) => sides.value).join(', ')}, or null',
+  );
 }
 
 /// A `{min, max?, amrap?}` range as a body sent it, at [at]: at least zero,

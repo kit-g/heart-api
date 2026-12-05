@@ -157,7 +157,8 @@ final EndpointTable meRoutes = {
     me.getMyVolume,
     summary: 'Training volume by muscle and week',
     description:
-        'Week by week: the finished workouts, their time in seconds, the weight moved (`totalVolume`, kg), '
+        'Week by week: the finished workouts, their time in seconds, the weight moved (`totalVolume`, kg, a '
+        'weight counted once per implement and per side done), '
         'and working sets and sessions per muscle group and per movement pattern, as the app’s weekly card '
         'counts them: a set counts fully for the muscles an exercise works first and partly (usually half) '
         'for the ones it works second, so sets per muscle can be fractional; `primarySets` is the direct '

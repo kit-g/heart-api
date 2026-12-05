@@ -30,7 +30,9 @@ SELECT coalesce(
       'own', e.user_id IS NOT NULL,
       'archived', e.archived,
       'unit_system', ep.unit_system,
-      'rest_timer', ep.rest_timer
+      'rest_timer', ep.rest_timer,
+      'implements', e.implements,
+      'oneSided', e.one_sided
     ) ORDER BY e.name
   ),
   '[]'::jsonb
@@ -72,7 +74,8 @@ WHERE
 const _createExercise = '''
 WITH
 _by_id AS (
-  SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived, user_id
+  SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived, user_id,
+         implements, one_sided
   FROM exercises
   WHERE id = @id::uuid AND user_id = @userId
 ),
@@ -81,19 +84,21 @@ _by_name AS (
   -- match here is deliberately looser (case-insensitive, matching the CSV
   -- import's own notion of "the same exercise"), so pre-existing case-variant
   -- rows are a real if rare possibility — LIMIT 1 keeps this CTE single-row
-  SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived, user_id
+  SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived, user_id,
+         implements, one_sided
   FROM exercises
   WHERE user_id = @userId AND lower(name) = lower(@name)
   ORDER BY id
   LIMIT 1
 ),
 _ins AS (
-  INSERT INTO exercises (id, name, category, target, instructions, movement, user_id)
+  INSERT INTO exercises (id, name, category, target, instructions, movement, user_id, implements, one_sided)
   -- the app mints a v7 id at construction (offline-first needs identity
   -- before the server ack) and it round-trips here; absent, the column
   -- default mints one. A pattern the user gave is the movement's one group:
   -- what the library knows about a movement besides its pattern, a custom
-  -- exercise doesn't say
+  -- exercise doesn't say. How its weight counts is the lifter's to say: one
+  -- implement, both sides at once, unless they do
   SELECT
     coalesce(@id::uuid, uuidv7()),
     @name,
@@ -101,21 +106,24 @@ _ins AS (
     @target,
     @instructions,
     CASE WHEN @pattern::text IS NOT NULL THEN jsonb_build_object('groups', jsonb_build_array(@pattern::text)) END,
-    @userId
+    @userId,
+    coalesce(@implements::smallint, 1),
+    coalesce(@oneSided::boolean, false)
   WHERE NOT EXISTS (SELECT 1 FROM _by_id) AND NOT EXISTS (SELECT 1 FROM _by_name)
-  RETURNING id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived, user_id
+  RETURNING id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived, user_id,
+            implements, one_sided
 )
 SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived,
-       user_id IS NOT NULL AS own, true AS created
+       implements, one_sided AS "oneSided", user_id IS NOT NULL AS own, true AS created
 FROM _ins
 UNION ALL
 SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived,
-       user_id IS NOT NULL AS own, false AS created
+       implements, one_sided AS "oneSided", user_id IS NOT NULL AS own, false AS created
 FROM _by_id
 WHERE NOT EXISTS (SELECT 1 FROM _ins)
 UNION ALL
 SELECT id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived,
-       user_id IS NOT NULL AS own, false AS created
+       implements, one_sided AS "oneSided", user_id IS NOT NULL AS own, false AS created
 FROM _by_name
 WHERE NOT EXISTS (SELECT 1 FROM _ins) AND NOT EXISTS (SELECT 1 FROM _by_id)
 ''';
@@ -155,11 +163,13 @@ _updated AS (
       WHEN @pattern::text IS NOT NULL
         THEN jsonb_set(coalesce(movement, '{}'), '{groups}', jsonb_build_array(@pattern::text))
       ELSE nullif(movement - 'groups', '{}')
-    END
+    END,
+    implements = coalesce(@implements::smallint, implements),
+    one_sided = coalesce(@oneSided::boolean, one_sided)
   WHERE id = (SELECT id FROM _target)
     AND NOT EXISTS (SELECT 1 FROM _conflict)
   RETURNING id, name, category, target, instructions, asset, thumbnail, muscles, movement, health, archived,
-            user_id IS NOT NULL AS own
+            implements, one_sided, user_id IS NOT NULL AS own
 )
 SELECT
   t.id,
@@ -173,6 +183,8 @@ SELECT
   u.movement,
   u.health,
   u.archived,
+  u.implements,
+  u.one_sided AS "oneSided",
   u.own,
   EXISTS (SELECT 1 FROM _conflict) AS name_taken
 FROM _target t

@@ -32,6 +32,8 @@ Future<Model> createExercise(Request request) async {
     target: input.target,
     instructions: input.instructions,
     pattern: input.pattern,
+    implements: input.implements,
+    oneSided: input.oneSided,
   );
   // `created` rides along in the row map (heart-api#66) purely to pick
   // the status code — it is never part of the wire body.
@@ -56,6 +58,8 @@ Future<ExerciseModel> updateExercise(Request request) async {
     instructions: input.instructions,
     archived: input.archived,
     pattern: input.pattern,
+    implements: input.implements,
+    oneSided: input.oneSided,
   );
   return ExerciseModel(row);
 }

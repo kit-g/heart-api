@@ -5,7 +5,7 @@ import 'package:heart/db/db.dart' show apiExceptionForDbError;
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/workouts.dart';
 import 'package:heart_models/heart_models.dart'
-    show SetType, TargetRange, Workout, WorkoutPause, timestampOfUuidV7, uuidV7;
+    show SetSides, SetType, TargetRange, Workout, WorkoutPause, timestampOfUuidV7, uuidV7;
 import 'package:postgres/postgres.dart' show ServerException, Sql;
 import 'package:test/test.dart';
 
@@ -1166,6 +1166,128 @@ void main() {
       final sets = replaced.single.toList();
       expect(sets.map((s) => s.setType), [SetType.warmup, SetType.drop]);
       expect(sets.map((s) => s.rpe), [6.5, 7.0]);
+    });
+  });
+
+  group('the sides a set did (heart-api#445)', () {
+    late String exId;
+    late String workoutId;
+    late String leftId;
+    late String bothId;
+
+    Map<String, dynamic> set(String id, [Map<String, dynamic> extra = const {}]) => {
+      'id': id,
+      'weight': 20,
+      'reps': 8,
+      'completed': true,
+      ...extra,
+    };
+
+    WorkoutRequest body(List<Map<String, dynamic>> sets) => WorkoutRequest(
+      userId: ownerId,
+      body: {
+        'name': 'One side',
+        'start': '2026-12-05T08:00:00Z',
+        'exercises': [
+          {'exercise': exId, 'order': 0, 'sets': sets},
+        ],
+      },
+    );
+
+    Future<Workout> replace(List<Map<String, dynamic>> sets) {
+      return h.db.updateWorkout(userId: ownerId, workoutId: workoutId, body: body(sets), imageUrl: imageUrl);
+    }
+
+    Future<Map<String, Object?>> stored() async {
+      final rows = await h.exec(
+        'SELECT es.id::text AS id, es.sides FROM exercise_sets es '
+        'JOIN workout_exercises we ON we.id = es.workout_exercise_id WHERE we.workout_id = @w::uuid',
+        {'w': workoutId},
+      );
+      return {for (final r in rows) r.toColumnMap()['id'] as String: r.toColumnMap()['sides']};
+    }
+
+    setUp(() async {
+      exId = await h.seedGlobalExercise(name: h.uniqueName('Sided'));
+      await h.exec('UPDATE exercises SET implements = 2, one_sided = true WHERE id = @id::uuid', {'id': exId});
+      leftId = uuidV7();
+      bothId = uuidV7();
+      final (created, _) = await h.db.createWorkout(
+        userId: ownerId,
+        body: body([
+          set(leftId, {'sides': 'left'}),
+          set(bothId),
+        ]),
+        imageUrl: imageUrl,
+      );
+      workoutId = created.id;
+    });
+
+    test('a create stores one side as its word and both as nothing, and answers them spelled out', () async {
+      expect(await stored(), {leftId: 'left', bothId: null});
+      final read = await h.db.getWorkout(userId: ownerId, workoutId: workoutId, imageUrl: imageUrl);
+      expect(read.single.map((s) => s.sides), [SetSides.left, SetSides.both]);
+      expect(read.single.exercise.implementCount, 2);
+      expect(read.single.exercise.oneSided, isTrue);
+      expect(read.single.map((s) => s.volume), [320, 640], reason: 'two implements, times the sides done');
+    });
+
+    test('a replace from a build that never heard of sides keeps what is stored', () async {
+      final replaced = await replace([
+        set(leftId, {'weight': 22}),
+        set(bothId),
+      ]);
+      expect(await stored(), {leftId: 'left', bothId: null});
+      expect(replaced.single.map((s) => s.sides), [SetSides.left, SetSides.both], reason: 'the replace\'s answer');
+      expect(replaced.single.first.weight, 22);
+    });
+
+    test('a replace that says them changes them: a word, both, or null for both', () async {
+      await replace([
+        set(leftId, {'sides': 'both'}),
+        set(bothId, {'sides': 'right'}),
+      ]);
+      expect(await stored(), {leftId: null, bothId: 'right'});
+      await replace([
+        set(leftId, {'sides': 'right'}),
+        set(bothId, {'sides': null}),
+      ]);
+      expect(await stored(), {leftId: 'right', bothId: null});
+    });
+
+    test('a new set that says nothing did both', () async {
+      final added = uuidV7();
+      await replace([set(leftId), set(bothId), set(added)]);
+      expect(await stored(), {leftId: 'left', bothId: null, added: null});
+    });
+
+    test('every read carries them, and how the exercise counts its weight', () async {
+      void check(Workout workout, String read) {
+        expect(workout.single.map((s) => s.sides), [SetSides.left, SetSides.both], reason: read);
+        expect(workout.single.exercise.implementCount, 2, reason: read);
+        expect(workout.single.exercise.oneSided, isTrue, reason: read);
+      }
+
+      check(await h.db.getWorkout(userId: ownerId, workoutId: workoutId, imageUrl: imageUrl), 'get');
+      final page = await h.db.getWorkouts(userId: ownerId, targetUserId: ownerId, limit: 100, imageUrl: imageUrl);
+      check(page.items.firstWhere((w) => w.id == workoutId), 'list');
+      check(await h.db.patchWorkout(userId: ownerId, workoutId: workoutId, name: 'x', imageUrl: imageUrl), 'patch');
+    });
+
+    test('records and history count the load: implements times the sides done; the weight stays as logged', () async {
+      final sets = (await h.db.getRecordSets(userId: ownerId, exerciseId: exId)).single.sets;
+      expect(sets.map((s) => s.multiplier), [2, 4]);
+      expect(sets.map((s) => s.weight), [20, 20]);
+      expect(sets.map((s) => s.volume), [320, 640]);
+      final history = (await h.db.getExerciseHistory(userId: ownerId, exerciseId: exId))!;
+      expect(history.sessions.items.single.sets.map((s) => s.multiplier), [2, 4]);
+    });
+
+    test('sides on an exercise that is not one-sided are kept and count for nothing', () async {
+      await h.exec('UPDATE exercises SET implements = 1, one_sided = false WHERE id = @id::uuid', {'id': exId});
+      expect(await stored(), {leftId: 'left', bothId: null});
+      final sets = (await h.db.getRecordSets(userId: ownerId, exerciseId: exId)).single.sets;
+      expect(sets.map((s) => s.multiplier), [1, 1]);
     });
   });
 

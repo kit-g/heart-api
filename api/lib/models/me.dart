@@ -151,7 +151,13 @@ class MeExerciseSession implements Model {
       'at': session.at,
       'sets': [
         for (final set in session.sets)
-          {'weight': ?set.weight, 'reps': ?set.reps, 'duration': ?set.duration, 'distance': ?set.distance},
+          {
+            'weight': ?set.weight,
+            'reps': ?set.reps,
+            'duration': ?set.duration,
+            'distance': ?set.distance,
+            if (set.multiplier != 1) 'multiplier': set.multiplier,
+          },
       ],
       'metrics': session.sets.toSessionMetrics(category),
     };
