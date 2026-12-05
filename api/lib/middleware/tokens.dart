@@ -110,12 +110,7 @@ Future<TokenCheck> checkToken(
       JsonResponse(
         401,
         body: const Unauthorized(code: 'invalid_token', reason: 'missing, unknown, revoked or expired token'),
-        headers: .build(
-          (headers) => headers.wwwAuthenticate = .new(
-            scheme: 'Bearer',
-            parameters: [const .new('realm', 'heart'), ...challenge],
-          ),
-        ),
+        headers: .build((headers) => headers.bearerChallenge = challenge),
       ),
     );
   }

@@ -66,17 +66,34 @@ Headers insufficientScopeHeaders({
 }) {
   final scopes = {...held, needed.value}.where(supportedScopes.contains).toList()..sort();
   return Headers.build(
-    (headers) => headers.wwwAuthenticate = .new(
-      scheme: 'Bearer',
-      parameters: [
-        const .new('realm', 'heart'),
-        const .new('error', 'insufficient_scope'),
-        .new('scope', scopes.join(' ')),
-        .new('error_description', 'this needs the ${needed.value} scope'),
-        ...challenge,
-      ],
-    ),
+    (headers) => headers.bearerChallenge = [
+      const .new('error', 'insufficient_scope'),
+      .new('scope', scopes.join(' ')),
+      .new('error_description', 'this needs the ${needed.value} scope'),
+      ...challenge,
+    ],
   );
+}
+
+extension BearerChallenge on MutableHeaders {
+  /// Writes `WWW-Authenticate: Bearer realm="heart", …`, every parameter a
+  /// quoted string, as RFC 6750 §3 shows them and as this server has always
+  /// sent them. The hosts that read the challenge to re-authorize are parsers
+  /// we don't control, so the form is ours to keep: relic's own
+  /// `wwwAuthenticate` writes a value that is a token bare from 2.0 on
+  /// (`realm=heart`), where RFC 9110 §11.5 has a sender quote the realm.
+  set bearerChallenge(List<AuthenticationParameter> parameters) {
+    final written = [
+      const AuthenticationParameter('realm', 'heart'),
+      ...parameters,
+    ].map((parameter) => '${parameter.key}="${parameter.value.quoted}"');
+    this['www-authenticate'] = ['Bearer ${written.join(', ')}'];
+  }
+}
+
+extension on String {
+  /// The inside of an HTTP quoted-string (RFC 9110 §5.6.4).
+  String get quoted => replaceAll(r'\', r'\\').replaceAll('"', r'\"');
 }
 
 /// An OAuth protocol failure (RFC 6749 §5.2): the protocol's own error shape,

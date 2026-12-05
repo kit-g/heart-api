@@ -44,7 +44,7 @@ Middleware cors({required Set<String> origins, required Set<Method> methods}) {
     headers.vary = _varyOnOrigin;
     if (!allowed) return;
 
-    headers.accessControlAllowOrigin = AccessControlAllowOriginHeader.origin(origin: Uri.parse(origin));
+    headers.accessControlAllowOrigin = AccessControlAllowOriginHeader.origin(origin: Origin.parse(origin));
     if (!preflight) return;
 
     headers
@@ -55,10 +55,7 @@ Middleware cors({required Set<String> origins, required Set<Method> methods}) {
 
   return (Handler next) {
     return (request) async {
-      final origin = switch (request.headers) {
-        {'origin': [final String value, ...]} => value,
-        _ => null,
-      };
+      final origin = request.headers['origin']?.firstOrNull;
 
       // Every call the mobile app makes arrives without an Origin. Nothing to
       // negotiate, so nothing is rewritten.

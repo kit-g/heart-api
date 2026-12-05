@@ -1,6 +1,10 @@
 import 'dart:convert';
 
 import 'package:relic_core/relic_core.dart';
+// relic 2.0 keeps the constructor of a Request for its adapters and exports no
+// way to make one in a test. This file is the one place that reaches for it.
+// ignore: implementation_imports, invalid_use_of_internal_member
+import 'package:relic_core/src/context/result.dart' show RequestInternal;
 
 /// Builds a request with a JSON body, ready to feed into route handlers that
 /// call `req.json()`.
@@ -14,10 +18,9 @@ Request jsonRequest({
   Map<String, String> query = const {},
   Map<String, String> extraHeaders = const {},
 }) {
-  return RequestInternal.create(
+  return _request(
     method,
     _uri(path, query),
-    Object(),
     body: Body.fromString(jsonEncode(body), mimeType: MimeType.json),
     headers: _headers(extraHeaders),
   );
@@ -33,10 +36,9 @@ Request textRequest({
   Map<String, String> query = const {},
   Map<String, String> extraHeaders = const {},
 }) {
-  return RequestInternal.create(
+  return _request(
     method,
     _uri(path, query),
-    Object(),
     body: Body.fromString(body, mimeType: mimeType),
     headers: _headers(extraHeaders),
   );
@@ -51,12 +53,14 @@ Request bareRequest({
   Map<String, String> query = const {},
   Map<String, String> extraHeaders = const {},
 }) {
-  return RequestInternal.create(
-    method,
-    _uri(path, query),
-    Object(),
-    headers: _headers(extraHeaders),
-  );
+  return _request(method, _uri(path, query), headers: _headers(extraHeaders));
+}
+
+/// A request that came in on no adapter: relic takes the exchange it arrived
+/// on where a test has none to give.
+Request _request(Method method, Uri url, {Body? body, Headers? headers}) {
+  // ignore: invalid_use_of_internal_member
+  return RequestInternal.create(method, url, null, body: body, headers: headers);
 }
 
 Uri _uri(String path, Map<String, String> query) {

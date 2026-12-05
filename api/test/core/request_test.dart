@@ -1,6 +1,5 @@
 import 'package:heart/core/request.dart';
 import 'package:heart/models/errors.dart';
-import 'package:relic_core/relic_core.dart';
 import 'package:test/test.dart';
 
 import '../helpers/request.dart';
@@ -15,12 +14,7 @@ void main() {
   });
 
   test('a non-JSON body throws UnsupportedMediaType', () {
-    final request = RequestInternal.create(
-      Method.post,
-      Uri.parse('http://localhost/'),
-      Object(),
-      body: Body.fromString('plain text', mimeType: MimeType.plainText),
-    );
+    final request = textRequest(body: 'plain text', mimeType: .plainText);
     expect(request.json, throwsA(isA<UnsupportedMediaType>()));
   });
 

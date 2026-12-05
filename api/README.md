@@ -362,13 +362,13 @@ void main() {}
 
 ### Stubbing a Request
 
-`relic` hides `RequestInternal` from its public barrel. Add `relic_core` as a `dev_dependencies` and import directly:
+relic's `Request` constructor is private, and since 2.0 nothing it exports makes a request without a server. `test/helpers/request.dart` is the one file that reaches for it; build every request through it:
 
 ```dart
-import 'package:relic_core/relic_core.dart';
+import '../helpers/request.dart';
 
-Request _request() =>
-  RequestInternal.create(Method.post, Uri.parse('http://localhost/events'), Object());
+final req = bareRequest(path: '/events');           // no body
+final req = jsonRequest(body: {'name': 'Legs'});    // what req.json() reads
 ```
 
 Then set context properties via the public extension setters:

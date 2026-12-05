@@ -8,9 +8,10 @@ import 'package:mockito/mockito.dart';
 import 'package:relic_core/relic_core.dart';
 import 'package:test/test.dart';
 
+import '../helpers/request.dart';
 import '../mocks.mocks.dart';
 
-Request _request() => RequestInternal.create(Method.post, Uri.parse('http://localhost/events'), Object());
+Request _request() => bareRequest(path: '/events');
 
 void main() {
   group('accountDeletion', () {
