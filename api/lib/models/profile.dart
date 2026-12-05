@@ -26,6 +26,11 @@ abstract interface class ApiProfileService {
 
   Future<void> deleteAccount({required String userId});
 
+  /// The accounts whose deletion date passed more than [grace] ago and that
+  /// are still here, longest overdue first, at most [limit]. With [userId],
+  /// that account alone, when it is one of them.
+  Future<List<String>> getOverdueDeletions({required Duration grace, String? userId, int limit = 50});
+
   /// Per-collection row counts for everything [userId] owns — what a data
   /// export has to carry, so the app can check its local mirror against it.
   ///

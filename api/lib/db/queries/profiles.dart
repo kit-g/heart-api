@@ -61,6 +61,19 @@ SET
 WHERE id = @userId
 RETURNING $_userColumns''';
 
+// Accounts whose deletion date has passed and that are still here, longest
+// overdue first: the scheduled deletion failed, or never ran. The grace is
+// the time a deletion on schedule has to finish. Asked for one account, it
+// says whether that one is still overdue.
+const _overdueDeletions = '''
+SELECT id
+FROM profiles
+WHERE scheduled_for_deletion_at < now() - make_interval(secs => @graceSeconds)
+  AND (@userId::text IS NULL OR id = @userId)
+ORDER BY scheduled_for_deletion_at
+LIMIT @limit
+''';
+
 const _deleteAccount = '''
 DELETE FROM profiles
 WHERE id = @userId

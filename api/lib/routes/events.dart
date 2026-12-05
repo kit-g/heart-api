@@ -112,6 +112,12 @@ Future<NoContent> handler(Request request) async {
                 'Payload': {'user_id': String userId},
               }:
                 await runRecord(() => accountDeletion(request, userId));
+              // use case: the daily schedule, for deletions that didn't happen on their day
+              case {'type': 'account.sweep'}:
+                await runRecord(() => sweepOverdueDeletions(request));
+              // use case: the sweep found this account still here past its date
+              case {'type': 'account.deletion.overdue', 'userId': String userId}:
+                await runRecord(() => overdueAccountDeletion(request, userId));
               // use case: a new comment was created — render & enqueue push
               case {'type': 'comment.created'}:
                 await runRecord(() => commentNotification(request, event));

@@ -82,6 +82,15 @@ mixin _Profiles on _DatabaseBase implements ApiProfileService {
   }
 
   @override
+  Future<List<String>> getOverdueDeletions({required Duration grace, String? userId, int limit = 50}) async {
+    final rows = await _pool.execute(
+      _overdueDeletions.toSql(),
+      parameters: {'graceSeconds': grace.inSeconds, 'userId': userId, 'limit': limit},
+    );
+    return [for (final row in rows) row.first! as String];
+  }
+
+  @override
   Future<void> deleteAccount({required String userId}) {
     return _pool.execute(
       _deleteAccount.toSql(),

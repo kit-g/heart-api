@@ -148,4 +148,89 @@ void main() {
       ).called(1);
     });
   });
+
+  group('overdue deletions', () {
+    late MockApiImageDbService imageDb;
+    late MockApiProfileService profileService;
+    late MockEventPublisher publisher;
+    late MockAppConfig config;
+    late Request request;
+
+    setUp(() {
+      imageDb = MockApiImageDbService();
+      profileService = MockApiProfileService();
+      publisher = MockEventPublisher();
+      config = MockAppConfig();
+      when(config.eventsQueueUrl).thenReturn('https://sqs.test/heart-events');
+      when(config.firebaseEventsQueueUrl).thenReturn('https://sqs.test/heart-firebase-events');
+      when(
+        publisher.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')),
+      ).thenAnswer((_) async {});
+      when(profileService.getAppleGrant(userId: anyNamed('userId'))).thenAnswer((_) async => null);
+      when(profileService.deleteAccount(userId: anyNamed('userId'))).thenAnswer((_) async {});
+      when(imageDb.getUserImageKeys(userId: anyNamed('userId'))).thenAnswer((_) async => []);
+
+      request = _request()
+        ..imageDbService = imageDb
+        ..imageStorageService = MockApiImageStorageService()
+        ..profileService = profileService
+        ..config = config
+        ..events = publisher
+        ..apple = MockAppleIdentityService();
+    });
+
+    test('the sweep sends each overdue account for deletion as an event of its own', () async {
+      when(
+        profileService.getOverdueDeletions(grace: const Duration(hours: 1)),
+      ).thenAnswer((_) async => ['u1', 'u2']);
+
+      await sweepOverdueDeletions(request);
+
+      verifyInOrder([
+        publisher.publish(
+          queueUrl: 'https://sqs.test/heart-events',
+          message: {'type': 'account.deletion.overdue', 'userId': 'u1'},
+        ),
+        publisher.publish(
+          queueUrl: 'https://sqs.test/heart-events',
+          message: {'type': 'account.deletion.overdue', 'userId': 'u2'},
+        ),
+      ]);
+      verifyNever(profileService.deleteAccount(userId: anyNamed('userId')));
+    });
+
+    test('with nothing overdue the sweep sends nothing', () async {
+      when(profileService.getOverdueDeletions(grace: const Duration(hours: 1))).thenAnswer((_) async => []);
+      await sweepOverdueDeletions(request);
+      verifyNever(publisher.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')));
+    });
+
+    test('an account still overdue is deleted', () async {
+      when(
+        profileService.getOverdueDeletions(grace: const Duration(hours: 1), userId: 'u1', limit: 1),
+      ).thenAnswer((_) async => ['u1']);
+
+      await overdueAccountDeletion(request, 'u1');
+
+      verify(profileService.deleteAccount(userId: 'u1')).called(1);
+      verify(
+        publisher.publish(
+          queueUrl: 'https://sqs.test/heart-firebase-events',
+          message: {'type': 'account.delete', 'uid': 'u1'},
+        ),
+      ).called(1);
+    });
+
+    test('one whose deletion was called off since the sweep is left alone', () async {
+      when(
+        profileService.getOverdueDeletions(grace: const Duration(hours: 1), userId: 'u1', limit: 1),
+      ).thenAnswer((_) async => []);
+
+      await overdueAccountDeletion(request, 'u1');
+
+      verifyNever(imageDb.getUserImageKeys(userId: anyNamed('userId')));
+      verifyNever(profileService.deleteAccount(userId: anyNamed('userId')));
+      verifyNever(publisher.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')));
+    });
+  });
 }

@@ -4,7 +4,14 @@ import 'package:heart/middleware/database.dart';
 import 'package:heart/middleware/events.dart';
 import 'package:heart/middleware/s3.dart';
 import 'package:heart/models/apple.dart';
+import 'package:logging/logging.dart' as logging;
 import 'package:relic/relic.dart';
+
+final _logger = logging.Logger('account-deletion');
+
+/// How long a deletion on schedule has before it counts as overdue: past the
+/// three deliveries the events queue gives it.
+const _overdueGrace = Duration(hours: 1);
 
 Future<void> accountDeletion(Request request, String userId) async {
   // The grant lives on the profile row this handler is about to delete, so it
@@ -36,4 +43,32 @@ Future<void> accountDeletion(Request request, String userId) async {
     queueUrl: request.config.firebaseEventsQueueUrl,
     message: {'type': 'account.delete', 'uid': userId},
   );
+}
+
+/// Consumes `account.sweep`, the daily schedule: every account whose deletion
+/// date has passed and that is still here is sent for deletion again
+/// (heart-api#510). A scheduled deletion is one event; after three failed
+/// deliveries the queue drops it, and nothing else would ever come back for
+/// the account. Each goes out as its own event, so one that fails again takes
+/// nobody else with it, and tomorrow's sweep finds it still overdue.
+Future<void> sweepOverdueDeletions(Request request) async {
+  final overdue = await request.profileService.getOverdueDeletions(grace: _overdueGrace);
+  if (overdue.isEmpty) return;
+  // loud on purpose: a deletion a person asked for didn't happen on its day
+  _logger.severe('${overdue.length} account deletions are overdue and are being tried again: ${overdue.join(', ')}');
+  for (final userId in overdue) {
+    await request.events.publish(
+      queueUrl: request.config.eventsQueueUrl,
+      message: {'type': 'account.deletion.overdue', 'userId': userId},
+    );
+  }
+}
+
+/// Consumes `account.deletion.overdue`: deletes the account if it is still
+/// overdue. Checked again here because the sweep saw it a moment ago, and its
+/// owner may have called the deletion off since.
+Future<void> overdueAccountDeletion(Request request, String userId) async {
+  final still = await request.profileService.getOverdueDeletions(grace: _overdueGrace, userId: userId, limit: 1);
+  if (still.isEmpty) return;
+  await accountDeletion(request, userId);
 }
