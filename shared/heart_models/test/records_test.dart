@@ -167,6 +167,32 @@ void main() {
     });
   });
 
+  group('a weight that is not the whole load (heart-api#445)', () {
+    test('volume counts it by the multiplier; the weight records read it as logged', () {
+      const category = 'Dumbbell';
+      final rows = [
+        {...row(weight: 20, reps: 10, workoutId: 'w1', start: '2026-01-01T10:00:00Z'), 'multiplier': 2},
+        {...row(weight: 22, reps: 8, workoutId: 'w2', start: '2026-02-01T10:00:00Z'), 'multiplier': 4},
+        // one side only of a one-sided lift
+        {...row(weight: 24, reps: 5, workoutId: 'w3', start: '2026-03-01T10:00:00Z'), 'multiplier': 1},
+      ];
+      final sets = rows.map(RecordSet.fromRow).toList();
+      expect(sets.map((set) => set.volume), [400, 704, 120]);
+
+      final records = sets.toPersonalRecords(Category.fromString(category))!;
+      expect(records['totalVolume'], 400 + 704 + 120);
+      expect((records['bestVolume']! as Map)['value'], 704);
+      expect((records['bestVolume']! as Map)['weight'], 22, reason: 'the set as logged');
+      expect((records['heaviest']! as Map)['weight'], 24);
+      expect((records['oneRepMax']! as Map)['value'], closeTo(27.3, 0.1), reason: '22 × 8 by Brzycki, never doubled');
+    });
+
+    test('a row without one counts once', () {
+      expect(RecordSet.fromRow(row(weight: 100, reps: 5)).multiplier, 1);
+      expect(RecordSet.fromRow(row(weight: 100, reps: 5)).volume, 500);
+    });
+  });
+
   group('other categories', () {
     test('reps only', () {
       const category = 'Reps Only';

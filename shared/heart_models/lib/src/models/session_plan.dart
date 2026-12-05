@@ -160,6 +160,7 @@ abstract interface class PlannedSession implements Model {
         sets.add(
           PlannedSet(
             setType: set.setType,
+            sides: set.sides,
             target: target,
             weight: weight,
             // what the template stores, unless the target names the reps
@@ -225,12 +226,24 @@ final class PlannedSet implements Model {
   final num? duration;
   final num? distance;
 
-  const new({this.setType = .normal, this.target, this.weight, this.reps, this.duration, this.distance});
+  /// The sides the template plans the set for; both unless it names one.
+  final SetSides sides;
+
+  const new({
+    this.setType = .normal,
+    this.target,
+    this.weight,
+    this.reps,
+    this.duration,
+    this.distance,
+    this.sides = .both,
+  });
 
   @override
   Map<String, dynamic> toMap() {
     return {
       if (setType != .normal) 'setType': setType.value,
+      if (sides != .both) 'sides': sides.value,
       if (target case final SetTarget target when !target.isEmpty) 'target': target.toMap(),
       'weight': ?weight,
       'reps': ?reps,

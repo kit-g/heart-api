@@ -68,6 +68,58 @@ void main() {
     });
   });
 
+  group('what a set adds to volume (heart-api#445)', () {
+    Exercise counted(Category category, {int implements = 1, bool oneSided = false}) {
+      return Exercise.fromJson({
+        'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c6',
+        'name': 'Split squat',
+        'category': category.value,
+        'target': 'Legs',
+        'implements': implements,
+        'oneSided': oneSided,
+      });
+    }
+
+    test('one implement, both sides at once: weight times reps', () {
+      final set = ExerciseSet(counted(.barbell), weight: 100.0, reps: 5);
+      expect(set.multiplier, 1);
+      expect(set.volume, 500);
+    });
+
+    test('two implements count the weight twice', () {
+      final set = ExerciseSet(counted(.dumbbell, implements: 2), weight: 20.0, reps: 10);
+      expect(set.multiplier, 2);
+      expect(set.volume, 400);
+      expect(set.weight, 20.0, reason: 'the weight stays what was logged');
+    });
+
+    test('a one-sided exercise counts once per side done', () {
+      final exercise = counted(.dumbbell, oneSided: true);
+      expect(ExerciseSet(exercise, weight: 20.0, reps: 10).volume, 400);
+      expect(ExerciseSet(exercise, weight: 20.0, reps: 10, sides: .left).volume, 200);
+      expect(ExerciseSet(exercise, weight: 20.0, reps: 10, sides: .right).volume, 200);
+    });
+
+    test('two implements on a one-sided exercise count both', () {
+      final exercise = counted(.dumbbell, implements: 2, oneSided: true);
+      expect(ExerciseSet(exercise, weight: 20.0, reps: 10).multiplier, 4);
+      expect(ExerciseSet(exercise, weight: 20.0, reps: 10, sides: .left).multiplier, 2);
+    });
+
+    test('sides on an exercise that is not one-sided change nothing', () {
+      final set = ExerciseSet(counted(.barbell), weight: 100.0, reps: 5, sides: .left);
+      expect(set.multiplier, 1);
+      expect(set.volume, 500);
+    });
+
+    test('nothing for a set with no load to count', () {
+      expect(ExerciseSet(counted(.assistedBodyWeight), weight: 30.0, reps: 5).volume, isNull);
+      expect(ExerciseSet(counted(.repsOnly), reps: 12).volume, isNull);
+      expect(ExerciseSet(counted(.barbell), reps: 5).volume, isNull);
+      expect(ExerciseSet(counted(.weightedDistance), weight: 30.0, distance: 40.0).volume, isNull);
+    });
+  });
+
   group('ExerciseSet.setMeasurements', () {
     test('a null still keeps the value', () {
       final exercise = MockExercise();

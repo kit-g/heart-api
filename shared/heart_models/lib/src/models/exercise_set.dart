@@ -43,6 +43,31 @@ enum SetType {
   }
 }
 
+/// Which sides of a one-sided exercise a set did. It records what was lifted,
+/// never why.
+enum SetSides {
+  both('both'),
+  left('left'),
+  right('right');
+
+  /// The wire word, `sides` on a set.
+  final String value;
+
+  new(this.value);
+
+  /// How many sides that is.
+  int get count => this == both ? 2 : 1;
+
+  /// The sides named [value], or null for a word this build doesn't know.
+  static SetSides? tryParse(String? value) {
+    return values.where((sides) => sides.value == value).firstOrNull;
+  }
+
+  /// For reading stored data: absent, null, or a word this build doesn't know
+  /// reads as [both], which every set recorded before sides existed means.
+  factory lenient(String? v) => tryParse(v) ?? both;
+}
+
 /// A measurement [ExerciseSet.clearMeasurements] can unset, since a null in
 /// [ExerciseSet.setMeasurements] keeps the value.
 enum ExerciseSetField { weight, reps, duration, distance }
@@ -97,6 +122,26 @@ abstract interface class ExerciseSet implements Completes, Model, Storable, Comp
   /// template's do. Assigning [SetTarget.none] or null clears it.
   abstract SetTarget? target;
 
+  /// Which sides were done, on a one-sided exercise ([Exercise.oneSided]):
+  /// both unless the set says otherwise. A set of any exercise keeps what it
+  /// was given; only a one-sided exercise's volume reads it.
+  abstract SetSides sides;
+
+  /// The `sides` word a write carries, as [setTypeValue] is for the type:
+  /// [sides]' value, or a word this build doesn't know, untouched until
+  /// [sides] is assigned.
+  String get sidesValue;
+
+  /// How many times volume counts the logged weight: the exercise's
+  /// implements, times the sides done when it is one-sided. 1 for a barbell.
+  int get multiplier;
+
+  /// What the set adds to volume: weight × reps × [multiplier], for the
+  /// categories whose weight is lifted. Null for the others, for assisted
+  /// work (its weight is help, not load), and when weight or reps is missing.
+  /// [weight] itself, and so [total], stay what was logged.
+  double? get volume;
+
   factory(
     Exercise exercise, {
     String? id,
@@ -108,6 +153,7 @@ abstract interface class ExerciseSet implements Completes, Model, Storable, Comp
     SetType setType = .normal,
     double? rpe,
     SetTarget? target,
+    SetSides? sides,
   }) {
     final set =
         _ExerciseSet(
@@ -118,6 +164,7 @@ abstract interface class ExerciseSet implements Completes, Model, Storable, Comp
           ..setType = setType
           ..rpe = rpe;
     if (target != null) set.target = target;
+    if (sides != null) set.sides = sides;
     // Only the measurements that exist for the exercise's category are kept,
     // mirroring [setMeasurements]. Legacy serializers wrote zero-valued
     // defaults into every field; dropping the inapplicable ones at
@@ -194,6 +241,15 @@ abstract interface class ExerciseSet implements Completes, Model, Storable, Comp
         _ => null,
       };
     }
+    if (json.containsKey('sides')) {
+      final sides = switch (json['sides']) {
+        final String sides => sides,
+        _ => null,
+      };
+      set.sides = SetSides.lenient(sides);
+      // as the type's: a word read as both is carried for the next write
+      if (sides != null && SetSides.tryParse(sides) == null) (set as _ExerciseSet)._unreadSides = sides;
+    }
     return set;
   }
 
@@ -215,7 +271,7 @@ abstract interface class ExerciseSet implements Completes, Model, Storable, Comp
 
   bool operator <=(covariant ExerciseSet other);
 
-  /// A fresh set with the same measurements, type and [target], for repeating
+  /// A fresh set with the same measurements, type, [sides] and [target], for repeating
   /// a session or starting one from a template. The [rpe] is a rating of the
   /// original effort, so the copy starts unrated, and it starts incomplete.
   ///
@@ -281,6 +337,10 @@ class _ExerciseSet implements ExerciseSet {
       // one writes as it always did; there it is always present, so a target
       // can be cleared, and a body without the key leaves the stored one alone
       if (_speaksTarget) 'target': target?.toMap(),
+      // only on a set that speaks about its sides, as with the target: a set
+      // read from a store that predates them writes no key, and a body
+      // without the key leaves the stored sides alone
+      if (_speaksSides) 'sides': sidesValue,
     };
   }
 
@@ -364,6 +424,42 @@ class _ExerciseSet implements ExerciseSet {
     _speaksTarget = true;
   }
 
+  SetSides _sides = .both;
+
+  /// A `sides` word this build doesn't know, carried as it arrived.
+  String? _unreadSides;
+
+  /// Whether this set says anything about its sides: it arrived with the
+  /// key, or they were assigned.
+  bool _speaksSides = false;
+
+  @override
+  SetSides get sides => _sides;
+
+  @override
+  set sides(SetSides sides) {
+    _sides = sides;
+    _unreadSides = null;
+    _speaksSides = true;
+  }
+
+  @override
+  String get sidesValue => _unreadSides ?? _sides.value;
+
+  @override
+  int get multiplier => exercise.implementCount * (exercise.oneSided ? sides.count : 1);
+
+  @override
+  double? get volume {
+    return switch (category) {
+      .weightedBodyWeight || .barbell || .dumbbell || .machine => switch ((weight, reps)) {
+        (final double weight, final int reps) => weight * reps * multiplier,
+        _ => null,
+      },
+      .assistedBodyWeight || .repsOnly || .cardio || .duration || .weightedDistance || .weightedDuration => null,
+    };
+  }
+
   @override
   bool get canBeCompleted {
     switch (category) {
@@ -406,7 +502,10 @@ class _ExerciseSet implements ExerciseSet {
       ..completedAt = sameId ? completedAt : null
       ..rpe = sameId ? rpe : null
       .._target = _target
-      .._speaksTarget = _speaksTarget;
+      .._speaksTarget = _speaksTarget
+      .._sides = _sides
+      .._unreadSides = _unreadSides
+      .._speaksSides = _speaksSides;
   }
 
   @override

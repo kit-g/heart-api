@@ -580,8 +580,35 @@ void main() {
       expect(e.isArchived, isFalse);
       expect(e.muscles.isEmpty, isTrue);
 
-      expect(e.toMap(), {...baseJson, 'own': 0, 'archived': 0});
+      expect(e.toMap(), {...baseJson, 'own': 0, 'archived': 0, 'implements': 1, 'oneSided': 0});
       expect(e.unitSystem, isNull);
+    });
+
+    test('how the weight counts reads from the wire and the local row, and defaults to once (heart-api#445)', () {
+      final plain = Exercise.fromJson(baseJson);
+      expect(plain.implementCount, 1);
+      expect(plain.oneSided, isFalse);
+
+      final wire = Exercise.fromJson({...baseJson, 'implements': 2, 'oneSided': true});
+      expect(wire.implementCount, 2);
+      expect(wire.oneSided, isTrue);
+      expect(wire.toMap(), containsPair('implements', 2));
+      expect(wire.toMap(), containsPair('oneSided', 1));
+
+      // the local store keeps the flag as an int, and a row may spell it in snake_case
+      expect(Exercise.fromJson(wire.toMap()).oneSided, isTrue);
+      expect(Exercise.fromJson({...baseJson, 'one_sided': 1}).oneSided, isTrue);
+
+      // nothing readable is one implement
+      for (final odd in [0, -1, null, 'two', 2.5]) {
+        expect(Exercise.fromJson({...baseJson, 'implements': odd}).implementCount, 1, reason: '$odd');
+      }
+
+      final copied = plain.copyWith(implementCount: 2, oneSided: true);
+      expect(copied.implementCount, 2);
+      expect(copied.oneSided, isTrue);
+      expect(wire.copyWith(target: .back).implementCount, 2);
+      expect(wire.copyWith(target: .back).oneSided, isTrue);
     });
 
     test('fromJson parses unit_system and toMap round-trips it', () {

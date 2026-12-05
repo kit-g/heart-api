@@ -953,6 +953,16 @@ abstract interface class Exercise implements Searchable, Model, Comparable<Exerc
   /// The requesting user's preferred rest timer (seconds) for this exercise.
   int? get restTimer;
 
+  /// How many of the logged weight a rep moves at once, `implements` on the
+  /// wire: 1, or 2 when the weight is one of a pair, a dumbbell in each hand.
+  /// The weight on a set stays the one logged; only volume counts it this many
+  /// times ([ExerciseSet.multiplier]).
+  int get implementCount;
+
+  /// Whether it is done one side at a time, so a set is its reps on each side
+  /// and volume counts it once per side done ([ExerciseSet.sides]).
+  bool get oneSided;
+
   factory fromJson(Map json) = _Exercise.fromJson;
 
   factory({
@@ -964,6 +974,8 @@ abstract interface class Exercise implements Searchable, Model, Comparable<Exerc
     MuscleTagging? tags,
     Movement? movement,
     Health? health,
+    int implementCount = 1,
+    bool oneSided = false,
   }) {
     assert(name.isNotEmpty, 'Cannot have an empty name');
     return _Exercise(
@@ -976,6 +988,8 @@ abstract interface class Exercise implements Searchable, Model, Comparable<Exerc
       muscles: tags ?? MuscleTagging.empty(),
       movement: movement ?? Movement.empty(),
       health: health ?? Health.empty(),
+      implementCount: implementCount,
+      oneSided: oneSided,
     );
   }
 
@@ -1020,6 +1034,8 @@ abstract interface class Exercise implements Searchable, Model, Comparable<Exerc
     Movement? movement,
     Health? health,
     MeasurementUnit? unitSystem,
+    int? implementCount,
+    bool? oneSided,
   });
 }
 
@@ -1058,6 +1074,10 @@ class _Exercise implements Exercise {
   final MeasurementUnit? unitSystem;
   @override
   final int? restTimer;
+  @override
+  final int implementCount;
+  @override
+  final bool oneSided;
 
   const new({
     required this.id,
@@ -1077,6 +1097,8 @@ class _Exercise implements Exercise {
     required this.health,
     this.unitSystem,
     this.restTimer,
+    this.implementCount = 1,
+    this.oneSided = false,
   });
 
   factory fromJson(Map json) {
@@ -1135,6 +1157,17 @@ class _Exercise implements Exercise {
         int s => s,
         _ => null,
       },
+      // absent on everything written before the fields existed, which is one
+      // implement, both sides at once
+      implementCount: switch (json['implements']) {
+        final int count when count > 0 => count,
+        _ => 1,
+      },
+      oneSided: switch (json['oneSided'] ?? json['one_sided']) {
+        bool oneSided => oneSided, // API
+        1 => true, // local
+        _ => false,
+      },
     );
   }
 
@@ -1166,6 +1199,8 @@ class _Exercise implements Exercise {
       if (!health.isEmpty) 'health': health.toMap(),
       'unitSystem': ?unitSystem?.name,
       'restTimer': ?restTimer,
+      'implements': implementCount,
+      'oneSided': oneSided ? 1 : 0,
     };
   }
 
@@ -1288,6 +1323,8 @@ class _Exercise implements Exercise {
     Health? health,
     MeasurementUnit? unitSystem,
     int? restTimer,
+    int? implementCount,
+    bool? oneSided,
   }) {
     return _Exercise(
       id: id,
@@ -1308,6 +1345,8 @@ class _Exercise implements Exercise {
       health: health ?? this.health,
       unitSystem: unitSystem ?? this.unitSystem,
       restTimer: restTimer ?? this.restTimer,
+      implementCount: implementCount ?? this.implementCount,
+      oneSided: oneSided ?? this.oneSided,
     );
   }
 }
