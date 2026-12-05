@@ -343,7 +343,37 @@ void main() {
       expect(await h.db.useToken(tokens.accessHash, resource: resource), isNull);
     });
 
-    test('revoking an access token kills it alone; revoking a refresh token takes the grant', () async {
+    test('signing in again and revoking what was held before keeps the new tokens', () async {
+      final (user, c, old) = await connected();
+      // the same client signs in again: the grant is the same one, with a second pair of tokens
+      final fresh = pair();
+      expect(
+        await h.db.issueTokens(userId: user, clientId: c.clientId, resource: resource, scopes: ['read'], tokens: fresh),
+        isTrue,
+      );
+
+      // a host drops the pair it held before: both go, and nothing else does
+      await h.db.revokeOAuthToken(tokenHash: old.accessHash, clientId: c.clientId);
+      await h.db.revokeOAuthToken(tokenHash: old.refreshHash, clientId: c.clientId);
+      expect(await h.db.useToken(old.accessHash, resource: resource), isNull);
+      final spent = await h.db.rotateRefreshToken(refreshHash: old.refreshHash, clientId: c.clientId, tokens: pair());
+      expect(spent.outcome, RefreshOutcome.invalid);
+      expect((await h.db.useToken(fresh.accessHash, resource: resource))?.userId, user);
+      expect(await h.db.listConnectedApps(user), hasLength(1));
+
+      // the new pair refreshes, and revoking the last live refresh token is what ends the grant
+      final next = pair();
+      final rotated = await h.db.rotateRefreshToken(refreshHash: fresh.refreshHash, clientId: c.clientId, tokens: next);
+      expect(rotated.outcome, RefreshOutcome.rotated);
+      // a spent token revokes nothing
+      await h.db.revokeOAuthToken(tokenHash: fresh.refreshHash, clientId: c.clientId);
+      expect(await h.db.listConnectedApps(user), hasLength(1));
+      await h.db.revokeOAuthToken(tokenHash: next.refreshHash, clientId: c.clientId);
+      expect(await h.db.listConnectedApps(user), isEmpty);
+      expect(await h.db.useToken(next.accessHash, resource: resource), isNull);
+    });
+
+    test('revoking an access token kills it alone; revoking the one refresh token takes the grant', () async {
       final (user, c, tokens) = await connected();
 
       await h.db.revokeOAuthToken(tokenHash: tokens.accessHash, clientId: c.clientId);

@@ -268,8 +268,12 @@ SELECT
   (SELECT scopes FROM _access) AS scopes
 ''';
 
-// RFC 7009: the client revokes one of its own tokens. An access token goes
-// alone; a refresh token takes its whole grant.
+// RFC 7009: the client revokes one of its own tokens, and that one goes
+// alone. The grant goes with a refresh token only when it was the grant's
+// last live one: a grant is every sign-in of one client by one account, so a
+// device signing out, or a host dropping the tokens it held before signing in
+// again, must not take the others' with it. A rotated token is already spent
+// and is left for the reuse check.
 const _revokeOAuthToken = '''
 WITH _access AS (
   DELETE FROM api_tokens t
@@ -278,21 +282,34 @@ WITH _access AS (
     AND t.grant_id = g.id
     AND g.client_id = @clientId
   RETURNING t.id
-), _grant AS (
-  UPDATE oauth_grants g
-  SET revoked_at = now()
-  FROM oauth_refresh_tokens r
+), _refresh AS (
+  DELETE FROM oauth_refresh_tokens r
+  USING oauth_grants g
   WHERE r.token_hash = @tokenHash::bytea
+    AND r.rotated_at IS NULL
     AND r.grant_id = g.id
     AND g.client_id = @clientId
     AND g.revoked_at IS NULL
+  RETURNING r.grant_id
+), _grant AS (
+  UPDATE oauth_grants g
+  SET revoked_at = now()
+  WHERE g.id IN (SELECT grant_id FROM _refresh)
+    AND NOT EXISTS (
+      SELECT 1
+      FROM oauth_refresh_tokens o
+      WHERE o.grant_id = g.id
+        AND o.token_hash <> @tokenHash::bytea
+        AND o.rotated_at IS NULL
+        AND o.expires_at > now()
+    )
   RETURNING g.id
 ), _grant_access AS (
   DELETE FROM api_tokens WHERE grant_id IN (SELECT id FROM _grant) RETURNING id
 ), _grant_refresh AS (
   DELETE FROM oauth_refresh_tokens WHERE grant_id IN (SELECT id FROM _grant) RETURNING token_hash
 )
-SELECT (SELECT count(*) FROM _access) + (SELECT count(*) FROM _grant) AS revoked
+SELECT (SELECT count(*) FROM _access) + (SELECT count(*) FROM _refresh) AS revoked
 ''';
 
 const _listConnectedApps = '''
