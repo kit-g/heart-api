@@ -2,8 +2,8 @@
 
 ## 2.72.0
 
-How an exercise's weight counts, and which sides a set did (heart-api#445, heart-of-yours#624,
-heart-of-yours#549).
+How an exercise's weight counts, and which sides a set did (heart-api#445; the app's side is
+heart-of-yours#857, for heart-of-yours#624 and heart-of-yours#549).
 
 - Added: `Exercise.implementCount` (`implements` on the wire): how many of the logged weight a rep
   moves at once, 1, or 2 for a dumbbell in each hand. `Exercise.oneSided`: the exercise is done one
