@@ -103,8 +103,8 @@ void main() {
         userId: userId,
         name: 'Legs',
         exercises: [
-          TemplateExerciseRequest(exerciseId: squat, order: 0, sets: [TemplateSetRequest(weight: 100, reps: 5)]),
-          TemplateExerciseRequest(exerciseId: own, order: 1, sets: [TemplateSetRequest(weight: 40, reps: 8)]),
+          TemplateExerciseRequest(exerciseId: squat, order: 0, sets: [const TemplateSetRequest(weight: 100, reps: 5)]),
+          TemplateExerciseRequest(exerciseId: own, order: 1, sets: [const TemplateSetRequest(weight: 40, reps: 8)]),
         ],
       ),
       locale: 'ru',

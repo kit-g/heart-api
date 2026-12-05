@@ -20,7 +20,7 @@ void main() {
           ],
           bases: [ProgramBase(id: 'b1', programId: program, exerciseId: exercise, value: 102.3, at: at)],
         ),
-        ProgramHistoryOf(programId: other),
+        const ProgramHistoryOf(programId: other),
       ],
       cursor: 'MTIzfDAxOTA',
       hasMore: true,

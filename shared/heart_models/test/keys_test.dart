@@ -53,6 +53,7 @@ void main() {
       final waits = CryptoDevice.fromRow({...row, 'id': 'd4'});
       final listed = CryptoDevices([seen], waiting: [waits]);
       expectRoundTrip(listed, CryptoDevices.fromJson);
+      // ignore: avoid_dynamic_calls
       expect((wire(listed)['devices'] as List).single['lastSeenOn'], '2026-11-26');
 
       final read = CryptoDevices.fromJson(wire(listed));

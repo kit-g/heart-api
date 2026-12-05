@@ -20,10 +20,9 @@ class ProgramHistoryOf implements Model {
     required this.programId,
     required this.actions,
     required this.bases,
-    required List<(int, Map)> unreadActions,
-    required List<(int, Map)> unreadBases,
-  }) : _unreadActions = unreadActions,
-       _unreadBases = unreadBases;
+    required this._unreadActions,
+    required this._unreadBases,
+  });
 
   /// A step or base this build can't read is set aside in [unreadActions] or
   /// [unreadBases], as it arrived, and written back in place by [toMap]. A
@@ -92,8 +91,8 @@ class ProgramHistoryChanges implements Model {
     required this.programs,
     required this.cursor,
     required this.hasMore,
-    required List<(int, Map)> unread,
-  }) : _unread = unread;
+    required this._unread,
+  });
 
   /// A program this build can't read is set aside in [unread], as it arrived,
   /// and written back in place by [toMap].
