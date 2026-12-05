@@ -163,6 +163,19 @@ WITH _salt AS (
 SELECT count FROM _count
 ''';
 
+// The live grant of one account for one client and resource, held before
+// tokens are issued under it, so an issue and a revoke of the same grant take
+// turns.
+const _lockOAuthGrant = '''
+SELECT id
+FROM oauth_grants
+WHERE user_id = @userId
+  AND client_id = @clientId
+  AND resource = @resource
+  AND revoked_at IS NULL
+FOR UPDATE
+''';
+
 // Issues under the live grant, as a sign-in of its own. The grant's expired
 // access tokens are cleared on the way; its live ones stay, since one account
 // can run the same client on several devices.
@@ -204,7 +217,9 @@ RETURNING id
 const _rotateOAuthRefresh = '''
 WITH _old AS (
   SELECT
-    r.token_hash, r.grant_id, r.rotated_at, r.expires_at, r.sign_in_id,
+    r.token_hash, r.grant_id, r.rotated_at, r.expires_at,
+    -- a token from before sign-ins were told apart becomes one of its own here
+    coalesce(r.sign_in_id, uuidv7()) AS sign_in_id,
     g.user_id, g.client_id, g.client_name, g.resource, g.revoked_at,
     -- what this sign-in was given; one from before that was kept takes its
     -- own newest access token's, else the grant's
@@ -239,10 +254,12 @@ WITH _old AS (
     AND expires_at > now()
     AND revoked_at IS NULL
 ), _rotated AS (
-  UPDATE oauth_refresh_tokens
-  SET rotated_at = now()
-  WHERE token_hash IN (SELECT token_hash FROM _live)
-  RETURNING grant_id
+  UPDATE oauth_refresh_tokens r
+  SET rotated_at = now(),
+      sign_in_id = l.sign_in_id
+  FROM _live l
+  WHERE r.token_hash = l.token_hash
+  RETURNING r.grant_id
 ), _stale AS (
   DELETE FROM oauth_refresh_tokens
   WHERE grant_id IN (SELECT grant_id FROM _rotated)
@@ -281,8 +298,9 @@ SELECT
 ''';
 
 // The grant a token is under, held before anything under it is touched: the
-// order a disconnect and a replayed code take, so the three can't deadlock,
-// and two sign-ins revoking at once each see what the other left.
+// order a disconnect and a replayed code take, and the one a refresh and a
+// revoke take through this, so none of them deadlocks with another, and two
+// sign-ins revoking at once each see what the other left.
 const _lockOAuthTokenGrant = '''
 SELECT g.id
 FROM oauth_grants g
@@ -302,7 +320,9 @@ FOR UPDATE OF g
 // only with its last sign-in: it is every sign-in of one client by one
 // account, so a device signing out, or a host dropping the tokens it held
 // before signing in again, must not end the others. An approved code not yet
-// exchanged is a sign-in on its way, and keeps the grant too.
+// exchanged is a sign-in on its way, and keeps the grant too; so does one
+// spent within the last minute with no token issued since, which is an
+// exchange between its two steps.
 const _revokeOAuthToken = '''
 WITH _access AS (
   DELETE FROM api_tokens t
@@ -350,8 +370,18 @@ WITH _access AS (
         AND q.client_id = g.client_id
         AND q.resource = g.resource
         AND q.code_hash IS NOT NULL
-        AND q.used_at IS NULL
-        AND q.code_expires_at > now()
+        AND (
+          (q.used_at IS NULL AND q.code_expires_at > now())
+          OR (
+            q.used_at > now() - interval '1 minute'
+            AND NOT EXISTS (
+              SELECT 1
+              FROM oauth_refresh_tokens n
+              WHERE n.grant_id = g.id
+                AND n.created_at >= q.used_at
+            )
+          )
+        )
     )
   RETURNING g.id
 ), _grant_access AS (
