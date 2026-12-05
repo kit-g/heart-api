@@ -48,11 +48,16 @@ void main() {
   }
 
   Request build({String? bearer, String? authorization, String? userAgent, String path = '/me/workouts'}) {
+    final credentials = switch ((authorization, bearer)) {
+      (final String authorization, _) => authorization,
+      (null, final String bearer) => 'Bearer $bearer',
+      (null, null) => null,
+    };
     return bareRequest(
         method: Method.get,
         path: path,
         extraHeaders: {
-          'authorization': ?(authorization ?? (bearer == null ? null : 'Bearer $bearer')),
+          'authorization': ?credentials,
           'user-agent': ?userAgent,
         },
       )
@@ -95,7 +100,7 @@ void main() {
   test('missing, malformed and unknown tokens are the same 401 invalid_token', () async {
     when(service.useToken(any)).thenAnswer((_) async => null);
 
-    for (final bearer in [null, 'not-a-token', TokenSecret.mint()]) {
+    for (final bearer in [null, 'not-a-token', 'a b', TokenSecret.mint()]) {
       final response = await run(build(bearer: bearer));
       expect(response.statusCode, 401);
       expect(response.headers['www-authenticate']!.single, 'Bearer realm="heart"');
@@ -103,14 +108,39 @@ void main() {
     }
     // A header that is not a scheme and its credentials is the same 401:
     // a token pasted without `Bearer`, another scheme, nothing after it.
-    for (final authorization in [TokenSecret.mint(), 'Token abc', 'Bearer', 'Bearer a b']) {
+    for (final authorization in [TokenSecret.mint(), 'Token abc', 'Bearer', 'Basic !!!', '']) {
       final response = await run(build(authorization: authorization));
       expect(response.statusCode, 401, reason: authorization);
       expect(response.headers['www-authenticate']!.single, 'Bearer realm="heart"');
-      expect((jsonDecode(await response.readAsString()) as Map)['code'], 'invalid_token');
+      final body = jsonDecode(await response.readAsString()) as Map;
+      expect(body['code'], 'invalid_token');
+      expect(body['reason'], contains('Authorization: Bearer <token>'), reason: 'says how to send one');
     }
     // Only the well-formed one reaches the database.
     verify(service.useToken(any)).called(1);
+  });
+
+  test('a header that does not parse is counted in the log, without its value', () async {
+    when(service.useToken(any)).thenAnswer((_) async => null);
+    final lines = <String>[];
+    Logger.root.level = Level.ALL;
+    final sub = Logger.root.onRecord.listen((r) => lines.add('${r.message} ${r.error ?? ''}'));
+    addTearDown(sub.cancel);
+
+    await run(build(authorization: secret));
+
+    expect(lines.where((line) => line.contains('Authorization header did not parse')), hasLength(1));
+    expect(lines.join('\n'), isNot(contains(secret)));
+  });
+
+  test('a User-Agent that does not parse is no User-Agent, not a refusal', () async {
+    // relic throws on an empty one, and the usage line reads it after the
+    // handler has run: a write would be saved, then answered with a 400.
+    when(service.useToken(TokenSecret.hash(secret))).thenAnswer((_) async => use());
+
+    final response = await run(build(bearer: secret, userAgent: ''));
+
+    expect(response.statusCode, 200);
   });
 
   test('over the minute window is a 429 until that window restarts', () async {

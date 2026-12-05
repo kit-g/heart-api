@@ -18,6 +18,11 @@ void main() {
     expect(request.json, throwsA(isA<UnsupportedMediaType>()));
   });
 
+  test('a bodiless request whose Content-Type does not parse is the same 415', () {
+    final request = bareRequest(extraHeaders: const {'content-type': 'json'});
+    expect(request.json, throwsA(isA<UnsupportedMediaType>()));
+  });
+
   test('a bodiless request throws UnsupportedMediaType', () {
     expect(bareRequest().json, throwsA(isA<UnsupportedMediaType>()));
   });
@@ -108,6 +113,11 @@ void main() {
 
     test('no header falls back to the default', () {
       expect(resolve(null), 'en');
+    });
+
+    test('a header that does not parse falls back to the default, not a 500', () {
+      expect(resolve(''), 'en');
+      expect(resolve('en;q=high'), 'en');
     });
 
     test('an exact tag matches, BCP-47 normalized', () {
