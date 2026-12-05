@@ -100,7 +100,7 @@ class ImportWorkoutsIn {
   }
 
   static Future<(String, List<String>?)> _body(Request req) async {
-    if (req.body.bodyType?.mimeType != MimeType.json) return (await req.text(), null);
+    if (!req.saysJson) return (await req.text(), null);
     final json = await req.json();
     final createCustom = switch (json['createCustom']) {
       null => null,

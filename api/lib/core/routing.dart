@@ -33,6 +33,17 @@ extension RouteTables on Router<Handler> {
   }
 }
 
+extension HeadRefusals on Router<Handler> {
+  /// Keeps a HEAD on [path] the 405 it has always been. From 2.0 relic runs
+  /// the GET of a path that registers no HEAD, and a GET here can write: the
+  /// authorization endpoint stores a consent request. [addRoutes] does this
+  /// for a whole table; this is for a route added on its own. [allowed] is
+  /// what the path does serve, for the `Allow` header.
+  void refuseHead(String path, {required Set<Method> allowed}) {
+    add(.head, path, respondWith((_) => JsonResponse.methodNotAllowed(allowed: allowed)));
+  }
+}
+
 /// The verbs a browser can be made to send, and so the ones whose 405 a browser
 /// could ever have to read. `connect` and `trace` are forbidden method names it
 /// will never issue, and keep relic's own answer.

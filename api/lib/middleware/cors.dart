@@ -44,7 +44,10 @@ Middleware cors({required Set<String> origins, required Set<Method> methods}) {
     headers.vary = _varyOnOrigin;
     if (!allowed) return;
 
-    headers.accessControlAllowOrigin = AccessControlAllowOriginHeader.origin(origin: Uri.parse(origin));
+    // Echoed as the browser sent it, which is what the browser compares it
+    // with. Nothing to parse, so an allowlist entry relic's `Origin` would
+    // not read cannot turn a request into a 500.
+    headers['access-control-allow-origin'] = [origin];
     if (!preflight) return;
 
     headers
@@ -55,10 +58,7 @@ Middleware cors({required Set<String> origins, required Set<Method> methods}) {
 
   return (Handler next) {
     return (request) async {
-      final origin = switch (request.headers) {
-        {'origin': [final String value, ...]} => value,
-        _ => null,
-      };
+      final origin = request.headers['origin']?.firstOrNull;
 
       // Every call the mobile app makes arrives without an Origin. Nothing to
       // negotiate, so nothing is rewritten.

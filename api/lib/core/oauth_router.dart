@@ -29,6 +29,7 @@ RelicRouter buildOAuthRouter({required Database database, required JsonFetch fet
     ..use('/', jsonFetch(fetch: fetch))
     ..use('/requests', authentication())
     ..add(.get, '/authorize', oauth.authorize)
+    ..refuseHead('/authorize', allowed: {.get})
     ..add(.post, '/token', oauth.token)
     ..add(.post, '/register', oauth.register)
     ..add(.post, '/revoke', oauth.revoke)

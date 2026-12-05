@@ -20,28 +20,25 @@ expect(() => createComment(req), throwsA(isA<NoContent>()));
 
 ### Why this exists
 
-Relic's `Request` constructor is private (`Request._`), exposed only through
-`RequestInternal.create` (an extension `static const` alias).
-Constructing one in a test directly takes a fair bit of incantation:
+Relic's `Request` constructor is private (`Request._`). relic 2.0 keeps it
+for its adapters: `RequestInternal.create` is `@internal` and no longer
+exported; its public route is a fake adapter run through a server
+(docs.dartrelic.dev/reference/testing), more than a handler called directly
+needs. `request.dart` is the one file that imports it from `src/`, and what an
+adapter does to a request on the way in is tested over HTTP in `app_test`; every test builds its requests
+through `jsonRequest`, `textRequest` and `bareRequest`, so a relic that moves
+the constructor again is a fix in one place.
 
-```dart
-RequestInternal.create(
-  Method.post,
-  Uri.parse('http://localhost/...'),
-  Object(),             // opaque token; tests just pass a fresh Object
-  body: Body.fromString(jsonEncode({...}), mimeType: MimeType.json),
-)
-```
-
-Things easy to get wrong if you re-derive this:
+Things the helpers take care of:
 
 - The URL must be **absolute** — relic validates `url.isAbsolute` in the
-  constructor. `Uri.parse('/foo')` throws; use `http://localhost/foo`.
+  constructor. `Uri.parse('/foo')` throws; the helpers prepend
+  `http://localhost`.
 - `Body.fromString(..., mimeType: MimeType.json)` is required — `req.json()`
   switches on `body.bodyType`, and the default `MimeType.plainText` makes it
-  throw `UnimplementedError('Could not decode JSON request body')`.
-- The 3rd positional arg is the connection token. In tests it's opaque;
-  `Object()` works.
+  throw `UnsupportedMediaType`.
+- The 3rd positional arg is the adapter exchange the request came in on. A
+  test has none, and `null` says so.
 
 ### Setting context on the request
 

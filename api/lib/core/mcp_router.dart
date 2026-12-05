@@ -1,3 +1,4 @@
+import 'package:heart/core/routing.dart';
 import 'package:heart/db/db.dart';
 import 'package:heart/mcp/server.dart';
 import 'package:heart/middleware/database.dart';
@@ -37,5 +38,7 @@ RelicRouter buildMcpRouter({
     ..add(.post, '/', mcpEndpoint)
     ..add(.get, '/.well-known/oauth-protected-resource', mcpResourceMetadata)
     ..add(.get, '/', mcpMethodNotAllowed)
-    ..add(.delete, '/', mcpMethodNotAllowed);
+    ..add(.delete, '/', mcpMethodNotAllowed)
+    ..refuseHead('/', allowed: {.get, .post, .delete})
+    ..refuseHead('/.well-known/oauth-protected-resource', allowed: {.get});
 }

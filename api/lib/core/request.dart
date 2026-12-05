@@ -9,14 +9,20 @@ extension JsonBody on Request {
   /// is a 400, even where no route would read the field: health data never
   /// reaches this backend (CLAUDE.md, *The device-only health rule*).
   Future<Map<String, dynamic>> json() async {
-    final Map<String, dynamic> decoded = switch (body.bodyType) {
-      BodyType(:MimeType mimeType) when mimeType == .json => jsonDecode(await readAsString()),
+    final Map<String, dynamic> decoded = switch (saysJson) {
+      true => jsonDecode(await readAsString()),
       // a client mistake, not a missing server feature: 415, not 501
-      _ => throw const UnsupportedMediaType(reason: 'expected an application/json request body'),
+      false => throw const UnsupportedMediaType(reason: 'expected an application/json request body'),
     };
     rejectHealthFields(decoded);
     return decoded;
   }
+
+  /// Whether the request declares a JSON body. relic types a body from its
+  /// `Content-Type` only when the body has content, so an empty one is asked
+  /// of the header: JSON declared and nothing sent stays a 400
+  /// `malformed_request`, not a 415.
+  bool get saysJson => (body.bodyType?.mimeType ?? headers.contentType?.mimeType) == MimeType.json;
 
   /// Raw text body, whatever the declared content type — file uploads like a
   /// CSV export arrive as `text/csv`, `text/plain`, or `application/octet-stream`

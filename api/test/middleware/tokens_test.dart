@@ -83,9 +83,13 @@ void main() {
 
     expect(response.statusCode, 403);
     expect((jsonDecode(await response.readAsString()) as Map)['code'], 'insufficient_scope');
-    final challenge = response.headers['www-authenticate']!.single;
-    expect(challenge, contains('error="insufficient_scope"'));
-    expect(challenge, contains('scope="read write:templates"'));
+    // To the byte: the hosts that re-authorize on this are parsers we don't
+    // control, and a framework upgrade once rewrote it as `realm=heart`.
+    expect(
+      response.headers['www-authenticate']!.single,
+      'Bearer realm="heart", error="insufficient_scope", scope="read write:templates", '
+      'error_description="this needs the read scope"',
+    );
   });
 
   test('missing, malformed and unknown tokens are the same 401 invalid_token', () async {
@@ -94,6 +98,7 @@ void main() {
     for (final bearer in [null, 'not-a-token', TokenSecret.mint()]) {
       final response = await run(build(bearer: bearer));
       expect(response.statusCode, 401);
+      expect(response.headers['www-authenticate']!.single, 'Bearer realm="heart"');
       expect((jsonDecode(await response.readAsString()) as Map)['code'], 'invalid_token');
     }
     // Only the well-formed one reaches the database.
