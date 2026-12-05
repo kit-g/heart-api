@@ -163,12 +163,25 @@ WITH _salt AS (
 SELECT count FROM _count
 ''';
 
-// Issues under the live grant. The grant's expired access tokens are cleared
-// on the way; its live ones stay, since one account can run the same client
-// on several devices.
+// The live grant of one account for one client and resource, held before
+// tokens are issued under it, so an issue and a revoke of the same grant take
+// turns.
+const _lockOAuthGrant = '''
+SELECT id
+FROM oauth_grants
+WHERE user_id = @userId
+  AND client_id = @clientId
+  AND resource = @resource
+  AND revoked_at IS NULL
+FOR UPDATE
+''';
+
+// Issues under the live grant, as a sign-in of its own. The grant's expired
+// access tokens are cleared on the way; its live ones stay, since one account
+// can run the same client on several devices.
 const _issueOAuthTokens = '''
 WITH _grant AS (
-  SELECT id, user_id, client_name, resource
+  SELECT id, user_id, client_name, resource, uuidv7() AS sign_in_id
   FROM oauth_grants
   WHERE user_id = @userId
     AND client_id = @clientId
@@ -180,13 +193,13 @@ WITH _grant AS (
     AND expires_at < now()
   RETURNING id
 ), _access AS (
-  INSERT INTO api_tokens (user_id, name, token_hash, hint, scopes, expires_at, grant_id, resource)
-  SELECT user_id, client_name, @accessHash::bytea, @accessHint, @scopes, @accessExpiresAt, id, resource
+  INSERT INTO api_tokens (user_id, name, token_hash, hint, scopes, expires_at, grant_id, resource, sign_in_id)
+  SELECT user_id, client_name, @accessHash::bytea, @accessHint, @scopes, @accessExpiresAt, id, resource, sign_in_id
   FROM _grant
-  RETURNING grant_id
+  RETURNING grant_id, sign_in_id, scopes
 ), _refresh AS (
-  INSERT INTO oauth_refresh_tokens (token_hash, grant_id, expires_at)
-  SELECT @refreshHash::bytea, grant_id, @refreshExpiresAt FROM _access
+  INSERT INTO oauth_refresh_tokens (token_hash, grant_id, expires_at, sign_in_id, scopes)
+  SELECT @refreshHash::bytea, grant_id, @refreshExpiresAt, sign_in_id, scopes FROM _access
   RETURNING grant_id
 )
 UPDATE oauth_grants
@@ -205,9 +218,23 @@ const _rotateOAuthRefresh = '''
 WITH _old AS (
   SELECT
     r.token_hash, r.grant_id, r.rotated_at, r.expires_at,
+    -- a token from before sign-ins were told apart becomes one of its own here
+    coalesce(r.sign_in_id, uuidv7()) AS sign_in_id,
     g.user_id, g.client_id, g.client_name, g.resource, g.revoked_at,
-    (SELECT t.scopes FROM api_tokens t WHERE t.grant_id = g.id ORDER BY t.id DESC LIMIT 1) AS token_scopes,
-    g.scopes AS grant_scopes
+    -- what this sign-in was given; one from before that was kept takes its
+    -- own newest access token's, else the grant's
+    coalesce(
+      r.scopes,
+      (
+        SELECT t.scopes
+        FROM api_tokens t
+        WHERE t.grant_id = g.id
+          AND t.sign_in_id IS NOT DISTINCT FROM r.sign_in_id
+        ORDER BY t.id DESC
+        LIMIT 1
+      ),
+      g.scopes
+    ) AS scopes
   FROM oauth_refresh_tokens r
   JOIN oauth_grants g ON g.id = r.grant_id
   WHERE r.token_hash = @refreshHash::bytea
@@ -227,10 +254,12 @@ WITH _old AS (
     AND expires_at > now()
     AND revoked_at IS NULL
 ), _rotated AS (
-  UPDATE oauth_refresh_tokens
-  SET rotated_at = now()
-  WHERE token_hash IN (SELECT token_hash FROM _live)
-  RETURNING grant_id
+  UPDATE oauth_refresh_tokens r
+  SET rotated_at = now(),
+      sign_in_id = l.sign_in_id
+  FROM _live l
+  WHERE r.token_hash = l.token_hash
+  RETURNING r.grant_id
 ), _stale AS (
   DELETE FROM oauth_refresh_tokens
   WHERE grant_id IN (SELECT grant_id FROM _rotated)
@@ -242,16 +271,16 @@ WITH _old AS (
     AND expires_at < now()
   RETURNING id
 ), _access AS (
-  INSERT INTO api_tokens (user_id, name, token_hash, hint, scopes, expires_at, grant_id, resource)
+  INSERT INTO api_tokens (user_id, name, token_hash, hint, scopes, expires_at, grant_id, resource, sign_in_id)
   SELECT
-    l.user_id, l.client_name, @accessHash::bytea, @accessHint, coalesce(l.token_scopes, l.grant_scopes),
-    @accessExpiresAt, l.grant_id, l.resource
+    l.user_id, l.client_name, @accessHash::bytea, @accessHint, l.scopes,
+    @accessExpiresAt, l.grant_id, l.resource, l.sign_in_id
   FROM _live l
   JOIN _rotated USING (grant_id)
-  RETURNING grant_id, scopes
+  RETURNING grant_id, scopes, sign_in_id
 ), _refresh AS (
-  INSERT INTO oauth_refresh_tokens (token_hash, grant_id, expires_at)
-  SELECT @newRefreshHash::bytea, grant_id, @refreshExpiresAt FROM _access
+  INSERT INTO oauth_refresh_tokens (token_hash, grant_id, expires_at, sign_in_id, scopes)
+  SELECT @newRefreshHash::bytea, grant_id, @refreshExpiresAt, sign_in_id, scopes FROM _access
   RETURNING grant_id
 ), _touch AS (
   UPDATE oauth_grants
@@ -268,8 +297,32 @@ SELECT
   (SELECT scopes FROM _access) AS scopes
 ''';
 
+// The grant a token is under, held before anything under it is touched: the
+// order a disconnect and a replayed code take, and the one a refresh and a
+// revoke take through this, so none of them deadlocks with another, and two
+// sign-ins revoking at once each see what the other left.
+const _lockOAuthTokenGrant = '''
+SELECT g.id
+FROM oauth_grants g
+WHERE g.client_id = @clientId
+  AND g.id IN (
+    SELECT grant_id FROM api_tokens WHERE token_hash = @tokenHash::bytea
+    UNION ALL
+    SELECT grant_id FROM oauth_refresh_tokens WHERE token_hash = @tokenHash::bytea
+  )
+FOR UPDATE OF g
+''';
+
 // RFC 7009: the client revokes one of its own tokens. An access token goes
-// alone; a refresh token takes its whole grant.
+// alone. A refresh token takes its sign-in: every token that came of the same
+// code, the access tokens issued with them, and a rotated one's successors,
+// since a host revokes what it holds and may hold a spent one. The grant goes
+// only with its last sign-in: it is every sign-in of one client by one
+// account, so a device signing out, or a host dropping the tokens it held
+// before signing in again, must not end the others. An approved code not yet
+// exchanged is a sign-in on its way, and keeps the grant too; so does one
+// spent within the last minute with no token issued since, which is an
+// exchange between its two steps.
 const _revokeOAuthToken = '''
 WITH _access AS (
   DELETE FROM api_tokens t
@@ -278,21 +331,65 @@ WITH _access AS (
     AND t.grant_id = g.id
     AND g.client_id = @clientId
   RETURNING t.id
+), _held AS (
+  SELECT r.grant_id, r.sign_in_id
+  FROM oauth_refresh_tokens r
+  JOIN oauth_grants g ON g.id = r.grant_id
+  WHERE r.token_hash = @tokenHash::bytea
+    AND g.client_id = @clientId
+    AND g.revoked_at IS NULL
+), _sign_in_refresh AS (
+  DELETE FROM oauth_refresh_tokens r
+  USING _held h
+  WHERE r.grant_id = h.grant_id
+    AND r.sign_in_id IS NOT DISTINCT FROM h.sign_in_id
+  RETURNING r.token_hash
+), _sign_in_access AS (
+  DELETE FROM api_tokens t
+  USING _held h
+  WHERE t.grant_id = h.grant_id
+    AND t.sign_in_id IS NOT DISTINCT FROM h.sign_in_id
+  RETURNING t.id
 ), _grant AS (
   UPDATE oauth_grants g
   SET revoked_at = now()
-  FROM oauth_refresh_tokens r
-  WHERE r.token_hash = @tokenHash::bytea
-    AND r.grant_id = g.id
-    AND g.client_id = @clientId
-    AND g.revoked_at IS NULL
+  FROM _held h
+  WHERE g.id = h.grant_id
+    AND NOT EXISTS (
+      SELECT 1
+      FROM oauth_refresh_tokens o
+      WHERE o.grant_id = g.id
+        AND o.sign_in_id IS DISTINCT FROM h.sign_in_id
+        AND o.rotated_at IS NULL
+        AND o.expires_at > now()
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM oauth_requests q
+      WHERE q.user_id = g.user_id
+        AND q.client_id = g.client_id
+        AND q.resource = g.resource
+        AND q.code_hash IS NOT NULL
+        AND (
+          (q.used_at IS NULL AND q.code_expires_at > now())
+          OR (
+            q.used_at > now() - interval '1 minute'
+            AND NOT EXISTS (
+              SELECT 1
+              FROM oauth_refresh_tokens n
+              WHERE n.grant_id = g.id
+                AND n.created_at >= q.used_at
+            )
+          )
+        )
+    )
   RETURNING g.id
 ), _grant_access AS (
   DELETE FROM api_tokens WHERE grant_id IN (SELECT id FROM _grant) RETURNING id
 ), _grant_refresh AS (
   DELETE FROM oauth_refresh_tokens WHERE grant_id IN (SELECT id FROM _grant) RETURNING token_hash
 )
-SELECT (SELECT count(*) FROM _access) + (SELECT count(*) FROM _grant) AS revoked
+SELECT (SELECT count(*) FROM _access) + (SELECT count(*) FROM _sign_in_refresh) AS revoked
 ''';
 
 const _listConnectedApps = '''

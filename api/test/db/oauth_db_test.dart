@@ -343,7 +343,260 @@ void main() {
       expect(await h.db.useToken(tokens.accessHash, resource: resource), isNull);
     });
 
-    test('revoking an access token kills it alone; revoking a refresh token takes the grant', () async {
+    /// Signs the same client in again for the same account: the same grant, a
+    /// sign-in of its own.
+    Future<TokenPair> again(String user, OAuthClient c, {List<String> scopes = const ['read']}) async {
+      final tokens = pair();
+      final issued = await h.db.issueTokens(
+        userId: user,
+        clientId: c.clientId,
+        resource: resource,
+        scopes: scopes,
+        tokens: tokens,
+      );
+      expect(issued, isTrue);
+      return tokens;
+    }
+
+    test('signing in again and revoking the refresh token held before keeps the new tokens', () async {
+      final (user, c, old) = await connected();
+      final fresh = await again(user, c);
+
+      // a host drops what it held before: its refresh token takes the access token issued with it,
+      // and nothing of the new sign-in
+      await h.db.revokeOAuthToken(tokenHash: old.refreshHash, clientId: c.clientId);
+      expect(await h.db.useToken(old.accessHash, resource: resource), isNull);
+      final spent = await h.db.rotateRefreshToken(refreshHash: old.refreshHash, clientId: c.clientId, tokens: pair());
+      expect(spent.outcome, RefreshOutcome.invalid);
+      expect((await h.db.useToken(fresh.accessHash, resource: resource))?.userId, user);
+      expect(await h.db.listConnectedApps(user), hasLength(1));
+
+      // the new sign-in refreshes, and revoking it, the last, ends the grant
+      final next = pair();
+      final rotated = await h.db.rotateRefreshToken(refreshHash: fresh.refreshHash, clientId: c.clientId, tokens: next);
+      expect(rotated.outcome, RefreshOutcome.rotated);
+      await h.db.revokeOAuthToken(tokenHash: next.refreshHash, clientId: c.clientId);
+      expect(await h.db.listConnectedApps(user), isEmpty);
+      expect(await h.db.useToken(next.accessHash, resource: resource), isNull);
+    });
+
+    test('revoking a refresh token already rotated takes what was issued in its place', () async {
+      final (user, c, first) = await connected();
+      final other = await again(user, c);
+      final second = pair();
+      await h.db.rotateRefreshToken(refreshHash: first.refreshHash, clientId: c.clientId, tokens: second);
+
+      // the host never got the answer to its refresh, and signs out with the token it still holds
+      await h.db.revokeOAuthToken(tokenHash: first.refreshHash, clientId: c.clientId);
+      expect(await h.db.useToken(second.accessHash, resource: resource), isNull);
+      final after = await h.db.rotateRefreshToken(
+        refreshHash: second.refreshHash,
+        clientId: c.clientId,
+        tokens: pair(),
+      );
+      expect(after.outcome, RefreshOutcome.invalid);
+      expect((await h.db.useToken(other.accessHash, resource: resource))?.userId, user, reason: 'another sign-in');
+      expect(await h.db.listConnectedApps(user), hasLength(1));
+    });
+
+    test('revoking the old refresh token before the new code is exchanged keeps the grant', () async {
+      final (user, c, old) = await connected();
+      final id = await h.db.createRequest(
+        clientId: c.clientId,
+        redirectUri: c.redirectUris.single,
+        codeChallenge: 'challenge',
+        scopes: ['read'],
+        resource: resource,
+        ttl: const Duration(minutes: 10),
+      );
+      final code = TokenSecret.hash(TokenSecret.random());
+      await h.db.approveRequest(requestId: id, userId: user, codeHash: code, codeTtl: const Duration(minutes: 1));
+
+      await h.db.revokeOAuthToken(tokenHash: old.refreshHash, clientId: c.clientId);
+      expect(await h.db.useToken(old.accessHash, resource: resource), isNull);
+      expect(await h.db.listConnectedApps(user), hasLength(1), reason: 'a sign-in is on its way');
+
+      final redeemed = (await h.db.redeemCode(code))!;
+      final fresh = pair();
+      final issued = await h.db.issueTokens(
+        userId: redeemed.userId,
+        clientId: redeemed.clientId,
+        resource: redeemed.resource,
+        scopes: redeemed.scopes,
+        tokens: fresh,
+      );
+      expect(issued, isTrue);
+      expect((await h.db.useToken(fresh.accessHash, resource: resource))?.userId, user);
+
+      // with the code spent, the last sign-in's revoke ends the grant as ever
+      await h.db.revokeOAuthToken(tokenHash: fresh.refreshHash, clientId: c.clientId);
+      expect(await h.db.listConnectedApps(user), isEmpty);
+    });
+
+    test('two sign-ins revoking at once end the grant between them', () async {
+      final (user, c, one) = await connected();
+      final two = await again(user, c);
+      await h.runBlocked(
+        hold: (tx) async {
+          await tx.execute(
+            Sql.named('SELECT 1 FROM oauth_grants WHERE user_id = @u FOR UPDATE'),
+            parameters: {'u': user},
+          );
+        },
+        calls: [
+          () => h.db.revokeOAuthToken(tokenHash: one.refreshHash, clientId: c.clientId),
+          () => h.db.revokeOAuthToken(tokenHash: two.refreshHash, clientId: c.clientId),
+        ],
+      );
+      expect(await h.db.listConnectedApps(user), isEmpty);
+      expect(await h.db.useToken(one.accessHash, resource: resource), isNull);
+      expect(await h.db.useToken(two.accessHash, resource: resource), isNull);
+    });
+
+    test('a refresh gives a sign-in the scopes it was given, whatever another sign-in holds', () async {
+      final (user, c, reader) = await connected();
+      final writer = await again(user, c, scopes: ['read', 'write:templates']);
+
+      final read = pair();
+      final first = await h.db.rotateRefreshToken(refreshHash: reader.refreshHash, clientId: c.clientId, tokens: read);
+      expect(first.scopes, ['read']);
+      expect((await h.db.useToken(read.accessHash, resource: resource))?.scopes, ['read']);
+
+      final wrote = await h.db.rotateRefreshToken(
+        refreshHash: writer.refreshHash,
+        clientId: c.clientId,
+        tokens: pair(),
+      );
+      expect(wrote.scopes, ['read', 'write:templates']);
+      // and again, down the chain
+      final later = await h.db.rotateRefreshToken(refreshHash: read.refreshHash, clientId: c.clientId, tokens: pair());
+      expect(later.scopes, ['read']);
+    });
+
+    group('tokens from before sign-ins were told apart', () {
+      /// Two sign-ins of one grant as they stood before: no sign-in id, no scopes kept.
+      Future<(String, OAuthClient, TokenPair, TokenPair)> before() async {
+        final (user, c, one) = await connected();
+        final two = await again(user, c, scopes: ['read', 'write:templates']);
+        await h.exec('UPDATE api_tokens SET sign_in_id = NULL WHERE user_id = @u', {'u': user});
+        await h.exec(
+          'UPDATE oauth_refresh_tokens SET sign_in_id = NULL, scopes = NULL '
+          'WHERE grant_id IN (SELECT id FROM oauth_grants WHERE user_id = @u)',
+          {'u': user},
+        );
+        return (user, c, one, two);
+      }
+
+      Future<Map<String, dynamic>> stored(TokenPair tokens) async {
+        final rows = await h.exec(
+          'SELECT sign_in_id::text, scopes FROM oauth_refresh_tokens WHERE token_hash = @h::bytea',
+          {'h': tokens.refreshHash},
+        );
+        return rows.single.toColumnMap();
+      }
+
+      test('together they are one sign-in, apart from a new one', () async {
+        final (user, c, one, two) = await before();
+        final fresh = await again(user, c);
+
+        await h.db.revokeOAuthToken(tokenHash: one.refreshHash, clientId: c.clientId);
+        expect(await h.db.useToken(one.accessHash, resource: resource), isNull);
+        expect(await h.db.useToken(two.accessHash, resource: resource), isNull);
+        expect((await h.db.useToken(fresh.accessHash, resource: resource))?.userId, user);
+        expect(await h.db.listConnectedApps(user), hasLength(1));
+      });
+
+      test("a refresh makes one a sign-in of its own, with its newest access token's scopes", () async {
+        final (user, c, one, two) = await before();
+        final next = pair();
+        final rotated = await h.db.rotateRefreshToken(refreshHash: one.refreshHash, clientId: c.clientId, tokens: next);
+        expect(rotated.outcome, RefreshOutcome.rotated);
+        // nothing says which access token was its own, so the newest of them answers
+        expect(rotated.scopes, ['read', 'write:templates']);
+        final successor = await stored(next);
+        expect(successor['sign_in_id'], isNotNull);
+        expect(successor['scopes'], ['read', 'write:templates']);
+        expect(
+          (await stored(one))['sign_in_id'],
+          successor['sign_in_id'],
+          reason: 'the spent token finds what came of it',
+        );
+
+        // it is its own sign-in now: the other signing out leaves it
+        await h.db.revokeOAuthToken(tokenHash: two.refreshHash, clientId: c.clientId);
+        expect((await h.db.useToken(next.accessHash, resource: resource))?.userId, user);
+        expect(await h.db.listConnectedApps(user), hasLength(1));
+        // and revoking the spent token it descends from ends it
+        await h.db.revokeOAuthToken(tokenHash: one.refreshHash, clientId: c.clientId);
+        expect(await h.db.useToken(next.accessHash, resource: resource), isNull);
+        expect(await h.db.listConnectedApps(user), isEmpty);
+      });
+
+      test("with no access token left, a refresh takes the grant's scopes, and keeps them", () async {
+        final (user, c, one, _) = await before();
+        await h.exec('DELETE FROM api_tokens WHERE user_id = @u', {'u': user});
+        final next = pair();
+        final rotated = await h.db.rotateRefreshToken(refreshHash: one.refreshHash, clientId: c.clientId, tokens: next);
+        // the grant was approved for reading alone
+        expect(rotated.scopes, ['read']);
+        expect((await stored(next))['scopes'], ['read']);
+      });
+    });
+
+    test('a revoke between a code being spent and its tokens being issued keeps the grant', () async {
+      final (user, c, old) = await connected();
+      final id = await h.db.createRequest(
+        clientId: c.clientId,
+        redirectUri: c.redirectUris.single,
+        codeChallenge: 'challenge',
+        scopes: ['read'],
+        resource: resource,
+        ttl: const Duration(minutes: 10),
+      );
+      final code = TokenSecret.hash(TokenSecret.random());
+      await h.db.approveRequest(requestId: id, userId: user, codeHash: code, codeTtl: const Duration(minutes: 1));
+      final redeemed = (await h.db.redeemCode(code))!;
+
+      await h.db.revokeOAuthToken(tokenHash: old.refreshHash, clientId: c.clientId);
+      final fresh = pair();
+      final issued = await h.db.issueTokens(
+        userId: redeemed.userId,
+        clientId: redeemed.clientId,
+        resource: redeemed.resource,
+        scopes: redeemed.scopes,
+        tokens: fresh,
+      );
+      expect(issued, isTrue);
+      expect((await h.db.useToken(fresh.accessHash, resource: resource))?.userId, user);
+
+      // its tokens issued, the spent code holds nothing up: signing out straight away ends the grant
+      await h.db.revokeOAuthToken(tokenHash: fresh.refreshHash, clientId: c.clientId);
+      expect(await h.db.listConnectedApps(user), isEmpty);
+    });
+
+    test('a refresh and a revoke of the same sign-in at once both answer', () async {
+      final (user, c, tokens) = await connected();
+      final next = pair();
+      await h.runBlocked(
+        hold: (tx) async {
+          await tx.execute(
+            Sql.named('SELECT 1 FROM oauth_grants WHERE user_id = @u FOR UPDATE'),
+            parameters: {'u': user},
+          );
+        },
+        calls: [
+          () async {
+            await h.db.rotateRefreshToken(refreshHash: tokens.refreshHash, clientId: c.clientId, tokens: next);
+          },
+          () => h.db.revokeOAuthToken(tokenHash: tokens.refreshHash, clientId: c.clientId),
+        ],
+      );
+      // whichever went first, the sign-in is over, and it was the grant's only one
+      expect(await h.db.useToken(next.accessHash, resource: resource), isNull);
+      expect(await h.db.listConnectedApps(user), isEmpty);
+    });
+
+    test('revoking an access token kills it alone; revoking the one refresh token takes the grant', () async {
       final (user, c, tokens) = await connected();
 
       await h.db.revokeOAuthToken(tokenHash: tokens.accessHash, clientId: c.clientId);

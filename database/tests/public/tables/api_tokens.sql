@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(29);
+SELECT plan(30);
 
 SELECT has_table('public'::name, 'api_tokens'::name);
 
@@ -20,10 +20,12 @@ SELECT columns_are(
                    'expires_at',
                    'revoked_at',
                    'grant_id',
-                   'resource'
+                   'resource',
+                   'sign_in_id'
                    ]
        );
 
+SELECT col_type_is('public'::name, 'api_tokens'::name, 'sign_in_id'::name, 'uuid'::name);
 SELECT col_type_is('public'::name, 'api_tokens'::name, 'id'::name, 'uuid'::name);
 SELECT col_type_is('public'::name, 'api_tokens'::name, 'user_id'::name, 'text'::name);
 SELECT col_type_is('public'::name, 'api_tokens'::name, 'name'::name, 'text'::name);

@@ -144,17 +144,23 @@ mixin _OAuth on _DatabaseBase implements OAuthService {
     required List<String> scopes,
     required TokenPair tokens,
   }) async {
-    final rows = await _pool.execute(
-      _issueOAuthTokens.toSql(),
-      parameters: {
-        'userId': userId,
-        'clientId': clientId,
-        'resource': resource,
-        'scopes': scopes,
-        ..._tokenParameters(tokens),
-        'refreshHash': tokens.refreshHash,
-      },
-    );
+    final rows = await _pool.runTx((tx) async {
+      await tx.execute(
+        _lockOAuthGrant.toSql(),
+        parameters: {'userId': userId, 'clientId': clientId, 'resource': resource},
+      );
+      return tx.execute(
+        _issueOAuthTokens.toSql(),
+        parameters: {
+          'userId': userId,
+          'clientId': clientId,
+          'resource': resource,
+          'scopes': scopes,
+          ..._tokenParameters(tokens),
+          'refreshHash': tokens.refreshHash,
+        },
+      );
+    });
     return rows.isNotEmpty;
   }
 
@@ -164,16 +170,19 @@ mixin _OAuth on _DatabaseBase implements OAuthService {
     required String clientId,
     required TokenPair tokens,
   }) async {
-    final rows = await _pool.execute(
-      _rotateOAuthRefresh.toSql(),
-      parameters: {
-        'refreshHash': refreshHash,
-        'clientId': clientId,
-        ..._tokenParameters(tokens),
-        'newRefreshHash': tokens.refreshHash,
-        'graceSeconds': reuseGrace.inSeconds,
-      },
-    );
+    final rows = await _pool.runTx((tx) async {
+      await tx.execute(_lockOAuthTokenGrant.toSql(), parameters: {'tokenHash': refreshHash, 'clientId': clientId});
+      return tx.execute(
+        _rotateOAuthRefresh.toSql(),
+        parameters: {
+          'refreshHash': refreshHash,
+          'clientId': clientId,
+          ..._tokenParameters(tokens),
+          'newRefreshHash': tokens.refreshHash,
+          'graceSeconds': reuseGrace.inSeconds,
+        },
+      );
+    });
     final row = rows.first.toColumnMap();
     return (
       outcome: RefreshOutcome.values.byName(row['outcome'] as String),
@@ -192,7 +201,11 @@ mixin _OAuth on _DatabaseBase implements OAuthService {
 
   @override
   Future<void> revokeOAuthToken({required Uint8List tokenHash, required String clientId}) async {
-    await _pool.execute(_revokeOAuthToken.toSql(), parameters: {'tokenHash': tokenHash, 'clientId': clientId});
+    final parameters = {'tokenHash': tokenHash, 'clientId': clientId};
+    await _pool.runTx((tx) async {
+      await tx.execute(_lockOAuthTokenGrant.toSql(), parameters: parameters);
+      await tx.execute(_revokeOAuthToken.toSql(), parameters: parameters);
+    });
   }
 
   @override

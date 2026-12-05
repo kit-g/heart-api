@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(14);
+SELECT plan(16);
 
 SELECT has_table('public'::name, 'oauth_refresh_tokens'::name);
 
@@ -12,7 +12,9 @@ SELECT columns_are(
                    'grant_id',
                    'created_at',
                    'expires_at',
-                   'rotated_at'
+                   'rotated_at',
+                   'sign_in_id',
+                   'scopes'
                    ]
        );
 
@@ -21,6 +23,8 @@ SELECT col_type_is('public'::name, 'oauth_refresh_tokens'::name, 'grant_id'::nam
 SELECT col_type_is('public'::name, 'oauth_refresh_tokens'::name, 'created_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'oauth_refresh_tokens'::name, 'expires_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'oauth_refresh_tokens'::name, 'rotated_at'::name, 'timestamp with time zone'::name);
+SELECT col_type_is('public'::name, 'oauth_refresh_tokens'::name, 'sign_in_id'::name, 'uuid'::name);
+SELECT col_type_is('public'::name, 'oauth_refresh_tokens'::name, 'scopes'::name, 'text[]'::name);
 
 SELECT col_is_pk('public'::name, 'oauth_refresh_tokens'::name, 'token_hash'::name);
 
