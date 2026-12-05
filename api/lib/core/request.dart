@@ -4,6 +4,19 @@ import 'package:relic/relic.dart';
 
 import '../models/errors.dart';
 
+extension Credentials on Request {
+  /// The `Authorization` header, or null when there is none or it does not
+  /// parse. Read with `tryGet`, as every header a client controls is here:
+  /// relic's typed getters throw on a value that does not parse, and relic
+  /// then answers a plain-text 400 of its own and logs the value, which for
+  /// this header is a token.
+  AuthorizationHeader? get credentials => headers.tryGet(Headers.authorization);
+
+  /// Whether an `Authorization` was sent that is not a scheme and its
+  /// credentials: a token without `Bearer`, most often.
+  bool get credentialsUnreadable => headers['authorization'] != null && credentials == null;
+}
+
 extension JsonBody on Request {
   /// The JSON object body. A body naming a health-shaped field anywhere in it
   /// is a 400, even where no route would read the field: health data never
@@ -22,7 +35,7 @@ extension JsonBody on Request {
   /// `Content-Type` only when the body has content, so an empty one is asked
   /// of the header: JSON declared and nothing sent stays a 400
   /// `malformed_request`, not a 415.
-  bool get saysJson => (body.bodyType?.mimeType ?? headers.contentType?.mimeType) == MimeType.json;
+  bool get saysJson => (body.bodyType?.mimeType ?? headers.tryGet(Headers.contentType)?.mimeType) == MimeType.json;
 
   /// Raw text body, whatever the declared content type — file uploads like a
   /// CSV export arrive as `text/csv`, `text/plain`, or `application/octet-stream`
@@ -121,7 +134,7 @@ extension Locale on Request {
     List<String> supportedLocales,
     String defaultLocale,
   ) {
-    switch (headers.acceptLanguage?.languages) {
+    switch (headers.tryGet(Headers.acceptLanguage)?.languages) {
       case null:
         return defaultLocale;
       case List l when l.isEmpty:

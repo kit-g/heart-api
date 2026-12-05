@@ -49,6 +49,21 @@ void main() {
       expect(await _status(handler, req()), 401);
     });
 
+    test('401, not an exception, for a header that is not a scheme and its credentials', () async {
+      final handler = authentication(shouldAuthenticate: (_) => true)(_next);
+      var asked = 0;
+      for (final authorization in ['good', 'Token good', 'Bearer']) {
+        final request = bareRequest(extraHeaders: {'authorization': authorization})
+          ..config = config
+          ..authenticator = (_, _) async {
+            asked++;
+            return User(id: 'u1', displayName: 'Sam');
+          };
+        expect(await _status(handler, request), 401, reason: authorization);
+      }
+      expect(asked, 0, reason: 'no token, so nothing is verified');
+    });
+
     test('accepts a valid token, sets the user, and continues', () async {
       final handler = authentication(shouldAuthenticate: (_) => true)(_next);
       final request = req(bearer: 'good')..authenticator = (_, _) async => User(id: 'u1', displayName: 'Sam');

@@ -1,3 +1,4 @@
+import 'package:heart/core/request.dart';
 import 'package:heart/core/response.dart';
 import 'package:heart/globals/config.dart';
 import 'package:heart/globals/firebase.dart';
@@ -16,7 +17,7 @@ Middleware authentication({bool Function(Request)? shouldAuthenticate}) {
 
       final firebaseId = request.config.firebaseProjectId;
 
-      if (request.headers.authorization case BearerAuthorizationHeader auth) {
+      if (request.credentials case BearerAuthorizationHeader auth) {
         try {
           final user = await request.authenticator(firebaseId, auth.token);
           request.user = user;
@@ -35,6 +36,9 @@ Middleware authentication({bool Function(Request)? shouldAuthenticate}) {
           return JsonResponse.unauthorized();
         }
       }
+      // Counted, never quoted: this line is how a build that sends such a
+      // header would be found, and the value may be a token.
+      if (request.credentialsUnreadable) _logger.warning('Authorization header did not parse');
       return JsonResponse.unauthorized();
     };
   };

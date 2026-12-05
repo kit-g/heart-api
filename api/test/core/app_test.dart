@@ -66,11 +66,13 @@ void main() {
     String? token,
     String? appVersion,
     String? contentType,
+    String? authorization,
   }) async {
     final client = HttpClient();
     try {
       final request = await client.openUrl(method, Uri.parse('http://127.0.0.1:$port$path'));
       if (token != null) request.headers.set('authorization', 'Bearer $token');
+      if (authorization != null) request.headers.set('authorization', authorization);
       if (appVersion != null) request.headers.set('x-app-version', appVersion);
       if (contentType != null) request.headers.set('content-type', contentType);
       final response = await request.close();
@@ -90,6 +92,15 @@ void main() {
 
     test('a protected route returns 401 without a token', () async {
       expect((await send('GET', '/accounts/u1/goals')).status, 401);
+    });
+
+    test('an Authorization that is not a scheme and its credentials is the 401 of no token', () async {
+      // heart-api#536: relic answered these itself, a plain-text 400.
+      final none = await send('GET', '/accounts/u1/goals');
+      for (final authorization in ['good', 'Token good', 'Bearer']) {
+        final res = await send('GET', '/accounts/u1/goals', authorization: authorization);
+        expect((res.status, res.body), (401, none.body), reason: authorization);
+      }
     });
 
     test('a protected route returns 401 for a rejected token', () async {

@@ -57,6 +57,16 @@ void main() {
 
   tearDown(() => app.stop());
 
+  test('a token sent without Bearer is a 401 that says how to send one, not a plain 400', () async {
+    // heart-api#536. The header's value is a live token: it is answered, never echoed.
+    final response = await app.send('GET', '/me', token: null, extraHeaders: {'authorization': secret});
+    expect(response.status, 401);
+    expect((jsonDecode(response.body) as Map)['code'], 'invalid_token');
+    expect(response.headers['www-authenticate'], startsWith('Bearer realm="heart"'));
+    expect(response.body, isNot(contains(secret)));
+    verifyNever(app.db.useToken(any, count: anyNamed('count'), resource: anyNamed('resource')));
+  });
+
   test('a Firebase token is not accepted on /me', () async {
     final response = await app.send('GET', '/me', token: AppHarness.goodToken);
     expect(response.status, 401);
