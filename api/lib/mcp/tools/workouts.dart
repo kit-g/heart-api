@@ -190,7 +190,7 @@ extension on Request {
       body: {
         // minted at the start, as an import's is, so the workout sorts where
         // its day puts it wherever ids are the order
-        'id': start.toUuidV7(),
+        'id': uuidV7(at: start),
         'name': name,
         'start': start.toIso8601String(),
         'end': end.toIso8601String(),
@@ -328,18 +328,6 @@ extension on Category {
       return 'is of a $value exercise, which takes ${named({...needs, ...takes})}, not ${named(extra)}';
     }
     return null;
-  }
-}
-
-extension on DateTime {
-  /// A v7 id as one minted at this moment would be: its milliseconds, then
-  /// random bits.
-  String toUuidV7() {
-    final random = Random.secure();
-    String hex(int digits) => [for (var i = 0; i < digits; i++) random.nextInt(16).toRadixString(16)].join();
-    final ms = millisecondsSinceEpoch.toRadixString(16).padLeft(12, '0');
-    final variant = (8 + random.nextInt(4)).toRadixString(16);
-    return '${ms.substring(0, 8)}-${ms.substring(8)}-7${hex(3)}-$variant${hex(3)}-${hex(12)}';
   }
 }
 

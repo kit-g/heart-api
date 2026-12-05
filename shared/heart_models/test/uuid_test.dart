@@ -17,4 +17,13 @@ void main() {
       expect(isUuidV7(''), isFalse);
     });
   });
+
+  test('uuidV7(at:) mints an id as of that moment, a different one each time', () {
+    final at = DateTime.utc(2026, 11, 27, 23, 30);
+    final id = uuidV7(at: at);
+    expect(isUuidV7(id), isTrue);
+    expect(timestampOfUuidV7(id), at);
+    expect(uuidV7(at: at), isNot(id));
+    expect(uuidV7(at: at).compareTo(uuidV7()), lessThan(0));
+  });
 }

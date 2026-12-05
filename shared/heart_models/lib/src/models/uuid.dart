@@ -1,8 +1,14 @@
+import 'package:uuid/data.dart';
 import 'package:uuid/v7.dart';
 
 var _uuid = const UuidV7();
 
-String uuidV7() => _uuid.generate();
+/// A new v7 uuid, minted now, or as one minted [at] a moment would be: what
+/// gives something that happened earlier the place its time puts it wherever
+/// ids are the order.
+String uuidV7({DateTime? at}) {
+  return _uuid.generate(options: at == null ? null : V7Options(at.millisecondsSinceEpoch, null));
+}
 
 final _v7 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
