@@ -208,8 +208,9 @@ abstract interface class OAuthService {
     required TokenPair tokens,
   });
 
-  /// RFC 7009 revocation by the client itself: an access token goes alone,
-  /// a refresh token takes its grant with it.
+  /// RFC 7009 revocation by the client itself: an access token goes alone, a
+  /// refresh token takes the sign-in it came from, and the grant goes only
+  /// with its last sign-in.
   Future<void> revokeOAuthToken({required Uint8List tokenHash, required String clientId});
 
   Future<List<ConnectedApp>> listConnectedApps(String userId);

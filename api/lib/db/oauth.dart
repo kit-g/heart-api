@@ -192,7 +192,11 @@ mixin _OAuth on _DatabaseBase implements OAuthService {
 
   @override
   Future<void> revokeOAuthToken({required Uint8List tokenHash, required String clientId}) async {
-    await _pool.execute(_revokeOAuthToken.toSql(), parameters: {'tokenHash': tokenHash, 'clientId': clientId});
+    final parameters = {'tokenHash': tokenHash, 'clientId': clientId};
+    await _pool.runTx((tx) async {
+      await tx.execute(_lockOAuthTokenGrant.toSql(), parameters: parameters);
+      await tx.execute(_revokeOAuthToken.toSql(), parameters: parameters);
+    });
   }
 
   @override
