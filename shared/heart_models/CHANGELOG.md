@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.72.0
+
+How an exercise's weight counts, and which sides a set did (heart-api#445, heart-of-yours#624,
+heart-of-yours#549).
+
+- Added: `Exercise.implementCount` (`implements` on the wire): how many of the logged weight a rep
+  moves at once, 1, or 2 for a dumbbell in each hand. `Exercise.oneSided`: the exercise is done one
+  side at a time, so a set is its reps on each side. Both are read from a library exercise and from
+  the user's own, written by `toMap` (`implements`, and `oneSided` as 1/0 like `own`), and taken by
+  the factory and `copyWith`. An exercise that says neither is one implement, both sides at once.
+- Added: `SetSides` (`both`, `left`, `right`), and `ExerciseSet.sides`. A set read without the key
+  is `both`. `toMap` writes `sides` only for a set that was read with it or had it assigned: a
+  build with no column for it yet writes no key, and the server keeps what it stores. A word this
+  build doesn't know reads as `both` and is written back untouched (`sidesValue`), as a set type is.
+- Added: `ExerciseSet.multiplier`, the implements times the sides done on a one-sided exercise, and
+  `ExerciseSet.volume`, weight × reps × `multiplier` for the categories whose weight is lifted
+  (null for assisted work and the rest). `weight` and `total` stay what was logged.
+- Added: `RecordSet.multiplier` (1 when the row has none). `RecordSet.volume`, and so `totalVolume`
+  and `bestVolume`, count it, and a `bestVolume` record says the `multiplier` when it isn't 1; heaviest, the estimated 1RM, rep maxes and the average working weight
+  read the weight as logged.
+- Added: `TemplateSetRequest.sides`, left out of the body when null, and `PlannedSet.sides`.
+
 ## 2.71.0
 
 - Added: `uuidV7(at:)` mints an id as of a given moment, for something that happened earlier and

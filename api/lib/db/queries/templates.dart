@@ -45,7 +45,7 @@ _order_to_id AS (
 _exercise_lookup AS (
   -- ids are unique, so the old DISTINCT ON (name) user-over-global tie-break
   -- is gone; visibility still scopes to globals plus the caller's own rows
-  SELECT DISTINCT e.id, e.name, e.category, e.target
+  SELECT DISTINCT e.id, e.name, e.category, e.target, e.implements, e.one_sided
   FROM exercises e
   JOIN _order_to_id otn ON otn.exercise_id = e.id
   WHERE e.user_id IS NULL OR e.user_id = @userId
@@ -93,7 +93,7 @@ _sets_input AS (
   LATERAL jsonb_array_elements(ex->'sets') WITH ORDINALITY ord(s, ordinality)
 ),
 _inserted_sets AS (
-  INSERT INTO template_exercise_sets (id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target)
+  INSERT INTO template_exercise_sets (id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target, sides)
   SELECT
     CASE
       WHEN (si.set_data->>'id') IS NULL
@@ -108,10 +108,11 @@ _inserted_sets AS (
     (si.set_data->>'distance')::real,
     si.set_order,
     _set_type_code(si.set_data->>'set_type'),
-    nullif(si.set_data->'target', 'null'::jsonb)
+    nullif(si.set_data->'target', 'null'::jsonb),
+    nullif(si.set_data->>'sides', 'both')
   FROM _sets_input si
   JOIN _inserted_exercises ie ON ie.exercise_order = si.exercise_order
-  RETURNING id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target
+  RETURNING id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target, sides
 ),
 _sets_json AS (
   SELECT
@@ -120,7 +121,7 @@ _sets_json AS (
       jsonb_build_object(
         'id', id, 'weight', weight, 'reps', reps,
         'duration', duration, 'distance', distance, 'set_order', set_order,
-        'set_type', _set_type_name(set_type), 'target', target
+        'set_type', _set_type_name(set_type), 'target', target, 'sides', coalesce(sides, 'both')
       ) ORDER BY set_order
     ) AS sets_json
   FROM _inserted_sets
@@ -134,7 +135,9 @@ _exercises_json AS (
         'id', el.id,
         'name', _exercise_name(el.id, el.name, @locale::text),
         'category', el.category,
-        'target', el.target
+        'target', el.target,
+        'implements', el.implements,
+        'oneSided', el.one_sided
       ),
       'exercise_order', ie.exercise_order,
       'rest', ie.rest,
@@ -227,7 +230,7 @@ _order_to_id AS (
 _exercise_lookup AS (
   -- ids are unique, so the old DISTINCT ON (name) user-over-global tie-break
   -- is gone; visibility still scopes to globals plus the caller's own rows
-  SELECT DISTINCT e.id, e.name, e.category, e.target
+  SELECT DISTINCT e.id, e.name, e.category, e.target, e.implements, e.one_sided
   FROM exercises e
   JOIN _order_to_id otn ON otn.exercise_id = e.id
   WHERE e.user_id IS NULL OR e.user_id = @userId
@@ -327,9 +330,9 @@ _set_rows AS (
   FROM _sets_input si
   JOIN _kept_exercises ke ON ke.exercise_order = si.exercise_order
 ),
--- a set whose payload leaves set_type or target out (a client that doesn't
--- know the field) keeps the stored value; an explicit one, normal and null
--- included, sets it
+-- a set whose payload leaves set_type, target or sides out (a client that
+-- doesn't know the field) keeps the stored value; an explicit one, normal,
+-- null and both included, sets it
 _updated_sets AS (
   UPDATE template_exercise_sets tes
   SET
@@ -340,13 +343,14 @@ _updated_sets AS (
     distance = (sr.set_data->>'distance')::real,
     set_order = sr.set_order,
     set_type = CASE WHEN sr.set_data ? 'set_type' THEN _set_type_code(sr.set_data->>'set_type') ELSE tes.set_type END,
-    target = CASE WHEN sr.set_data ? 'target' THEN nullif(sr.set_data->'target', 'null'::jsonb) ELSE tes.target END
+    target = CASE WHEN sr.set_data ? 'target' THEN nullif(sr.set_data->'target', 'null'::jsonb) ELSE tes.target END,
+    sides = CASE WHEN sr.set_data ? 'sides' THEN nullif(sr.set_data->>'sides', 'both') ELSE tes.sides END
   FROM _set_rows sr
   WHERE tes.id = sr.id AND tes.id IN (SELECT id FROM _previous_sets)
-  RETURNING tes.id, tes.template_exercise_id, tes.weight, tes.reps, tes.duration, tes.distance, tes.set_order, tes.set_type, tes.target
+  RETURNING tes.id, tes.template_exercise_id, tes.weight, tes.reps, tes.duration, tes.distance, tes.set_order, tes.set_type, tes.target, tes.sides
 ),
 _inserted_sets AS (
-  INSERT INTO template_exercise_sets (id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target)
+  INSERT INTO template_exercise_sets (id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target, sides)
   SELECT
     CASE
       WHEN sr.id IS NULL OR EXISTS (SELECT 1 FROM template_exercise_sets x WHERE x.id = sr.id) THEN uuidv7()
@@ -359,10 +363,11 @@ _inserted_sets AS (
     (sr.set_data->>'distance')::real,
     sr.set_order,
     _set_type_code(sr.set_data->>'set_type'),
-    nullif(sr.set_data->'target', 'null'::jsonb)
+    nullif(sr.set_data->'target', 'null'::jsonb),
+    nullif(sr.set_data->>'sides', 'both')
   FROM _set_rows sr
   WHERE sr.id IS NULL OR sr.id NOT IN (SELECT id FROM _previous_sets)
-  RETURNING id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target
+  RETURNING id, template_exercise_id, weight, reps, duration, distance, set_order, set_type, target, sides
 ),
 -- every stored set the body no longer names, whether its exercise stays or goes
 _deleted_sets AS (
@@ -383,7 +388,7 @@ _sets_json AS (
       jsonb_build_object(
         'id', id, 'weight', weight, 'reps', reps,
         'duration', duration, 'distance', distance, 'set_order', set_order,
-        'set_type', _set_type_name(set_type), 'target', target
+        'set_type', _set_type_name(set_type), 'target', target, 'sides', coalesce(sides, 'both')
       ) ORDER BY set_order
     ) AS sets_json
   FROM _written_sets
@@ -397,7 +402,9 @@ _exercises_json AS (
         'id', el.id,
         'name', _exercise_name(el.id, el.name, @locale::text),
         'category', el.category,
-        'target', el.target
+        'target', el.target,
+        'implements', el.implements,
+        'oneSided', el.one_sided
       ),
       'exercise_order', ke.exercise_order,
       'rest', ke.rest,
@@ -591,6 +598,7 @@ _master_exercises AS (
     te.pattern,
     te.total_reps,
     e.name, e.category, e.target, e.instructions, e.asset, e.thumbnail, e.muscles, e.movement, e.health,
+    e.implements, e.one_sided,
     (
       SELECT e2.id FROM exercises e2
       WHERE lower(e2.name) = lower(e.name)
@@ -606,10 +614,12 @@ _master_exercises AS (
 -- DISTINCT ON dedupes across masters that name the same missing exercise.
 _copied_exercises AS (
   INSERT INTO exercises (
-    name, category, target, instructions, asset, thumbnail, muscles, movement, health, user_id, coach_id
+    name, category, target, instructions, asset, thumbnail, muscles, movement, health, implements, one_sided,
+    user_id, coach_id
   )
   SELECT DISTINCT ON (lower(name))
-    name, category, target, instructions, asset, thumbnail, muscles, movement, health, @studentId, @coachId
+    name, category, target, instructions, asset, thumbnail, muscles, movement, health, implements, one_sided,
+    @studentId, @coachId
   FROM _master_exercises
   WHERE resolved_id IS NULL
   RETURNING id, name
@@ -645,8 +655,8 @@ _new_exercises AS (
   RETURNING id, template_id, exercise_order
 ),
 _new_sets AS (
-  INSERT INTO template_exercise_sets (template_exercise_id, weight, reps, duration, distance, set_order, set_type, target)
-  SELECT ne.id, tes.weight, tes.reps, tes.duration, tes.distance, tes.set_order, tes.set_type, tes.target
+  INSERT INTO template_exercise_sets (template_exercise_id, weight, reps, duration, distance, set_order, set_type, target, sides)
+  SELECT ne.id, tes.weight, tes.reps, tes.duration, tes.distance, tes.set_order, tes.set_type, tes.target, tes.sides
   FROM _new_exercises ne
   JOIN _new_template nt ON nt.id = ne.template_id
   JOIN _resolved_exercises re

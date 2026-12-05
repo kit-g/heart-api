@@ -124,6 +124,13 @@ final _logSchema = <String, dynamic>{
                 'distanceKm': {'type': 'number', 'minimum': 0, 'maximum': _maxLogged['distance']},
                 'seconds': {'type': 'integer', 'minimum': 0, 'maximum': _maxLogged['duration']},
                 'rpe': {'type': 'number', 'minimum': 1, 'maximum': 10, 'description': 'In half steps.'},
+                'sides': {
+                  'type': 'string',
+                  'enum': [for (final sides in SetSides.values) sides.value],
+                  'description':
+                      'On an exercise done one side at a time: left or right when only that side was done. Leave '
+                      'out for both.',
+                },
                 'target': {
                   'type': 'object',
                   'description':
@@ -277,6 +284,7 @@ extension on Request {
                       duration: set['duration'] as num?,
                     ).toMcp(),
                     'rpe': ?set['rpe'],
+                    'sides': ?(set['sides'] == SetSides.both.value ? null : set['sides']),
                     'target': ?(set['target'] as Object?).toMcpUnits(),
                   },
               ],
@@ -390,7 +398,7 @@ extension on Map<String, dynamic> {
   /// numbers within what a set can be. Whether they are the ones its exercise
   /// measures is checked once the exercise is known.
   Map<String, dynamic> _toLoggedSet(String at) {
-    const offered = {'type', 'weightKg', 'reps', 'distanceKm', 'seconds', 'rpe', 'target'};
+    const offered = {'type', 'weightKg', 'reps', 'distanceKm', 'seconds', 'rpe', 'sides', 'target'};
     if (keys.where((key) => !offered.contains(key)).firstOrNull case final String key) {
       throw ToolError('$at.$key is not something a set takes: ${offered.join(', ')}.');
     }
@@ -413,6 +421,7 @@ extension on Map<String, dynamic> {
       'completed': true,
       if (this['type'] case final Object type) 'set_type': type,
       if (this['rpe'] case final Object rpe) 'rpe': rpe,
+      if (containsKey('sides')) 'sides': this['sides'],
       // the plan a preview showed beside the set, passed back with it
       if (this['target'] case final Object target)
         'target': switch (target) {
@@ -476,6 +485,7 @@ extension on Template {
                 'duration': ?set.duration,
                 'completed': true,
                 if (set.setType != .normal) 'set_type': set.setType.value,
+                if (set.sides != .both) 'sides': set.sides.value,
                 if (set.target case final SetTarget target when !target.isEmpty) 'target': target.toMap(),
               },
           ],

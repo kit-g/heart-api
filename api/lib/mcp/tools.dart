@@ -188,7 +188,10 @@ final List<McpTool> tools = [
         'One workout in full: every exercise and set, with set types, RPE and notes, and the target a set aimed '
         'for when the session came from a template or program: ranges with min and max (no max is as many as '
         'possible, amrap up to max), rir as reps in reserve, and a share of the training max, of the lift named '
-        'by of when it is another. A target is the plan, not what was done.',
+        'by of when it is another. A target is the plan, not what was done. weightKg is the weight as logged: an '
+        'exercise with implements 2 moves two of it a rep (a dumbbell in each hand), and one with oneSided true '
+        'is done on each side in turn, so a set of it counts twice unless its sides says left or right. Volume is '
+        'weightKg times reps times those; sides says what was done, never why.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -225,7 +228,8 @@ final List<McpTool> tools = [
     title: 'Personal records',
     description:
         'Personal records per exercise, the same ones the app shows: heaviest set, estimated 1RM (Brzycki), '
-        'best volume set, rep maxes, most reps, longest distance or duration, best pace (seconds per km), with '
+        'best volume set (its value counts the weight by its multiplier, when it has one: two dumbbells, or both '
+        'sides of a one-sided lift), rep maxes, most reps, longest distance or duration, best pace (seconds per km), with '
         'the date and workout each was set in and what it beat. A rep max is the heaviest set of exactly that '
         'many reps, so a higher count can be heavier. Weights in kg, distances in km, durations in seconds. '
         'Exercises come by name, a page at a time: pass `exercise` to narrow to names containing that text, or '
@@ -302,7 +306,8 @@ final List<McpTool> tools = [
     description:
         "One exercise's sessions, newest first: the working sets of each, and the values the app's progress "
         'chart plots for it (top set, estimated 1RM by Brzycki, volume, average working weight, reps; distance, '
-        'duration and pace for cardio). Weights in kg, distances in km, durations in seconds, pace in seconds per '
+        'duration and pace for cardio). A set with a multiplier counts its weight that many times toward volume '
+        '(two dumbbells, or both sides of a one-sided lift); weightKg stays the weight logged. Weights in kg, distances in km, durations in seconds, pace in seconds per '
         'km. Exercise ids come from get_workout or get_personal_records. Paged: pass the returned cursor for older '
         'sessions. `from` and `to` keep to workouts started in that span.$_warnings',
     inputSchema: {
@@ -367,7 +372,8 @@ final List<McpTool> tools = [
     title: 'Training volume',
     description:
         'Week by week: the finished workouts, their time in seconds less pauses, totalVolume (weight times reps '
-        'of the working sets, in kg; bodyweight and assisted work add nothing), and working sets (warm-ups left '
+        'of the working sets, in kg, the weight counted twice where a rep moves two of it or a set is done on '
+        'both sides in turn; bodyweight and assisted work add nothing), and working sets (warm-ups left '
         'out) and sessions per muscle group and per movement pattern: what the app counts on its weekly card. A '
         'set counts fully for the muscles an exercise works first and partly (usually half) for the ones it works '
         'second, so sets per muscle may be fractional; round them when answering. primarySets is the part from '
@@ -1158,6 +1164,7 @@ extension on Workout {
             'id': exercise.exercise.id,
             'name': exercise.exercise.name,
             'category': exercise.exercise.category.value,
+            ...exercise.exercise.toMcpWeightCount(),
             'quotedFrom': ?coached.from(exercise.exercise.id),
             ...quoted({'note': ?exercise.note}),
             'sets': [
@@ -1189,11 +1196,12 @@ extension on Workout {
 
 extension on ExerciseSet {
   /// A set as the tools show it: its type only when it isn't a normal set,
-  /// `completed` only when it wasn't.
+  /// its sides only when it was one, `completed` only when it wasn't.
   Map<String, dynamic> toMcp() {
     return {
       'type': ?(setType == .normal ? null : setType.value),
       ...(weight: weight, reps: reps, distance: distance, duration: duration).toMcp(),
+      'sides': ?(sides == .both ? null : sides.value),
       'rpe': ?rpe,
       if (!isCompleted) 'completed': false,
     };
@@ -1211,9 +1219,24 @@ extension on SetTarget {
 }
 
 extension on RecordSet {
-  /// A set in an exercise's history: its measurements alone.
+  /// A set in an exercise's history: its measurements, and how many times
+  /// volume counts its weight when that isn't once.
   Map<String, dynamic> toMcp() {
-    return (weight: weight, reps: reps, distance: distance, duration: duration).toMcp();
+    return {
+      ...(weight: weight, reps: reps, distance: distance, duration: duration).toMcp(),
+      if (multiplier != 1) 'multiplier': multiplier,
+    };
+  }
+}
+
+extension on Exercise {
+  /// How the exercise's weight counts toward volume, where it isn't once a
+  /// rep: nothing for a barbell.
+  Map<String, dynamic> toMcpWeightCount() {
+    return {
+      if (implementCount != 1) 'implements': implementCount,
+      if (oneSided) 'oneSided': true,
+    };
   }
 }
 

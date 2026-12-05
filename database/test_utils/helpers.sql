@@ -167,7 +167,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION validate_format_exercise_set(_set JSONB) RETURNS SETOF BOOL AS
 $$
 BEGIN
-    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_set)) = 12;
+    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_set)) = 13;
     RETURN NEXT jsonb_typeof(_set -> 'id') = 'string';
     RETURN NEXT jsonb_typeof(_set -> 'weight') = 'number' OR jsonb_typeof(_set -> 'weight') = 'null';
     RETURN NEXT jsonb_typeof(_set -> 'reps') = 'number' OR jsonb_typeof(_set -> 'reps') = 'null';
@@ -180,13 +180,14 @@ BEGIN
     RETURN NEXT jsonb_typeof(_set -> 'set_type') = 'string' OR jsonb_typeof(_set -> 'set_type') = 'null';
     RETURN NEXT jsonb_typeof(_set -> 'rpe') = 'number' OR jsonb_typeof(_set -> 'rpe') = 'null';
     RETURN NEXT jsonb_typeof(_set -> 'target') = 'object' OR jsonb_typeof(_set -> 'target') = 'null';
+    RETURN NEXT _set ->> 'sides' IN ('both', 'left', 'right');
 END
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION validate_format_template_set(_set JSONB) RETURNS SETOF BOOL AS
 $$
 BEGIN
-    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_set)) = 8;
+    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_set)) = 9;
     RETURN NEXT jsonb_typeof(_set -> 'id') = 'string';
     RETURN NEXT jsonb_typeof(_set -> 'weight') = 'number' OR jsonb_typeof(_set -> 'weight') = 'null';
     RETURN NEXT jsonb_typeof(_set -> 'reps') = 'number' OR jsonb_typeof(_set -> 'reps') = 'null';
@@ -195,6 +196,7 @@ BEGIN
     RETURN NEXT jsonb_typeof(_set -> 'set_order') = 'number';
     RETURN NEXT jsonb_typeof(_set -> 'set_type') = 'string';
     RETURN NEXT jsonb_typeof(_set -> 'target') = 'object' OR jsonb_typeof(_set -> 'target') = 'null';
+    RETURN NEXT _set ->> 'sides' IN ('both', 'left', 'right');
 END
 $$ LANGUAGE plpgsql;
 
@@ -205,11 +207,13 @@ BEGIN
     RETURN NEXT jsonb_typeof(_we -> 'superset') IN ('number', 'null');
     RETURN NEXT jsonb_typeof(_we -> 'id') = 'string';
     RETURN NEXT jsonb_typeof(_we -> 'exercise') = 'object';
-    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_we -> 'exercise')) = 4;
+    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_we -> 'exercise')) = 6;
     RETURN NEXT jsonb_typeof(_we -> 'exercise' -> 'id') = 'string';
     RETURN NEXT jsonb_typeof(_we -> 'exercise' -> 'name') = 'string';
     RETURN NEXT jsonb_typeof(_we -> 'exercise' -> 'category') = 'string';
     RETURN NEXT jsonb_typeof(_we -> 'exercise' -> 'target') = 'string';
+    RETURN NEXT jsonb_typeof(_we -> 'exercise' -> 'implements') = 'number';
+    RETURN NEXT jsonb_typeof(_we -> 'exercise' -> 'oneSided') = 'boolean';
     RETURN NEXT jsonb_typeof(_we -> 'exercise_order') = 'number';
     RETURN NEXT jsonb_typeof(_we -> 'met') = 'number' OR jsonb_typeof(_we -> 'met') = 'null';
     RETURN NEXT jsonb_typeof(_we -> 'note') = 'string' OR jsonb_typeof(_we -> 'note') = 'null';
@@ -227,11 +231,13 @@ BEGIN
     RETURN NEXT jsonb_typeof(_te -> 'id') = 'string';
     RETURN NEXT jsonb_typeof(_te -> 'rest') IN ('number', 'null');
     RETURN NEXT jsonb_typeof(_te -> 'exercise') = 'object';
-    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_te -> 'exercise')) = 4;
+    RETURN NEXT (SELECT count(*) FROM jsonb_object_keys(_te -> 'exercise')) = 6;
     RETURN NEXT jsonb_typeof(_te -> 'exercise' -> 'id') = 'string';
     RETURN NEXT jsonb_typeof(_te -> 'exercise' -> 'name') = 'string';
     RETURN NEXT jsonb_typeof(_te -> 'exercise' -> 'category') = 'string';
     RETURN NEXT jsonb_typeof(_te -> 'exercise' -> 'target') = 'string';
+    RETURN NEXT jsonb_typeof(_te -> 'exercise' -> 'implements') = 'number';
+    RETURN NEXT jsonb_typeof(_te -> 'exercise' -> 'oneSided') = 'boolean';
     RETURN NEXT jsonb_typeof(_te -> 'exercise_order') = 'number';
     RETURN NEXT jsonb_typeof(_te -> 'sets') = 'array';
 END

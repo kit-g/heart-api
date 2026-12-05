@@ -20,6 +20,8 @@ import 'units.dart';
 ///
 /// Volume counts done working sets, as the app's does: warm-ups and sets not
 /// done are left out, and so is assisted work, whose weight is help, not load.
+/// A set's weight is the one logged; volume counts it once per implement, and
+/// once per side done where the exercise is one-sided.
 /// Calories are the MET estimate and say so wherever they show. Weights and
 /// distances show in the user's units (`unitSystem` on the result).
 ///
@@ -58,7 +60,7 @@ class WorkoutCard extends StatelessComponent {
         if (set['type'] == 'warmup' || set['completed'] == false) continue;
         if ((set['weightKg'], set['reps']) case (final num weight, final num reps)
             when exercise['category'] != 'Assisted Body Weight') {
-          volume += weight * reps;
+          volume += weight * reps * exercise.timesCounted(set);
         }
         if (set['distanceKm'] case final num km) distance += km;
       }
@@ -124,6 +126,19 @@ class WorkoutCard extends StatelessComponent {
           ]),
       ]),
     ]);
+  }
+}
+
+extension on Map<String, Object?> {
+  /// How many times volume counts the weight of [set], a set of this
+  /// exercise: its `implements`, times the sides done when it is `oneSided`.
+  num timesCounted(Map<String, Object?> set) {
+    final implements = switch (this['implements']) {
+      final num count when count > 0 => count,
+      _ => 1,
+    };
+    final sides = this['oneSided'] == true && set['sides'] == null ? 2 : 1;
+    return implements * sides;
   }
 }
 

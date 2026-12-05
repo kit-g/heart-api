@@ -235,6 +235,43 @@ void main() {
         );
       });
 
+      test('sides are forwarded as their word, an explicit null as both (heart-api#445)', () {
+        expect(
+          sets([
+            {'weight': 20, 'sides': 'left'},
+            {'weight': 20, 'sides': 'right'},
+            {'weight': 20, 'sides': 'both'},
+            {'weight': 20, 'sides': null},
+            // an older build's set: the key stays out, and the replace keeps what is stored
+            {'weight': 20},
+          ]),
+          [
+            {'weight': 20, 'sides': 'left'},
+            {'weight': 20, 'sides': 'right'},
+            {'weight': 20, 'sides': 'both'},
+            {'weight': 20, 'sides': 'both'},
+            {'weight': 20},
+          ],
+        );
+      });
+
+      test('unknown sides are a 400 naming the set', () {
+        for (final bad in ['Left', 'alternating', 1]) {
+          expect(
+            () => sets([
+              {'weight': 20},
+              {'weight': 20, 'sides': bad},
+            ]),
+            throwsA(
+              isA<BadRequest>()
+                  .having((e) => e.code, 'code', 'invalid_sides')
+                  .having((e) => e.reason, 'reason', contains('exercises[0].sets[1]')),
+            ),
+            reason: '$bad',
+          );
+        }
+      });
+
       test('an unknown set type is a 400 naming the set', () {
         expect(
           () => sets([

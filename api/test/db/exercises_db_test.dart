@@ -389,6 +389,65 @@ void main() {
     });
   });
 
+  group('how a custom exercise\'s weight counts (heart-api#445)', () {
+    test('created without saying, it is one implement, both sides at once', () async {
+      final row = await h.db.createExercise(
+        userId: ownerId,
+        name: h.uniqueName('Plain'),
+        category: 'Barbell',
+        target: 'Back',
+      );
+      expect(row['implements'], 1);
+      expect(row['oneSided'], isFalse);
+    });
+
+    test('created with it, it comes back there and wherever the exercise is listed', () async {
+      final row = await h.db.createExercise(
+        userId: ownerId,
+        name: h.uniqueName('Split squat'),
+        category: 'Dumbbell',
+        target: 'Legs',
+        implements: 2,
+        oneSided: true,
+      );
+      expect(row['implements'], 2);
+      expect(row['oneSided'], isTrue);
+      final listed = findEx((await h.db.getExercises(ownerId, owned: true))['exercises'] as List, '${row['id']}');
+      expect(listed, allOf(containsPair('implements', 2), containsPair('oneSided', true)));
+      final all = findEx((await h.db.getExercises(ownerId))['exercises'] as List, '${row['id']}');
+      expect(all, allOf(containsPair('implements', 2), containsPair('oneSided', true)));
+    });
+
+    test('an edit sets each, and one that says neither keeps both', () async {
+      final created = await h.db.createExercise(
+        userId: ownerId,
+        name: h.uniqueName('Counted'),
+        category: 'Dumbbell',
+        target: 'Arms',
+      );
+      final id = created['id'].toString();
+      final set = await h.db.updateExercise(userId: ownerId, exerciseId: id, implements: 2, oneSided: true);
+      expect(set, allOf(containsPair('implements', 2), containsPair('oneSided', true)));
+      final kept = await h.db.updateExercise(userId: ownerId, exerciseId: id, target: 'Back');
+      expect(
+        kept,
+        allOf(containsPair('implements', 2), containsPair('oneSided', true)),
+        reason: 'an edit from an older build says neither',
+      );
+      final one = await h.db.updateExercise(userId: ownerId, exerciseId: id, oneSided: false);
+      expect(one, allOf(containsPair('implements', 2), containsPair('oneSided', false)));
+      final back = await h.db.updateExercise(userId: ownerId, exerciseId: id, implements: 1);
+      expect(back, allOf(containsPair('implements', 1), containsPair('oneSided', false)));
+    });
+
+    test('a library exercise says it as content', () async {
+      final id = await h.seedGlobalExercise(name: h.uniqueName('Library curl'));
+      await h.exec('UPDATE exercises SET implements = 2, one_sided = true WHERE id = @id::uuid', {'id': id});
+      final listed = findEx((await h.db.getExercises(ownerId))['exercises'] as List, id);
+      expect(listed, allOf(containsPair('implements', 2), containsPair('oneSided', true)));
+    });
+  });
+
   group('health', () {
     /// The blob exactly as scripts/library_locales.py writes it — the activity
     /// camelCased, so storage and wire are the same shape.

@@ -111,6 +111,16 @@ BEGIN
         'a field workouts do not embed changes nothing'
     );
 
+    UPDATE exercises SET implements = 2 WHERE id = _own;
+    RETURN NEXT is(
+        (SELECT updated_at FROM workouts WHERE id = _with_own), now(), 'how many implements it takes stamps them'
+    );
+    UPDATE workouts SET updated_at = '2019-01-01T00:00:00Z' WHERE id = _with_own;
+    UPDATE exercises SET one_sided = true WHERE id = _own;
+    RETURN NEXT is(
+        (SELECT updated_at FROM workouts WHERE id = _with_own), now(), 'and so does making it one-sided'
+    );
+
     DELETE FROM workouts WHERE user_id = _user_id;
 END
 $$ LANGUAGE plpgsql;

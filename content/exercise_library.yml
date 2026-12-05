@@ -1657,6 +1657,7 @@ exercises:
   side-bend-cable:
     category: Machine
     target: Core
+    one_sided: true
     movement:
       groups:
         - trunk_lateral_rotation
@@ -1723,6 +1724,7 @@ exercises:
   side-bend-band:
     category: Reps Only
     target: Core
+    one_sided: true
     movement:
       groups:
         - trunk_lateral_rotation
@@ -1790,6 +1792,7 @@ exercises:
   side-bend-dumbbell:
     category: Dumbbell
     target: Core
+    one_sided: true
     movement:
       groups:
         - trunk_lateral_rotation
@@ -1856,6 +1859,7 @@ exercises:
   side-plank:
     category: Duration
     target: Core
+    one_sided: true
     health:
       activity: core_training
     movement:
@@ -2561,6 +2565,7 @@ exercises:
   bicep-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - elbow_flexion
@@ -2704,6 +2709,7 @@ exercises:
   cable-kickback:
     category: Machine
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_extension
@@ -2776,6 +2782,7 @@ exercises:
   concentration-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_flexion
@@ -2985,6 +2992,7 @@ exercises:
   incline-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - elbow_flexion
@@ -3051,6 +3059,7 @@ exercises:
   hammer-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - elbow_flexion
@@ -3192,6 +3201,7 @@ exercises:
   preacher-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_flexion
@@ -3607,6 +3617,7 @@ exercises:
   reverse-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - elbow_flexion
@@ -3675,6 +3686,7 @@ exercises:
   reverse-grip-concentration-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_flexion
@@ -3812,6 +3824,7 @@ exercises:
   seated-palms-up-wrist-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - forearm
@@ -4852,6 +4865,7 @@ exercises:
   bent-over-one-arm-row-dumbbell:
     category: Dumbbell
     target: Back
+    one_sided: true
     movement:
       groups:
         - horizontal_row
@@ -5063,6 +5077,7 @@ exercises:
   bent-over-row-dumbbell:
     category: Dumbbell
     target: Back
+    implements: 2
     movement:
       groups:
         - horizontal_row
@@ -5487,6 +5502,7 @@ exercises:
   incline-row-dumbbell:
     category: Dumbbell
     target: Back
+    implements: 2
     movement:
       groups:
         - horizontal_row
@@ -6036,6 +6052,7 @@ exercises:
   lat-pulldown-single-arm:
     category: Machine
     target: Back
+    one_sided: true
     movement:
       groups:
         - vertical_pull
@@ -7683,6 +7700,7 @@ exercises:
   bench-press-dumbbell:
     category: Dumbbell
     target: Chest
+    implements: 2
     movement:
       groups:
         - horizontal_press
@@ -8259,6 +8277,7 @@ exercises:
   chest-fly-dumbbell:
     category: Dumbbell
     target: Chest
+    implements: 2
     movement:
       groups:
         - chest_fly
@@ -8550,6 +8569,7 @@ exercises:
   decline-bench-press-dumbbell:
     category: Dumbbell
     target: Chest
+    implements: 2
     movement:
       groups:
         - decline_press
@@ -8919,6 +8939,7 @@ exercises:
   incline-bench-press-dumbbell:
     category: Dumbbell
     target: Chest
+    implements: 2
     movement:
       groups:
         - incline_press
@@ -9067,6 +9088,7 @@ exercises:
   incline-chest-fly-dumbbell:
     category: Dumbbell
     target: Chest
+    implements: 2
     movement:
       groups:
         - chest_fly
@@ -9831,6 +9853,7 @@ exercises:
   bulgarian-split-squat:
     category: Barbell
     target: Legs
+    one_sided: true
     movement:
       groups:
         - lunge_split
@@ -10173,6 +10196,7 @@ exercises:
   deadlift-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - deadlift_floor
@@ -10515,6 +10539,7 @@ exercises:
   glute-kickback-machine:
     category: Machine
     target: Legs
+    one_sided: true
     movement:
       groups:
         - glute_isolation
@@ -11118,6 +11143,7 @@ exercises:
   donkey-kick-smith-machine:
     category: Machine
     target: Legs
+    one_sided: true
     movement:
       groups:
         - glute_isolation
@@ -11184,6 +11210,7 @@ exercises:
   donkey-kick:
     category: Weighted Body Weight
     target: Legs
+    one_sided: true
     movement:
       groups:
         - glute_isolation
@@ -11251,6 +11278,7 @@ exercises:
   fire-hydrant:
     category: Weighted Body Weight
     target: Legs
+    one_sided: true
     movement:
       groups:
         - glute_isolation
@@ -11728,6 +11756,7 @@ exercises:
   lunge-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - lunge_split
@@ -11795,6 +11824,7 @@ exercises:
   step-back-lunge:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - lunge_split
@@ -11994,6 +12024,7 @@ exercises:
   pistol-squat:
     category: Weighted Body Weight
     target: Legs
+    one_sided: true
     movement:
       groups:
         - lunge_split
@@ -12061,6 +12092,7 @@ exercises:
   romanian-deadlift-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - hip_hinge_stifflegged
@@ -12393,6 +12425,7 @@ exercises:
   single-leg-bridge:
     category: Weighted Body Weight
     target: Legs
+    one_sided: true
     movement:
       groups:
         - hip_extension_bridge
@@ -12665,6 +12698,7 @@ exercises:
   squat-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - squat_bilateral
@@ -13196,6 +13230,7 @@ exercises:
   standing-leg-curl-machine:
     category: Machine
     target: Legs
+    one_sided: true
     movement:
       groups:
         - knee_flexion
@@ -13388,6 +13423,7 @@ exercises:
   step-up-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - lunge_split
@@ -13522,6 +13558,7 @@ exercises:
   stiff-leg-deadlift-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
     movement:
       groups:
         - hip_hinge_stifflegged
@@ -13863,6 +13900,7 @@ exercises:
   arnold-press-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - vertical_press
@@ -14337,6 +14375,7 @@ exercises:
   front-raise-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - front_raise
@@ -14662,6 +14701,7 @@ exercises:
   lateral-raise-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - lateral_raise
@@ -14945,6 +14985,7 @@ exercises:
   overhead-press-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - vertical_press
@@ -15237,6 +15278,7 @@ exercises:
   reverse-fly-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - rear_delt
@@ -15449,6 +15491,7 @@ exercises:
   seated-overhead-press-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - vertical_press
@@ -15739,6 +15782,7 @@ exercises:
   shrug-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - shrug
@@ -15880,6 +15924,7 @@ exercises:
   upright-row-dumbbell:
     category: Dumbbell
     target: Shoulders
+    implements: 2
     movement:
       groups:
         - upright_row
@@ -17265,6 +17310,7 @@ exercises:
   kettlebell-turkish-get-up:
     category: Dumbbell
     target: Full Body
+    one_sided: true
     movement:
       groups:
         - full_body_conditioning
@@ -17755,6 +17801,7 @@ exercises:
   suitcase-carry:
     category: Weighted Distance
     target: Core
+    one_sided: true
     movement:
       groups:
         - loaded_carry
@@ -18828,6 +18875,7 @@ exercises:
   reverse-wrist-curl-dumbbell:
     category: Dumbbell
     target: Arms
+    implements: 2
     movement:
       groups:
         - forearm
@@ -19373,6 +19421,7 @@ exercises:
   clamshell:
     category: Reps Only
     target: Legs
+    one_sided: true
     movement:
       groups:
         - hip_abduction
@@ -19847,6 +19896,7 @@ exercises:
   triceps-kickback-dumbbell:
     category: Dumbbell
     target: Arms
+    one_sided: true
     movement:
       groups:
         - elbow_extension
@@ -19916,6 +19966,7 @@ exercises:
   meadows-row-barbell:
     category: Barbell
     target: Back
+    one_sided: true
     movement:
       groups:
         - horizontal_row
@@ -20575,6 +20626,8 @@ exercises:
   split-squat-dumbbell:
     category: Dumbbell
     target: Legs
+    implements: 2
+    one_sided: true
     movement:
       groups:
         - lunge_split
@@ -20963,6 +21016,7 @@ exercises:
   snatch-kettlebell:
     category: Dumbbell
     target: Full Body
+    one_sided: true
     movement:
       groups:
         - olympic_lift
@@ -21030,6 +21084,7 @@ exercises:
   clean-kettlebell:
     category: Dumbbell
     target: Full Body
+    one_sided: true
     movement:
       groups:
         - olympic_lift
@@ -21098,6 +21153,7 @@ exercises:
   snatch-dumbbell:
     category: Dumbbell
     target: Full Body
+    one_sided: true
     movement:
       groups:
         - olympic_lift
@@ -21371,6 +21427,7 @@ exercises:
   single-leg-stand:
     category: Duration
     target: Legs
+    one_sided: true
     movement:
       groups:
         - mobility

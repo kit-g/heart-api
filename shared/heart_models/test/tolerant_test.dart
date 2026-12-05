@@ -124,6 +124,44 @@ void main() {
     });
   });
 
+  group('the sides a set did (heart-api#445)', () {
+    final exercise = Exercise.fromJson(bench);
+
+    test('a set that never heard of sides is both, and writes no key', () {
+      final parsed = ExerciseSet.fromJson(exercise, set('s-1'));
+      expect(parsed.sides, SetSides.both);
+      expect(parsed.sidesValue, 'both');
+      expect(parsed.toMap().containsKey('sides'), isFalse, reason: 'a missing key keeps what the server stores');
+      expect(ExerciseSet(exercise).toMap().containsKey('sides'), isFalse);
+      expect(parsed.copy().toMap().containsKey('sides'), isFalse);
+    });
+
+    test('a set read with sides writes them back, and so does its copy', () {
+      final parsed = ExerciseSet.fromJson(exercise, {...set('s-1'), 'sides': 'left'});
+      expect(parsed.sides, SetSides.left);
+      expect(parsed.toMap(), containsPair('sides', 'left'));
+      expect(parsed.copy().toMap(), containsPair('sides', 'left'));
+      expect(ExerciseSet.fromJson(exercise, {...set('s-1'), 'sides': 'both'}).toMap(), containsPair('sides', 'both'));
+      expect(ExerciseSet.fromJson(exercise, {...set('s-1'), 'sides': null}).toMap(), containsPair('sides', 'both'));
+    });
+
+    test('assigning sides makes the set say them', () {
+      final made = ExerciseSet(exercise)..sides = .right;
+      expect(made.toMap(), containsPair('sides', 'right'));
+      expect(ExerciseSet(exercise, sides: .left).toMap(), containsPair('sides', 'left'));
+    });
+
+    test('a word this build does not know reads as both and is carried until sides is assigned', () {
+      final parsed = ExerciseSet.fromJson(exercise, {...set('s-1'), 'sides': 'alternating'});
+      expect(parsed.sides, SetSides.both);
+      expect(parsed.sidesValue, 'alternating');
+      expect(parsed.toMap(), containsPair('sides', 'alternating'));
+      expect(parsed.copy().sidesValue, 'alternating');
+      parsed.sides = .left;
+      expect(parsed.toMap(), containsPair('sides', 'left'));
+    });
+  });
+
   group('WorkoutExercise with sets this build cannot read', () {
     final sets = [
       set('s-1'),

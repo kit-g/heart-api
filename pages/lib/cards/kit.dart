@@ -31,7 +31,8 @@ extension Json on Map<String, Object?> {
   List<Map<String, Object?>> get sets => maps('sets');
 
   /// `225 kg × 5 · RPE 8`, `8 reps`, `2 km · 8:00`, or a dash for a set with
-  /// nothing in it, in [units].
+  /// nothing in it, in [units]. A set done on one side says which, and one
+  /// whose weight volume counts more than once says how many times.
   String toSetText(Format format, Units units) {
     final parts = [
       switch ((number('weightKg'), number('reps'))) {
@@ -43,6 +44,16 @@ extension Json on Map<String, Object?> {
       },
       if (number('distanceKm') case final km?) format.distance(km, units),
       if (number('seconds') case final seconds?) seconds.toClock(),
+      switch (this['sides']) {
+        'left' => 'left only',
+        'right' => 'right only',
+        _ => null,
+      },
+      // a volume record's value counts the weight more than once
+      switch (number('multiplier')) {
+        final times? when times != 1 => 'counted ×${format.number(times)}',
+        _ => null,
+      },
     ].nonNulls;
     final text = parts.isEmpty ? '—' : parts.join(' · ');
     return switch (number('rpe')) {

@@ -443,6 +443,79 @@ void main() {
       expect((await stored(working))['set_type'], isNull);
     });
 
+    test('sides: a create stores them, a replace that leaves them out keeps them (heart-api#445)', () async {
+      final exerciseId = uuidV7();
+      final left = uuidV7();
+      final both = uuidV7();
+      Future<Object?> sides(String setId) async => (await h.exec(
+        'SELECT sides FROM template_exercise_sets WHERE id = @id::uuid',
+        {'id': setId},
+      )).single.toColumnMap()['sides'];
+      await h.exec('UPDATE exercises SET one_sided = true WHERE id = @id::uuid', {'id': exerciseA});
+      addTearDown(() => h.exec('UPDATE exercises SET one_sided = false WHERE id = @id::uuid', {'id': exerciseA}));
+
+      final created = await h.db.createTemplate(
+        userId: coachId,
+        body: body(coachId, [
+          TemplateExerciseRequest(
+            id: exerciseId,
+            exerciseId: exerciseA,
+            order: 0,
+            sets: [
+              TemplateSetRequest(id: left, weight: 20, reps: 8, sides: .left),
+              TemplateSetRequest(id: both, weight: 20, reps: 8),
+            ],
+          ),
+        ]),
+      );
+      expect(setsOf(created, 0).map((s) => s.sides), [SetSides.left, SetSides.both]);
+      expect(created.single.exercise.oneSided, isTrue);
+      expect(await sides(left), 'left');
+      expect(await sides(both), isNull);
+
+      // as a build that never heard of sides replaces it
+      final replaced = await h.db.updateTemplate(
+        userId: coachId,
+        templateId: created.id,
+        body: body(coachId, [
+          TemplateExerciseRequest(
+            id: exerciseId,
+            exerciseId: exerciseA,
+            order: 0,
+            sets: [
+              TemplateSetRequest(id: left, weight: 22, reps: 8),
+              TemplateSetRequest(id: both, weight: 22, reps: 8),
+            ],
+          ),
+        ]),
+      );
+      expect(setsOf(replaced, 0).map((s) => s.sides), [SetSides.left, SetSides.both]);
+      expect(await sides(left), 'left');
+
+      final said = await h.db.updateTemplate(
+        userId: coachId,
+        templateId: created.id,
+        body: body(coachId, [
+          TemplateExerciseRequest(
+            id: exerciseId,
+            exerciseId: exerciseA,
+            order: 0,
+            sets: [
+              TemplateSetRequest(id: left, weight: 22, reps: 8, sides: .both),
+              TemplateSetRequest(id: both, weight: 22, reps: 8, sides: .right),
+            ],
+          ),
+        ]),
+      );
+      expect(setsOf(said, 0).map((s) => s.sides), [SetSides.both, SetSides.right]);
+      expect(await sides(left), isNull);
+      expect(await sides(both), 'right');
+
+      final read = await h.db.getTemplate(userId: coachId, templateId: created.id);
+      expect(setsOf(read, 0).map((s) => s.sides), [SetSides.both, SetSides.right]);
+      expect(read.single.exercise.oneSided, isTrue);
+    });
+
     test('a replace updates kept rows in place, inserts new ones and deletes the dropped', () async {
       final keptExercise = uuidV7();
       final droppedExercise = uuidV7();

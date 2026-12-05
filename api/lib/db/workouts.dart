@@ -152,6 +152,7 @@ mixin _Workouts on _DatabaseBase implements ApiWorkoutService {
                 distance: (map['distance'] as num?)?.toDouble(),
                 workoutId: id,
                 at: at,
+                multiplier: (map['multiplier'] as num?)?.toInt() ?? 1,
               ),
             );
       }
@@ -199,6 +200,7 @@ mixin _Workouts on _DatabaseBase implements ApiWorkoutService {
           distance: (map['distance'] as num?)?.toDouble(),
           workoutId: map['workout_id'].toString(),
           at: (map['started_at'] as DateTime).toUtc().toIso8601String(),
+          multiplier: (map['multiplier'] as num?)?.toInt() ?? 1,
         ),
       );
     }

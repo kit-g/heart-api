@@ -321,7 +321,7 @@ class WorkoutRequest {
   /// The same id round-trip for a set: keep a v7, strip anything else so the
   /// insert can cast-or-mint without tripping on a legacy id.
   ///
-  /// `set_type`, `rpe` and `target` are newer than most clients, so their
+  /// `set_type`, `rpe`, `target` and `sides` are newer than most clients, so their
   /// *absence* is meaningful: a replace keeps what is stored for a set whose
   /// payload leaves the key out (a client that doesn't know the field), while
   /// an explicit null clears it. Present values are checked here, so a bad
@@ -340,6 +340,9 @@ class WorkoutRequest {
         final num rpe when isRpe(rpe) => rpe,
         _ => throw BadRequest(code: 'invalid_rpe', reason: '$at.rpe must be 1-10 in half steps, or null'),
       };
+    }
+    if (set.containsKey('sides')) {
+      copy['sides'] = setSides(set['sides'], at: at).value;
     }
     // absent leaves a stored set's target alone; null and {} clear it. Unlike
     // a template's, a target this layer can't read is never a 400: builds sent

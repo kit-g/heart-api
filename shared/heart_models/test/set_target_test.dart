@@ -155,6 +155,14 @@ void main() {
     });
   });
 
+  group('TemplateSetRequest.sides (heart-api#445)', () {
+    test('unsaid leaves the key out, so a replace keeps what is stored; said, it is the word', () {
+      expect(const TemplateSetRequest(reps: 5).toJson().containsKey('sides'), isFalse);
+      expect(const TemplateSetRequest(reps: 5, sides: .both).toJson(), containsPair('sides', 'both'));
+      expect(const TemplateSetRequest(reps: 5, sides: .left).toJson(), containsPair('sides', 'left'));
+    });
+  });
+
   group('TemplateSetRequest.target', () {
     Map<String, dynamic> encode(TemplateSetRequest set) => set.toJson();
 

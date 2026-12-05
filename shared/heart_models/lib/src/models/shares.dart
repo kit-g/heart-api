@@ -138,7 +138,11 @@ class TemplateSetRequest {
   /// set's target alone; [SetTarget.none] clears it.
   final SetTarget? target;
 
-  const new({this.id, this.weight, this.reps, this.duration, this.distance, this.setType, this.target});
+  /// Null when the body said nothing about the sides, which leaves a stored
+  /// set's sides alone; [SetSides.both] clears a side.
+  final SetSides? sides;
+
+  const new({this.id, this.weight, this.reps, this.duration, this.distance, this.setType, this.target, this.sides});
 
   /// Keys match what `_saveTemplate` reads out of the `@exercises` jsonb.
   Map<String, dynamic> toJson() {
@@ -150,6 +154,7 @@ class TemplateSetRequest {
       'distance': ?distance,
       'set_type': ?setType?.value,
       if (target case final SetTarget target) 'target': target.isEmpty ? null : target.toMap(),
+      'sides': ?sides?.value,
     };
   }
 }

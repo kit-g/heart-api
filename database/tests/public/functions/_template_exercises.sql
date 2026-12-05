@@ -69,6 +69,8 @@ BEGIN
     RETURN NEXT is(_result -> 0 -> 'exercise' ->> 'name', 'Squat (Barbell)', 'exercise.name preserved');
     RETURN NEXT is(_result -> 0 -> 'exercise' ->> 'category', 'Barbell', 'exercise.category preserved');
     RETURN NEXT is(_result -> 0 -> 'exercise' ->> 'target', 'Legs', 'exercise.target preserved');
+    RETURN NEXT is((_result -> 0 -> 'exercise' ->> 'implements')::int, 1, 'one implement unless the exercise says two');
+    RETURN NEXT is((_result -> 0 -> 'exercise' ->> 'oneSided')::boolean, false, 'not one-sided unless the exercise says so');
     RETURN NEXT is(jsonb_array_length(_result -> 0 -> 'sets'), 1, 'sets array populated');
     RETURN NEXT is(_result -> 0 -> 'rest', 'null'::jsonb, 'rest is null until a template plans it');
 

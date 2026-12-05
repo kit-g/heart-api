@@ -19,7 +19,8 @@ extension PersonalRecords on List<RecordSet> {
   /// - barbell / dumbbell / machine:
   ///   `heaviest {weight, reps?, workoutId, at}`,
   ///   `oneRepMax {value, weight, reps, workoutId, at}` (Brzycki),
-  ///   `bestVolume {value, weight, reps, workoutId, at}` (weight × reps),
+  ///   `bestVolume {value, weight, reps, workoutId, at}` ([RecordSet.volume]:
+  ///   weight × reps, times the set's multiplier),
   ///   `repMaxes [{reps 1..10, weight, workoutId, at}]`, `totalVolume`
   /// - weightedBodyWeight: `mostReps {reps, workoutId, at}` over the sets with
   ///   no added weight (empty or 0), and `heaviest`, `bestVolume`, `repMaxes`
@@ -99,8 +100,8 @@ extension PersonalRecords on List<RecordSet> {
           if (weight > (heaviest?.weight ?? -1)) heaviest = set;
           if (reps == null || reps <= 0) continue;
 
-          totalVolume += weight * reps;
-          if (weight * reps > (bestVolume?.volume ?? -1)) bestVolume = set;
+          totalVolume += set.volume;
+          if (set.volume > (bestVolume?.volume ?? -1)) bestVolume = set;
           // the Brzycki denominator crosses zero just under 37 reps; past that
           // the estimate is meaningless, not merely imprecise
           if (!bodyweight && reps < 37 && set.oneRepMax > (oneRepMax?.oneRepMax ?? -1)) oneRepMax = set;
@@ -128,6 +129,8 @@ extension PersonalRecords on List<RecordSet> {
             'value': set.volume,
             'weight': set.weight,
             'reps': set.reps,
+            // what the value counts the weight by, when that isn't once
+            if (set.multiplier != 1) 'multiplier': set.multiplier,
             'workoutId': set.workoutId,
             'at': set.at,
           };
@@ -331,8 +334,9 @@ extension SessionMetrics on List<RecordSet> {
   /// - `topSetWeight`: the heaviest set, a set without weight reading as 0
   /// - `estimatedOneRepMax`: the best Brzycki estimate among sets with weight
   ///   and reps, under 37 reps, as [foldRecords] counts it
-  /// - `totalVolume`: Σ weight × reps
-  /// - `averageWorkingWeight`: volume over reps, among sets with reps
+  /// - `totalVolume`: Σ [RecordSet.volume], weight × reps × multiplier
+  /// - `averageWorkingWeight`: Σ weight × reps over reps, among sets with
+  ///   reps: the weight as logged, whatever the multiplier
   /// - `assistanceWeight`: the lightest assistance
   /// - `totalReps`, `maxConsecutiveReps`: the sum, and the best single set
   /// - `cardioDistance`, `cardioDuration`, `totalTimeUnderTension`: sums
@@ -360,8 +364,11 @@ extension SessionMetrics on List<RecordSet> {
         .topSetWeight => weights.reduce(max),
         .estimatedOneRepMax => estimates.isEmpty ? null : estimates.reduce(max),
         .totalVolume => sets.fold<double>(0, (sum, set) => sum + set.volume),
-        .averageWorkingWeight =>
-          repSets.isEmpty ? null : repSets.fold<double>(0, (sum, set) => sum + set.volume) / repTotal,
+        // the weight as logged, so a pair of 30s averages 30
+        .averageWorkingWeight => switch (repSets) {
+          [] => null,
+          _ => repSets.fold<double>(0, (sum, set) => sum + (set.weight ?? 0) * set.reps!) / repTotal,
+        },
         .assistanceWeight => weights.reduce(min),
         .totalReps => reps.fold<int>(0, (sum, r) => sum + r),
         .maxConsecutiveReps => reps.isEmpty ? null : reps.reduce(max),
@@ -387,6 +394,11 @@ class RecordSet {
   final String workoutId;
   final String at;
 
+  /// How many times [volume] counts [weight]: the exercise's implements,
+  /// times the sides done when it is one-sided ([ExerciseSet.multiplier]).
+  /// 1 when the weight logged is the whole load.
+  final int multiplier;
+
   const new({
     required this.weight,
     required this.reps,
@@ -394,10 +406,11 @@ class RecordSet {
     required this.distance,
     required this.workoutId,
     required this.at,
+    this.multiplier = 1,
   });
 
   /// From a row with `weight`, `reps`, `duration`, `distance`, `workout_id`
-  /// and `start` (ISO 8601).
+  /// and `start` (ISO 8601), and `multiplier` when it isn't 1.
   factory fromRow(Map<String, dynamic> row) {
     return RecordSet(
       weight: (row['weight'] as num?)?.toDouble(),
@@ -406,10 +419,13 @@ class RecordSet {
       distance: (row['distance'] as num?)?.toDouble(),
       workoutId: row['workout_id'] as String,
       at: row['start'] as String,
+      multiplier: (row['multiplier'] as num?)?.toInt() ?? 1,
     );
   }
 
-  double get volume => (weight ?? 0) * (reps ?? 0);
+  /// Weight × reps × [multiplier]: the whole load, where [weight] is one
+  /// implement's or one side's.
+  double get volume => (weight ?? 0) * (reps ?? 0) * multiplier;
 
   /// Brzycki. Callers guard the rep range.
   double get oneRepMax => (weight ?? 0) / (1.0278 - .0278 * (reps ?? 0));

@@ -140,6 +140,24 @@ void main() {
       expect([for (final set in plan.exercises.single.sets) set.weight], [40, null, null, null]);
     });
 
+    test('a set planned for one side says so, and one for both says nothing (heart-api#445)', () {
+      final session = _template([
+        (
+          '019a0000-0000-7000-8000-0000000000b4',
+          _exercise(_curl, 'Curl'),
+          [
+            {..._set(1, _reps(8, 12), weight: 20), 'sides': 'left'},
+            {..._set(2, _reps(8, 12), weight: 20), 'sides': 'both'},
+            _set(3, _reps(8, 12), weight: 20),
+          ],
+        ),
+      ]);
+      final program = Program(name: 'Arms', sessions: const [_session]);
+      final sets = _plan(program, session, const []).exercises.single.sets;
+      expect([for (final set in sets) set.sides], [SetSides.left, SetSides.both, SetSides.both]);
+      expect([for (final set in sets) set.toMap()['sides']], ['left', null, null]);
+    });
+
     test('add weight: the base is the working weight; a lighter week cuts load and sets', () {
       final session = _template([
         (

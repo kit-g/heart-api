@@ -151,7 +151,13 @@ class MeExerciseSession implements Model {
       'at': session.at,
       'sets': [
         for (final set in session.sets)
-          {'weight': ?set.weight, 'reps': ?set.reps, 'duration': ?set.duration, 'distance': ?set.distance},
+          {
+            'weight': ?set.weight,
+            'reps': ?set.reps,
+            'duration': ?set.duration,
+            'distance': ?set.distance,
+            if (set.multiplier != 1) 'multiplier': set.multiplier,
+          },
       ],
       'metrics': session.sets.toSessionMetrics(category),
     };
@@ -212,6 +218,8 @@ class MeLibrarySearch implements Model {
             'target': exercise.target.value,
             if (exercise.aliases.isNotEmpty) 'aliases': [...exercise.aliases],
             if (exercise.isMine) 'own': true,
+            if (exercise.implementCount != 1) 'implements': exercise.implementCount,
+            if (exercise.oneSided) 'oneSided': true,
             'match': match.name,
           },
       ],

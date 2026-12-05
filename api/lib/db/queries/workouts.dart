@@ -273,7 +273,7 @@ _sets_input AS (
   LATERAL jsonb_array_elements(ex->'sets') WITH ORDINALITY t(s, ordinality)
 ),
 _inserted_sets AS (
-  INSERT INTO exercise_sets (id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target)
+  INSERT INTO exercise_sets (id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target, sides)
   SELECT
     coalesce((si.set_data->>'id')::uuid, uuidv7()),
     ie.id,
@@ -287,10 +287,11 @@ _inserted_sets AS (
     si.set_order,
     _set_type_code(si.set_data->>'set_type'),
     (si.set_data->>'rpe')::real,
-    nullif(si.set_data->'target', 'null'::jsonb)
+    nullif(si.set_data->'target', 'null'::jsonb),
+    nullif(si.set_data->>'sides', 'both')
   FROM _sets_input si
   JOIN _inserted_exercises ie ON ie.exercise_order = si.exercise_order
-  RETURNING id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target
+  RETURNING id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target, sides
 ),
 _sets_json AS (
   SELECT
@@ -308,7 +309,8 @@ _sets_json AS (
         'set_order', set_order,
         'set_type', _set_type_name(set_type),
         'rpe', rpe,
-        'target', target
+        'target', target,
+        'sides', coalesce(sides, 'both')
       ) ORDER BY set_order
     ) AS sets_json
   FROM _inserted_sets
@@ -322,7 +324,9 @@ _exercises_json AS (
         'id', el.exercise_id,
         'category', e.category,
         'target', e.target,
-        'name', _exercise_name(e.id, e.name, @locale::text)
+        'name', _exercise_name(e.id, e.name, @locale::text),
+        'implements', e.implements,
+        'oneSided', e.one_sided
       ),
       'exercise_order', ie.exercise_order,
       'met', ie.met,
@@ -873,9 +877,9 @@ _set_rows AS (
   FROM _sets_input si
   JOIN _kept_exercises ke ON ke.exercise_order = si.exercise_order
 ),
--- set_type, rpe and target are newer than most clients: a set whose payload
--- leaves the key out (a client that doesn't know the field) keeps the stored
--- value, while an explicit null clears it
+-- set_type, rpe, target and sides are newer than most clients: a set whose
+-- payload leaves the key out (a client that doesn't know the field) keeps the
+-- stored value, while an explicit null clears it, as both does a side
 _updated_sets AS (
   UPDATE exercise_sets es
   SET
@@ -890,13 +894,14 @@ _updated_sets AS (
     set_order = sr.set_order,
     set_type = CASE WHEN sr.set_data ? 'set_type' THEN _set_type_code(sr.set_data->>'set_type') ELSE es.set_type END,
     rpe = CASE WHEN sr.set_data ? 'rpe' THEN (sr.set_data->>'rpe')::real ELSE es.rpe END,
-    target = CASE WHEN sr.set_data ? 'target' THEN nullif(sr.set_data->'target', 'null'::jsonb) ELSE es.target END
+    target = CASE WHEN sr.set_data ? 'target' THEN nullif(sr.set_data->'target', 'null'::jsonb) ELSE es.target END,
+    sides = CASE WHEN sr.set_data ? 'sides' THEN nullif(sr.set_data->>'sides', 'both') ELSE es.sides END
   FROM _set_rows sr
   WHERE es.id = sr.id AND es.id IN (SELECT id FROM _previous_sets)
-  RETURNING es.id, es.workout_exercise_id, es.weight, es.reps, es.duration, es.distance, es.completed, es.started_at, es.completed_at, es.set_order, es.set_type, es.rpe, es.target
+  RETURNING es.id, es.workout_exercise_id, es.weight, es.reps, es.duration, es.distance, es.completed, es.started_at, es.completed_at, es.set_order, es.set_type, es.rpe, es.target, es.sides
 ),
 _inserted_sets AS (
-  INSERT INTO exercise_sets (id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target)
+  INSERT INTO exercise_sets (id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target, sides)
   SELECT
     coalesce(sr.id, uuidv7()),
     sr.workout_exercise_id,
@@ -910,10 +915,11 @@ _inserted_sets AS (
     sr.set_order,
     _set_type_code(sr.set_data->>'set_type'),
     (sr.set_data->>'rpe')::real,
-    nullif(sr.set_data->'target', 'null'::jsonb)
+    nullif(sr.set_data->'target', 'null'::jsonb),
+    nullif(sr.set_data->>'sides', 'both')
   FROM _set_rows sr
   WHERE sr.id IS NULL OR sr.id NOT IN (SELECT id FROM _previous_sets)
-  RETURNING id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target
+  RETURNING id, workout_exercise_id, weight, reps, duration, distance, completed, started_at, completed_at, set_order, set_type, rpe, target, sides
 ),
 -- every stored set the body no longer names, whether its exercise stays or
 -- goes; the cascade of a dropped exercise then finds nothing left
@@ -945,7 +951,8 @@ _sets_json AS (
         'set_order', set_order,
         'set_type', _set_type_name(set_type),
         'rpe', rpe,
-        'target', target
+        'target', target,
+        'sides', coalesce(sides, 'both')
       ) ORDER BY set_order
     ) AS sets_json
   FROM _written_sets
@@ -959,7 +966,9 @@ _exercises_json AS (
         'id', el.exercise_id,
         'category', e.category,
         'target', e.target,
-        'name', _exercise_name(e.id, e.name, @locale::text)
+        'name', _exercise_name(e.id, e.name, @locale::text),
+        'implements', e.implements,
+        'oneSided', e.one_sided
       ),
       'exercise_order', ie.exercise_order,
       'met', ie.met,
@@ -1115,6 +1124,12 @@ NOT EXISTS (
   SELECT 1 FROM anomalies a WHERE a.set_id = s.id AND a.status = 'invalid'
 )''';
 
+// How many times volume counts the weight of set `s` of exercise `e`: the
+// exercise's implements, times the sides done when it is one-sided. The
+// weight itself is read as logged everywhere else.
+const _setMultiplier = '''
+e.implements * CASE WHEN e.one_sided AND s.sides IS NULL THEN 2 ELSE 1 END''';
+
 // One exercise's sessions, newest first by workout id (ids follow start
 // times, imported ones included), each with its completed working sets. The
 // exercise row comes back even without sessions, so "never done" and "not
@@ -1128,9 +1143,12 @@ WITH _exercise AS (
     AND (user_id IS NULL OR user_id = @userId)
 ),
 _sets AS (
-  SELECT we.workout_id, we.exercise_order, s.set_order, s.weight, s.reps, s.duration, s.distance
+  SELECT
+    we.workout_id, we.exercise_order, s.set_order, s.weight, s.reps, s.duration, s.distance,
+    $_setMultiplier AS multiplier
   FROM workouts w
   JOIN workout_exercises we ON we.workout_id = w.id
+  JOIN exercises e ON e.id = we.exercise_id
   JOIN exercise_sets s ON s.workout_exercise_id = we.id
   WHERE w.user_id = @userId
     AND we.exercise_id = @exerciseId::uuid
@@ -1151,7 +1169,7 @@ _sessions AS (
 SELECT
   x.id AS exercise_id, x.name, x.category,
   ses.id AS workout_id, ses.started_at,
-  s.weight, s.reps, s.duration, s.distance
+  s.weight, s.reps, s.duration, s.distance, s.multiplier
 FROM _exercise x
 LEFT JOIN _sessions ses ON TRUE
 LEFT JOIN _sets s ON s.workout_id = ses.id
@@ -1167,6 +1185,7 @@ const _recordSets =
 SELECT
   e.id AS exercise_id, _exercise_name(e.id, e.name, @locale::text) AS name, e.category,
   s.weight, s.reps, s.duration, s.distance,
+  $_setMultiplier AS multiplier,
   w.id AS workout_id, COALESCE(w.started_at, w.created_at) AS started_at
 FROM exercise_sets s
 JOIN workout_exercises we ON we.id = s.workout_exercise_id

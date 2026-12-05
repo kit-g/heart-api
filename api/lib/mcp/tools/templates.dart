@@ -267,6 +267,7 @@ extension on Map<String, dynamic> {
       if (containsKey('reps')) 'reps': _whole(this['reps'], at: '$at.reps'),
       if (containsKey('distanceKm')) 'distance': this['distanceKm'],
       if (containsKey('seconds')) 'duration': _whole(this['seconds'], at: '$at.seconds'),
+      if (containsKey('sides')) 'sides': this['sides'],
       if (this['target'] case final Object target)
         'target': switch (target) {
           final Map<String, dynamic> target => target._toTargetBody('$at.target'),
@@ -348,6 +349,13 @@ Map<String, dynamic> _templateSchema({bool update = false}) {
                   'reps': {'type': 'integer', 'minimum': 0},
                   'distanceKm': {'type': 'number', 'minimum': 0},
                   'seconds': {'type': 'integer', 'minimum': 0},
+                  'sides': {
+                    'type': 'string',
+                    'enum': [for (final sides in SetSides.values) sides.value],
+                    'description':
+                        'On an exercise done one side at a time: left or right when the set is for that side only. '
+                        'Leave out for both.',
+                  },
                   'target': {
                     'type': 'object',
                     'description': 'What the set aims for: each measure a range, such as reps {min: 6, max: 10}.',
@@ -399,6 +407,7 @@ extension on Template {
               'exerciseId': exercise.exercise.id,
               'name': exercise.exercise.name,
               'category': exercise.exercise.category.value,
+              ...exercise.exercise.toMcpWeightCount(),
               'rest': ?exercise.rest,
               'superset': ?exercise.superset,
               'sets': [
@@ -408,7 +417,7 @@ extension on Template {
                     reps: set.reps,
                     distance: set.distance,
                     duration: set.duration,
-                  ).toMcpTemplateSet(type: set.setType, target: set.target),
+                  ).toMcpTemplateSet(type: set.setType, target: set.target, sides: set.sides),
               ],
             },
         ],
@@ -436,6 +445,9 @@ extension on TemplateRequest {
             'exerciseId': exercise.exerciseId,
             'name': ?checked.exercises[exercise.exerciseId]?['name'],
             'category': ?checked.exercises[exercise.exerciseId]?['category'],
+            if (checked.exercises[exercise.exerciseId] case {'implements': final int count} when count != 1)
+              'implements': count,
+            if (checked.exercises[exercise.exerciseId] case {'oneSided': true}) 'oneSided': true,
             'rest': ?exercise.rest,
             'superset': ?exercise.superset,
             'sets': [
@@ -445,7 +457,7 @@ extension on TemplateRequest {
                   reps: set.reps?.toInt(),
                   distance: set.distance,
                   duration: set.duration,
-                ).toMcpTemplateSet(type: set.setType ?? .normal, target: set.target),
+                ).toMcpTemplateSet(type: set.setType ?? .normal, target: set.target, sides: set.sides ?? .both),
             ],
           },
       ],
@@ -455,12 +467,17 @@ extension on TemplateRequest {
 
 extension on _Measures {
   /// A template set as the tools show it: its [type] when it isn't a normal
-  /// set, these measures (what the app prefills), and its [target] in the
-  /// tools' unit names.
-  Map<String, dynamic> toMcpTemplateSet({required SetType type, required SetTarget? target}) {
+  /// set, these measures (what the app prefills), its [sides] when it is for
+  /// one only, and its [target] in the tools' unit names.
+  Map<String, dynamic> toMcpTemplateSet({
+    required SetType type,
+    required SetTarget? target,
+    required SetSides sides,
+  }) {
     return {
       'type': ?(type == .normal ? null : type.value),
       ...toMcp(),
+      'sides': ?(sides == .both ? null : sides.value),
       if (target case final SetTarget target when !target.isEmpty) 'target': target.toMap().toMcpUnits(),
     };
   }

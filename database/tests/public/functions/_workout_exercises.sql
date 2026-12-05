@@ -93,6 +93,13 @@ BEGIN
     RETURN NEXT is(_result -> 0 -> 'exercise' ->> 'name', 'Bench Press', 'exercise.name preserved');
     RETURN NEXT is(_result -> 0 -> 'exercise' ->> 'category', 'Barbell', 'exercise.category preserved');
     RETURN NEXT is(_result -> 0 -> 'exercise' ->> 'target', 'Chest', 'exercise.target preserved');
+    RETURN NEXT is((_result -> 0 -> 'exercise' ->> 'implements')::int, 1, 'one implement unless the exercise says two');
+    RETURN NEXT is((_result -> 0 -> 'exercise' ->> 'oneSided')::boolean, false, 'not one-sided unless the exercise says so');
+
+    UPDATE exercises SET implements = 2, one_sided = true WHERE id = _ex_id;
+    _result := _workout_exercises(_w_id);
+    RETURN NEXT is((_result -> 0 -> 'exercise' ->> 'implements')::int, 2, 'exercise.implements preserved');
+    RETURN NEXT is((_result -> 0 -> 'exercise' ->> 'oneSided')::boolean, true, 'exercise.oneSided preserved');
     RETURN NEXT is((_result -> 0 ->> 'met')::real, 5.5::real, 'met preserved');
     RETURN NEXT is(_result -> 0 ->> 'note', 'do one hand at a time', 'note preserved');
     RETURN NEXT is(jsonb_array_length(_result -> 0 -> 'sets'), 1, 'sets array populated');

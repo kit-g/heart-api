@@ -114,6 +114,53 @@ void main() {
     });
   });
 
+  group('how the weight counts (heart-api#445)', () {
+    Future<ExerciseUpdateIn> edit(Map<String, dynamic> body) => ExerciseUpdateIn.fromRequest(jsonRequest(body: body));
+    Future<ExerciseCreateIn> create(Map<String, dynamic> body) => ExerciseCreateIn.fromRequest(
+      jsonRequest(body: {'name': 'Suitcase carry', 'category': 'Dumbbell', 'target': 'Core', ...body}),
+    );
+
+    test('a create and an edit read implements and oneSided', () async {
+      final created = await create({'implements': 2, 'oneSided': true});
+      expect(created.implements, 2);
+      expect(created.oneSided, isTrue);
+      final edited = await edit({'implements': 1, 'oneSided': false});
+      expect(edited.implements, 1);
+      expect(edited.oneSided, isFalse);
+    });
+
+    test('left out, as an older build leaves them, they are unsaid', () async {
+      final created = await create({});
+      expect(created.implements, isNull);
+      expect(created.oneSided, isNull);
+      final edited = await edit({'target': 'Chest'});
+      expect(edited.implements, isNull);
+      expect(edited.oneSided, isNull);
+    });
+
+    test('implements is 1 or 2', () async {
+      for (final bad in [0, 3, -1, 1.5, '2', true]) {
+        await expectLater(
+          create({'implements': bad}),
+          throwsA(isA<BadRequest>().having((e) => e.code, 'code', 'invalid_implements')),
+          reason: '$bad',
+        );
+        await expectLater(
+          edit({'implements': bad}),
+          throwsA(isA<BadRequest>().having((e) => e.code, 'code', 'invalid_implements')),
+          reason: '$bad',
+        );
+      }
+    });
+
+    test('oneSided is a boolean', () async {
+      for (final bad in ['yes', 1]) {
+        await expectLater(create({'oneSided': bad}), throwsA(isA<BadRequest>()), reason: '$bad');
+        await expectLater(edit({'oneSided': bad}), throwsA(isA<BadRequest>()), reason: '$bad');
+      }
+    });
+  });
+
   group('ExerciseCreateIn — a movement pattern (heart-api#269)', () {
     Future<ExerciseCreateIn> parse(Map<String, dynamic> body) => ExerciseCreateIn.fromRequest(
       jsonRequest(body: {'name': 'Landmine press', 'category': 'Barbell', 'target': 'Shoulders', ...body}),

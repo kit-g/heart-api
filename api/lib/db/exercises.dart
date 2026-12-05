@@ -45,6 +45,8 @@ mixin _Exercises on _DatabaseBase implements ExerciseService {
     required String target,
     String? instructions,
     String? pattern,
+    int? implements,
+    bool? oneSided,
   }) async {
     try {
       final rows = await _retryOnCreateRace(
@@ -58,6 +60,8 @@ mixin _Exercises on _DatabaseBase implements ExerciseService {
             'target': target,
             'instructions': instructions,
             'pattern': pattern,
+            'implements': implements,
+            'oneSided': oneSided,
           },
         ),
       );
@@ -84,6 +88,8 @@ mixin _Exercises on _DatabaseBase implements ExerciseService {
     ({String? value})? instructions,
     bool? archived,
     ({String? value})? pattern,
+    int? implements,
+    bool? oneSided,
   }) async {
     final nameTaken = Conflict(code: 'name_taken', reason: 'you already have an exercise called "$name"');
     final Result rows;
@@ -101,6 +107,8 @@ mixin _Exercises on _DatabaseBase implements ExerciseService {
           'archived': archived,
           'setsPattern': pattern != null,
           'pattern': pattern?.value,
+          'implements': implements,
+          'oneSided': oneSided,
         },
       );
     } on ServerException catch (e) {
