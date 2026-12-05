@@ -187,6 +187,23 @@ def test_sync_writes_aliases():
     assert 'aliases = EXCLUDED.aliases' in UPSERT_TRANSLATION
 
 
+def test_weight_counts_parse_with_their_defaults():
+    # heart-api#445: one implement, both sides at once, unless the content says
+    doc = vocabulary_master()
+    doc['exercises']['lat-pulldown-cable'] |= {'implements': 2, 'one_sided': True}
+    library = Library.parse(doc)
+    assert library.exercises['lat-pulldown-cable'].implements == 2
+    assert library.exercises['lat-pulldown-cable'].one_sided is True
+    assert library.exercises['romanian-deadlift-barbell'].implements == 1
+    assert library.exercises['romanian-deadlift-barbell'].one_sided is False
+
+
+def test_sync_writes_how_the_weight_counts():
+    assert 'implements = EXCLUDED.implements' in UPSERT_EXERCISE
+    assert 'one_sided = EXCLUDED.one_sided' in UPSERT_EXERCISE
+    assert UPSERT_EXERCISE.count('%s') == 12
+
+
 def test_search_words_mirror_the_app_normalization():
     assert search_words('Développé-Couché (Haltères)') == ['developpecouche', 'halteres']
     assert search_words('Жим лёжа') == ['жим', 'лежа']

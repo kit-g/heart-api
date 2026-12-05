@@ -202,6 +202,11 @@ class Exercise:
     muscles: Muscles | None
     movement: Movement | None
     health: Health | None
+    # how the logged weight counts toward volume: how many of it a rep moves
+    # (2 for a dumbbell in each hand), and whether a set is its reps on each
+    # side in turn
+    implements: int
+    one_sided: bool
     localizations: dict[str, ExerciseLocalization]
     fallback: str
 
@@ -214,6 +219,8 @@ class Exercise:
             muscles=Muscles.parse(source.get('muscles')),
             movement=Movement.parse(source.get('movement')),
             health=Health.parse(source.get('health')),
+            implements=source.get('implements', 1),
+            one_sided=source.get('one_sided', False),
             localizations={locale: ExerciseLocalization.parse(loc) for locale, loc in source.get('i18n', {}).items()},
             fallback=source.get('fallback') or global_fallback,
         )
@@ -366,9 +373,10 @@ def get_source() -> dict:
 
 UPSERT_EXERCISE = """
 INSERT INTO exercises (
-    key, name, category, target, instructions, muscles, movement, health, validated, aliases, archived
+    key, name, category, target, instructions, muscles, movement, health, validated, aliases, implements, one_sided,
+    archived
 )
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, false)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, false)
 ON CONFLICT (key) WHERE user_id IS NULL
 DO UPDATE SET
     name = EXCLUDED.name,
@@ -380,6 +388,8 @@ DO UPDATE SET
     health = EXCLUDED.health,
     validated = EXCLUDED.validated,
     aliases = EXCLUDED.aliases,
+    implements = EXCLUDED.implements,
+    one_sided = EXCLUDED.one_sided,
     archived = false
 RETURNING id
 """
@@ -448,6 +458,8 @@ def sync(library: Library, conn: psycopg.Connection) -> tuple[int, int, int, int
                     Json(exercise.health.to_dict()) if exercise.health else None,
                     fallback.validated,
                     fallback.aliases,
+                    exercise.implements,
+                    exercise.one_sided,
                 ),
             )
             exercise_id = cur.fetchone()[0]

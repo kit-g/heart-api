@@ -97,6 +97,17 @@
           ],
           "minLength": 1
         },
+        "implements": {
+          "type": "integer",
+          "enum": [1, 2],
+          "default": 1,
+          "description": "How many of the logged weight a rep moves at once: 2 for a dumbbell in each hand. Volume counts the weight that many times."
+        },
+        "one_sided": {
+          "type": "boolean",
+          "default": false,
+          "description": "Done one side at a time, so a set is its reps on each side. Not for a movement that alternates sides within the set."
+        },
         "media": {
           "$ref": "#/$defs/media"
         },
