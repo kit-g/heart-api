@@ -112,7 +112,7 @@ Future<NoContent> handler(Request request) async {
                 'Payload': {'user_id': String userId},
               }:
                 await runRecord(() => accountDeletion(request, userId));
-              // use case: the daily schedule, for deletions that didn't happen on their day
+              // use case: the same sweep, sent by hand
               case {'type': 'account.sweep'}:
                 await runRecord(() => sweepOverdueDeletions(request));
               // use case: the sweep found this account still here past its date
@@ -130,6 +130,8 @@ Future<NoContent> handler(Request request) async {
               // use case: the hourly schedule, for the day's digests
               case {'type': 'push.digest'}:
                 await runRecord(() => deliverDigests(request));
+                // the same clock, once a day: deletions that didn't happen on their day
+                await runRecord(() => sweepOverdueDeletionsDaily(request));
               // use case: the assets pipeline finished processing an exercise
               // upload — persist its link + dimensions onto the exercise row
               case {'type': 'exercise.asset.processed'}:

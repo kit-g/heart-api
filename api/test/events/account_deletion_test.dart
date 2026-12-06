@@ -199,6 +199,22 @@ void main() {
       verifyNever(profileService.deleteAccount(userId: anyNamed('userId')));
     });
 
+    test('off the hourly schedule the sweep runs in one hour of the day', () async {
+      when(profileService.getOverdueDeletions(grace: const Duration(hours: 1))).thenAnswer((_) async => ['u1']);
+
+      await sweepOverdueDeletionsDaily(request, now: DateTime.utc(2026, 12, 6, overdueSweepHour - 1, 45));
+      await sweepOverdueDeletionsDaily(request, now: DateTime.utc(2026, 12, 6, overdueSweepHour + 1, 45));
+      verifyNever(profileService.getOverdueDeletions(grace: anyNamed('grace')));
+
+      await sweepOverdueDeletionsDaily(request, now: DateTime.utc(2026, 12, 6, overdueSweepHour, 45));
+      verify(
+        publisher.publish(
+          queueUrl: 'https://sqs.test/heart-events',
+          message: {'type': 'account.deletion.overdue', 'userId': 'u1'},
+        ),
+      ).called(1);
+    });
+
     test('with nothing overdue the sweep sends nothing', () async {
       when(profileService.getOverdueDeletions(grace: const Duration(hours: 1))).thenAnswer((_) async => []);
       await sweepOverdueDeletions(request);

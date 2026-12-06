@@ -13,6 +13,11 @@ final _logger = logging.Logger('account-deletion');
 /// three deliveries the events queue gives it.
 const _overdueGrace = Duration(hours: 1);
 
+/// The hour of the day, UTC, the hourly schedule also sweeps for overdue
+/// deletions: once a day is often enough, and an account that keeps failing
+/// is then reported once a day, not every hour.
+const overdueSweepHour = 9;
+
 Future<void> accountDeletion(Request request, String userId) async {
   // The grant lives on the profile row this handler is about to delete, so it
   // is read before anything else happens rather than returned from the delete.
@@ -45,9 +50,16 @@ Future<void> accountDeletion(Request request, String userId) async {
   );
 }
 
-/// Consumes `account.sweep`, the daily schedule: every account whose deletion
-/// date has passed and that is still here is sent for deletion again
-/// (heart-api#510). A scheduled deletion is one event; after three failed
+/// The sweep off the hourly schedule: it runs in one hour of the day and is
+/// nothing in the others.
+Future<void> sweepOverdueDeletionsDaily(Request request, {DateTime? now}) async {
+  if ((now ?? DateTime.timestamp()).toUtc().hour != overdueSweepHour) return;
+  await sweepOverdueDeletions(request);
+}
+
+/// Every account whose deletion date has passed and that is still here is
+/// sent for deletion again (heart-api#510). Run once a day off the hourly
+/// schedule, and by `account.sweep` when sent by hand. A scheduled deletion is one event; after three failed
 /// deliveries the queue drops it, and nothing else would ever come back for
 /// the account. Each goes out as its own event, so one that fails again takes
 /// nobody else with it, and tomorrow's sweep finds it still overdue.
