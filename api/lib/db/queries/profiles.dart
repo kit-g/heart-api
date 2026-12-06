@@ -63,13 +63,11 @@ RETURNING $_userColumns''';
 
 // Accounts whose deletion date has passed and that are still here, longest
 // overdue first: the scheduled deletion failed, or never ran. The grace is
-// the time a deletion on schedule has to finish. Asked for one account, it
-// says whether that one is still overdue.
+// the time a deletion on schedule has to finish.
 const _overdueDeletions = '''
 SELECT id
 FROM profiles
 WHERE scheduled_for_deletion_at < now() - make_interval(secs => @graceSeconds)
-  AND (@userId::text IS NULL OR id = @userId)
 ORDER BY scheduled_for_deletion_at
 LIMIT @limit
 ''';
@@ -77,6 +75,15 @@ LIMIT @limit
 const _deleteAccount = '''
 DELETE FROM profiles
 WHERE id = @userId
+''';
+
+// The same, only while the date still stands and has passed: the last word on
+// whether its owner called the deletion off while it was being carried out.
+const _deleteOverdueAccount = '''
+DELETE FROM profiles
+WHERE id = @userId
+  AND scheduled_for_deletion_at < now()
+RETURNING id
 ''';
 
 /// Per-collection totals for everything one account owns: the inventory a data
