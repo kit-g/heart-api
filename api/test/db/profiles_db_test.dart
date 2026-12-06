@@ -488,6 +488,46 @@ void main() {
       expect(user.entitlements, ['coach']);
     }
   });
+
+  group('getOverdueDeletions', () {
+    Future<String> scheduled(Duration ago) async {
+      final id = await upsertNew(User(id: h.uid('user'), email: 'x@test.local', displayName: 'Due')).then((u) => u.id);
+      await h.db.scheduleAccountDeletion(userId: id, scheduledAt: DateTime.now().toUtc().subtract(ago));
+      return id;
+    }
+
+    test('lists accounts past their date by more than the grace, longest overdue first', () async {
+      const grace = Duration(hours: 1);
+      final days = await scheduled(const Duration(days: 3));
+      final hours = await scheduled(const Duration(hours: 2));
+      final fresh = await scheduled(const Duration(minutes: 10));
+      final later = await scheduled(const Duration(days: -5));
+      final never = await upsertNew(User(id: h.uid('user'), email: 'x@test.local', displayName: 'Stays'))
+          .then((u) => u.id);
+
+      // other tests' accounts may be overdue too; these are told apart by id
+      final mine = {days, hours, fresh, later, never};
+      final overdue = (await h.db.getOverdueDeletions(grace: grace, limit: 1000)).where(mine.contains).toList();
+      expect(overdue, [days, hours]);
+      expect(await h.db.getOverdueDeletions(grace: grace, limit: 1), hasLength(1));
+    });
+
+    test('deleteOverdueAccount deletes only while the date stands and has passed', () async {
+      final due = await scheduled(const Duration(days: 3));
+      final later = await scheduled(const Duration(days: -5));
+      final undone = await scheduled(const Duration(days: 3));
+      await h.db.undoAccountDeletion(userId: undone);
+
+      expect(await h.db.deleteOverdueAccount(userId: later), isFalse);
+      expect(await h.db.deleteOverdueAccount(userId: undone), isFalse, reason: 'called off');
+      expect(await h.db.getProfile(later), isNotNull);
+      expect(await h.db.getProfile(undone), isNotNull);
+
+      expect(await h.db.deleteOverdueAccount(userId: due), isTrue);
+      expect(await h.db.getProfile(due), isNull);
+      expect(await h.db.deleteOverdueAccount(userId: due), isFalse, reason: 'already gone');
+    });
+  });
 }
 
 class _Harness extends DatabaseTestBase;

@@ -34,6 +34,8 @@ resource "aws_sns_topic_subscription" "monitoring_email" {
 
 # The hourly job behind daily pushes. A person's evening depends on where they
 # are, so every hour is someone's. It reaches Firebase, which pg_cron can't.
+# The one clock that wakes the API: once a day the same event also has it look
+# for accounts past their deletion date, which reaches S3 and Apple.
 resource "aws_scheduler_schedule" "push_digest" {
   name = "${var.name_prefix}-push-digest"
 
