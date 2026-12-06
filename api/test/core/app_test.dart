@@ -34,8 +34,8 @@ void main() {
     throw AuthenticationError();
   }
 
-  // This file starts and stops an app per test, and one test stops its app to
-  // start another: the pattern the guard is for.
+  // This file starts and stops an app per test, so without the idle app each
+  // close unsubscribes and each start subscribes again.
   setUpAll(AppHarness.keepReloadSubscribed);
 
   setUp(() async {

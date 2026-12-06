@@ -53,7 +53,12 @@ class AppHarness {
 
   /// The same guard for a test that serves an app of its own, not a harness:
   /// call it in `setUpAll`. Each test file is an isolate with a subscription
-  /// of its own, so a file that never starts a harness has no idle app.
+  /// of its own, so a file that never starts a harness has no idle app. It
+  /// covers the last close too: with the idle app, no isolate ever
+  /// unsubscribes, so none ends with relic's unawaited cancel in flight.
+  ///
+  /// The idle app is never closed. `dart test` ends the isolate itself; a
+  /// file run directly (`dart test/core/app_test.dart`) will not exit.
   static Future<void> keepReloadSubscribed() => _keepAlive;
 
   /// A valid, correctly-signed Firebase token whose `sign_in_provider` is
