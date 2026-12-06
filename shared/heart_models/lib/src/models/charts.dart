@@ -14,8 +14,7 @@ enum ChartPreferenceType {
   cardioDistance('cardioDistance'),
   cardioDuration('cardioDuration'),
   averagePace('averagePace'),
-  totalTimeUnderTension('totalTimeUnderTension'),
-  ;
+  totalTimeUnderTension('totalTimeUnderTension');
 
   final String value;
 
@@ -187,11 +186,7 @@ class _ChartPreference implements ChartPreference {
   @override
   final Map<String, dynamic>? data;
 
-  const new({
-    this.id,
-    required this.type,
-    required this.data,
-  });
+  const new({this.id, required this.type, required this.data});
 
   @override
   Map<String, dynamic> toRow() {
@@ -223,10 +218,6 @@ class _ChartPreference implements ChartPreference {
 
   @override
   Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'type': type.value,
-      'data': ?data,
-    };
+    return {'id': id, 'type': type.value, 'data': ?data};
   }
 }

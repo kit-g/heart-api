@@ -21,13 +21,19 @@ void main() {
       'cleared_by': 'u2',
     };
 
-    test('Thread round-trips', () => expectRoundTrip(Thread.fromRow(row), Thread.fromJson));
+    test(
+      'Thread round-trips',
+      () => expectRoundTrip(Thread.fromRow(row), Thread.fromJson),
+    );
 
     test('Thread says whether the reader gave the other their name, false when not said', () {
       final named = Thread.fromRow({...row, 'other_named_by_you': true});
       expect(named.otherNamedByYou, isTrue);
       expectRoundTrip(named, Thread.fromJson);
-      expect(Thread.fromJson({...wire(named)}..remove('otherNamedByYou')).otherNamedByYou, isFalse);
+      expect(
+        Thread.fromJson({...wire(named)}..remove('otherNamedByYou')).otherNamedByYou,
+        isFalse,
+      );
     });
 
     test('ThreadList round-trips, with the unread it adds up', () {
@@ -44,7 +50,12 @@ void main() {
         wire(
           ThreadList([
             Thread.fromRow(row),
-            Thread.fromRow({'id': 't2', 'connection_id': null, 'other_id': null, 'unread': null}),
+            Thread.fromRow({
+              'id': 't2',
+              'connection_id': null,
+              'other_id': null,
+              'unread': null,
+            }),
           ]),
         ),
       );
@@ -54,15 +65,29 @@ void main() {
       expect(read.threads.last.unread, 0);
     });
 
-    final note = CoachNote.fromRow({'id': 'n1', 'connection_id': connection, 'content': 'sealed', 'updated_at': at});
+    final note = CoachNote.fromRow({
+      'id': 'n1',
+      'connection_id': connection,
+      'content': 'sealed',
+      'updated_at': at,
+    });
 
-    test('CoachNote round-trips', () => expectRoundTrip(note, CoachNote.fromJson));
+    test(
+      'CoachNote round-trips',
+      () => expectRoundTrip(note, CoachNote.fromJson),
+    );
 
     test('CoachNote reads a page of notes as the API sends it', () {
       final page = {
         'notes': [
           wire(note),
-          wire(CoachNote.fromRow({'id': 'n2', 'content': 'x', 'updated_at': later})),
+          wire(
+            CoachNote.fromRow({
+              'id': 'n2',
+              'content': 'x',
+              'updated_at': later,
+            }),
+          ),
         ],
         'cursor': 'n2',
       };

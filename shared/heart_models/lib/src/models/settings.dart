@@ -25,7 +25,13 @@ class Settings implements Model {
     this.extra = const {},
   });
 
-  static const _known = {'unitSystem', 'unit_system', 'themeMode', 'accentColor', 'firstWeekday'};
+  static const _known = {
+    'unitSystem',
+    'unit_system',
+    'themeMode',
+    'accentColor',
+    'firstWeekday',
+  };
 
   factory fromJson(Map? json) {
     if (json == null) return const Settings();

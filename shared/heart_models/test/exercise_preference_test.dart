@@ -13,9 +13,18 @@ void main() {
       });
     }
 
-    for (final raw in <String?>[null, '', 'unit_system', 'rest_timer', 'chartType']) {
+    for (final raw in <String?>[
+      null,
+      '',
+      'unit_system',
+      'rest_timer',
+      'chartType',
+    ]) {
       test('throws on $raw', () {
-        expect(() => ExercisePreferenceField.fromString(raw), throwsArgumentError);
+        expect(
+          () => ExercisePreferenceField.fromString(raw),
+          throwsArgumentError,
+        );
       });
     }
   });
@@ -66,7 +75,10 @@ void main() {
     });
 
     test('rejects a body with nothing to update', () {
-      expect(() => ExercisePreference.fromJson({'exerciseId': 'e-1'}), throwsArgumentError);
+      expect(
+        () => ExercisePreference.fromJson({'exerciseId': 'e-1'}),
+        throwsArgumentError,
+      );
     });
 
     test('parses a note-only body — a pin is enough on its own', () {
@@ -81,27 +93,42 @@ void main() {
     });
 
     test('trims a note', () {
-      final pref = ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': '  one hand at a time  '});
+      final pref = ExercisePreference.fromJson({
+        'exerciseId': 'e-1',
+        'note': '  one hand at a time  ',
+      });
       expect(pref.note, 'one hand at a time');
     });
 
     test('a blank note is nothing pinned, so it is nothing to update', () {
       // clearing a pin is the DELETE — the upsert reads null as "leave it"
-      expect(() => ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': '   '}), throwsArgumentError);
+      expect(
+        () => ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': '   '}),
+        throwsArgumentError,
+      );
     });
 
     test('a note at the cap is accepted', () {
       final at = 'x' * ExercisePreference.maxNoteLength;
-      expect(ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': at}).note, at);
+      expect(
+        ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': at}).note,
+        at,
+      );
     });
 
     test('a note over the cap is rejected', () {
       final over = 'x' * (ExercisePreference.maxNoteLength + 1);
-      expect(() => ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': over}), throwsArgumentError);
+      expect(
+        () => ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': over}),
+        throwsArgumentError,
+      );
     });
 
     test('a non-string note is rejected', () {
-      expect(() => ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': 42}), throwsArgumentError);
+      expect(
+        () => ExercisePreference.fromJson({'exerciseId': 'e-1', 'note': 42}),
+        throwsArgumentError,
+      );
     });
 
     for (final (label, json) in <(String, Map)>[
@@ -117,7 +144,10 @@ void main() {
     for (final unit in <Object>['kg', 'Metric', 1]) {
       test('rejects unit system $unit', () {
         expect(
-          () => ExercisePreference.fromJson({'exerciseId': 'e-1', 'unitSystem': unit}),
+          () => ExercisePreference.fromJson({
+            'exerciseId': 'e-1',
+            'unitSystem': unit,
+          }),
           throwsArgumentError,
         );
       });
@@ -126,7 +156,10 @@ void main() {
     for (final timer in <Object>[0, -30, 90.5, '90']) {
       test('rejects rest timer $timer', () {
         expect(
-          () => ExercisePreference.fromJson({'exerciseId': 'e-1', 'restTimer': timer}),
+          () => ExercisePreference.fromJson({
+            'exerciseId': 'e-1',
+            'restTimer': timer,
+          }),
           throwsArgumentError,
         );
       });
@@ -141,7 +174,11 @@ void main() {
         restTimer: 90,
       );
 
-      expect(pref.toMap(), {'exerciseId': 'e-1', 'unitSystem': 'metric', 'restTimer': 90});
+      expect(pref.toMap(), {
+        'exerciseId': 'e-1',
+        'unitSystem': 'metric',
+        'restTimer': 90,
+      });
     });
 
     test('omits absent fields', () {

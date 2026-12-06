@@ -86,7 +86,12 @@ abstract interface class PlannedSession implements Model {
       _ => 2.5,
     };
 
-    num? weigh(num share, String exerciseId, ProgramBase? base, {String? slot}) {
+    num? weigh(
+      num share,
+      String exerciseId,
+      ProgramBase? base, {
+      String? slot,
+    }) {
       if (base == null) return null;
       final step = stepOf(exerciseId, slot: slot);
       final weight = roundDown(share * base.value, step);
@@ -106,7 +111,10 @@ abstract interface class PlannedSession implements Model {
       };
       // a test finds a max, so it asks for no effort short of one
       final reserve = switch (rule) {
-        EffortThenWeight() when test == null => rule.reserveOf(week, lighter: lighter),
+        EffortThenWeight() when test == null => rule.reserveOf(
+          week,
+          lighter: lighter,
+        ),
         _ => null,
       };
 
@@ -141,7 +149,12 @@ abstract interface class PlannedSession implements Model {
           weight = null;
         } else if (target?.share case final num share) {
           weight = switch (target?.of) {
-            final String of => weigh(share, of, program.atSlot(bases, of, slot: target?.ofSlot), slot: target?.ofSlot),
+            final String of => weigh(
+              share,
+              of,
+              program.atSlot(bases, of, slot: target?.ofSlot),
+              slot: target?.ofSlot,
+            ),
             null => weigh(share, exerciseId, base, slot: slot),
           };
         } else if (base != null) {
@@ -183,7 +196,13 @@ abstract interface class PlannedSession implements Model {
         ),
       );
     }
-    return _PlannedSession(templateId: session.id, week: week, lighter: lighter, test: test, exercises: exercises);
+    return _PlannedSession(
+      templateId: session.id,
+      week: week,
+      lighter: lighter,
+      test: test,
+      exercises: exercises,
+    );
   }
 }
 
@@ -202,7 +221,13 @@ final class PlannedExercise implements Model {
 
   final List<PlannedSet> sets;
 
-  const new({required this.slot, required this.exerciseId, required this.base, this.stage, required this.sets});
+  const new({
+    required this.slot,
+    required this.exerciseId,
+    required this.base,
+    this.stage,
+    required this.sets,
+  });
 
   @override
   Map<String, dynamic> toMap() {

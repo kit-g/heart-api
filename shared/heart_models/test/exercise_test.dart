@@ -3,16 +3,28 @@ import 'package:test/test.dart';
 
 void main() {
   group('Category.isTimed', () {
-    test('a stopwatch can fill Duration, Cardio and Weighted Duration sets', () {
-      final timed = Category.values.where((each) => each.isTimed);
-      expect(timed, unorderedEquals([Category.duration, Category.cardio, Category.weightedDuration]));
-    });
+    test(
+      'a stopwatch can fill Duration, Cardio and Weighted Duration sets',
+      () {
+        final timed = Category.values.where((each) => each.isTimed);
+        expect(
+          timed,
+          unorderedEquals([
+            Category.duration,
+            Category.cardio,
+            Category.weightedDuration,
+          ]),
+        );
+      },
+    );
   });
 
   group('Category.distanceScale', () {
     test('a carry reads in metres or yards, everything else in kilometres or miles', () {
       expect(Category.weightedDistance.distanceScale, DistanceScale.short);
-      for (final each in Category.values.where((each) => each != Category.weightedDistance)) {
+      for (final each in Category.values.where(
+        (each) => each != Category.weightedDistance,
+      )) {
         expect(each.distanceScale, DistanceScale.long, reason: each.value);
       }
     });
@@ -42,14 +54,20 @@ void main() {
 
     test('ordinal attributes contribute the gap between them', () {
       expect(movement().distanceTo(movement(axialLoad: 'high')), 3);
-      expect(movement(axialLoad: 'low').distanceTo(movement(axialLoad: 'moderate')), 1);
+      expect(
+        movement(axialLoad: 'low').distanceTo(movement(axialLoad: 'moderate')),
+        1,
+      );
       expect(movement().distanceTo(movement(impact: 'high')), 2);
       expect(movement().distanceTo(movement(skill: 'high')), 2);
     });
 
     test('unordered attributes contribute a flat mismatch', () {
       expect(movement().distanceTo(movement(stability: 'machine')), 1);
-      expect(movement(stability: 'supported').distanceTo(movement(stability: 'machine')), 1);
+      expect(
+        movement(stability: 'supported').distanceTo(movement(stability: 'machine')),
+        1,
+      );
       expect(movement().distanceTo(movement(unilateral: true)), 1);
     });
 
@@ -61,12 +79,27 @@ void main() {
       expect(b.distanceTo(a), 7);
     });
 
-    test('ranks a machine squat closer to a barbell squat than a pistol squat is', () {
-      final barbell = movement(axialLoad: 'high', skill: 'moderate');
-      final machine = movement(axialLoad: 'moderate', skill: 'low', stability: 'machine');
-      final pistol = movement(axialLoad: 'low', skill: 'high', impact: 'low', unilateral: true);
-      expect(barbell.distanceTo(machine), lessThan(barbell.distanceTo(pistol)));
-    });
+    test(
+      'ranks a machine squat closer to a barbell squat than a pistol squat is',
+      () {
+        final barbell = movement(axialLoad: 'high', skill: 'moderate');
+        final machine = movement(
+          axialLoad: 'moderate',
+          skill: 'low',
+          stability: 'machine',
+        );
+        final pistol = movement(
+          axialLoad: 'low',
+          skill: 'high',
+          impact: 'low',
+          unilateral: true,
+        );
+        expect(
+          barbell.distanceTo(machine),
+          lessThan(barbell.distanceTo(pistol)),
+        );
+      },
+    );
   });
 
   group('MovementFilter', () {
@@ -101,11 +134,23 @@ void main() {
 
     test('equality is by what the filter says', () {
       expect(const PatternFilter('push'), const PatternFilter('push'));
-      expect(const PatternFilter('push').hashCode, const PatternFilter('push').hashCode);
+      expect(
+        const PatternFilter('push').hashCode,
+        const PatternFilter('push').hashCode,
+      );
       expect(const PatternFilter('push'), isNot(const PatternFilter('pull')));
-      expect(const SkillCeiling(SkillLevel.low), const SkillCeiling(SkillLevel.low));
-      expect(const StabilityFilter(Stability.free), const StabilityFilter(Stability.free));
-      expect(const StabilityFilter(Stability.free), isNot(const StabilityFilter(Stability.machine)));
+      expect(
+        const SkillCeiling(SkillLevel.low),
+        const SkillCeiling(SkillLevel.low),
+      );
+      expect(
+        const StabilityFilter(Stability.free),
+        const StabilityFilter(Stability.free),
+      );
+      expect(
+        const StabilityFilter(Stability.free),
+        isNot(const StabilityFilter(Stability.machine)),
+      );
     });
   });
 
@@ -130,7 +175,11 @@ void main() {
         'stability': 'machine',
       }),
     );
-    final custom = Exercise(name: 'My thing', category: Category.barbell, target: Target.chest);
+    final custom = Exercise(
+      name: 'My thing',
+      category: Category.barbell,
+      target: Target.chest,
+    );
 
     test('no movement filters => always true, including for an unannotated exercise', () {
       expect(bench.matchesMovement([]), isTrue);
@@ -140,44 +189,97 @@ void main() {
 
     test('an unannotated exercise never matches an active movement filter', () {
       // Movement.empty reads as skill: low — a ceiling it would otherwise pass
-      expect(custom.matchesMovement([const SkillCeiling(SkillLevel.high)]), isFalse);
-      expect(custom.matchesMovement([const StabilityFilter(Stability.free)]), isFalse);
+      expect(
+        custom.matchesMovement([const SkillCeiling(SkillLevel.high)]),
+        isFalse,
+      );
+      expect(
+        custom.matchesMovement([const StabilityFilter(Stability.free)]),
+        isFalse,
+      );
     });
 
     test('filters in one dimension are OR-ed', () {
       expect(
-        bench.matchesMovement([const PatternFilter('horizontal_press'), const PatternFilter('squat_bilateral')]),
+        bench.matchesMovement([
+          const PatternFilter('horizontal_press'),
+          const PatternFilter('squat_bilateral'),
+        ]),
         isTrue,
       );
       expect(
-        bench.matchesMovement([const StabilityFilter(Stability.machine), const StabilityFilter(Stability.free)]),
+        bench.matchesMovement([
+          const StabilityFilter(Stability.machine),
+          const StabilityFilter(Stability.free),
+        ]),
         isTrue,
       );
     });
 
     test('dimensions are AND-ed', () {
-      const pressOnMachine = [PatternFilter('horizontal_press'), StabilityFilter(Stability.machine)];
+      const pressOnMachine = [
+        PatternFilter('horizontal_press'),
+        StabilityFilter(Stability.machine),
+      ];
       expect(machinePress.matchesMovement(pressOnMachine), isTrue);
       expect(bench.matchesMovement(pressOnMachine), isFalse);
       expect(
-        bench.matchesMovement([const PatternFilter('horizontal_press'), const SkillCeiling(SkillLevel.low)]),
+        bench.matchesMovement([
+          const PatternFilter('horizontal_press'),
+          const SkillCeiling(SkillLevel.low),
+        ]),
         isFalse,
       );
     });
 
-    test('fits applies the movement dimensions alongside category and target', () {
-      expect(bench.fits([Category.barbell, const PatternFilter('horizontal_press')]), isTrue);
-      expect(bench.fits([Category.barbell, const StabilityFilter(Stability.machine)]), isFalse);
-      expect(bench.fits([Category.machine, const PatternFilter('horizontal_press')]), isFalse);
-      expect(custom.fits([Category.barbell]), isTrue);
-      expect(custom.fits([Category.barbell, const PatternFilter('horizontal_press')]), isFalse);
-    });
+    test(
+      'fits applies the movement dimensions alongside category and target',
+      () {
+        expect(
+          bench.fits([
+            Category.barbell,
+            const PatternFilter('horizontal_press'),
+          ]),
+          isTrue,
+        );
+        expect(
+          bench.fits([
+            Category.barbell,
+            const StabilityFilter(Stability.machine),
+          ]),
+          isFalse,
+        );
+        expect(
+          bench.fits([
+            Category.machine,
+            const PatternFilter('horizontal_press'),
+          ]),
+          isFalse,
+        );
+        expect(custom.fits([Category.barbell]), isTrue);
+        expect(
+          custom.fits([
+            Category.barbell,
+            const PatternFilter('horizontal_press'),
+          ]),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('Iterable<Exercise>.byId', () {
     test('keys every exercise by its id', () {
-      final a = Exercise(name: 'A', category: Category.barbell, target: Target.chest);
-      final b = Exercise(name: 'B', category: Category.cardio, target: Target.cardio);
+      final a = Exercise(
+        name: 'A',
+        category: Category.barbell,
+        target: Target.chest,
+      );
+      final b = Exercise(
+        name: 'B',
+        category: Category.cardio,
+        target: Target.cardio,
+      );
       final map = [a, b].byId;
       expect(map, hasLength(2));
       expect(map[a.id], same(a));
@@ -196,7 +298,11 @@ void main() {
 
     test('fromString parses all valid values', () {
       for (final c in Category.values) {
-        expect(Category.fromString(c.value), c, reason: 'Failed for ${c.value}');
+        expect(
+          Category.fromString(c.value),
+          c,
+          reason: 'Failed for ${c.value}',
+        );
       }
     });
 
@@ -223,28 +329,44 @@ void main() {
       // weight <-> weight: true
       for (final a in weight) {
         for (final b in weight) {
-          expect(a.canSwitchTo(b), isTrue, reason: '$a -> $b should be switchable');
+          expect(
+            a.canSwitchTo(b),
+            isTrue,
+            reason: '$a -> $b should be switchable',
+          );
         }
       }
 
       // weight -> nonWeight: false
       for (final a in weight) {
         for (final b in nonWeight) {
-          expect(a.canSwitchTo(b), isFalse, reason: '$a -> $b should NOT be switchable');
+          expect(
+            a.canSwitchTo(b),
+            isFalse,
+            reason: '$a -> $b should NOT be switchable',
+          );
         }
       }
 
       // nonWeight -> weight: false
       for (final a in nonWeight) {
         for (final b in weight) {
-          expect(a.canSwitchTo(b), isFalse, reason: '$a -> $b should NOT be switchable');
+          expect(
+            a.canSwitchTo(b),
+            isFalse,
+            reason: '$a -> $b should NOT be switchable',
+          );
         }
       }
 
       // nonWeight <-> nonWeight: false
       for (final a in nonWeight) {
         for (final b in nonWeight) {
-          expect(a.canSwitchTo(b), isFalse, reason: '$a -> $b should NOT be switchable');
+          expect(
+            a.canSwitchTo(b),
+            isFalse,
+            reason: '$a -> $b should NOT be switchable',
+          );
         }
       }
     });
@@ -399,7 +521,10 @@ void main() {
     test('a snake_cased key is not read', () {
       // The library used to store snake_case. Nothing should still emit it, and
       // quietly accepting it would hide a sync script that regressed.
-      expect(Movement.fromJson({'axial_load': 'high'}).axialLoad, AxialLoad.none);
+      expect(
+        Movement.fromJson({'axial_load': 'high'}).axialLoad,
+        AxialLoad.none,
+      );
     });
 
     for (final (raw, expected) in <(Object, bool)>[
@@ -438,7 +563,10 @@ void main() {
         final m = Movement.fromJson(json);
         expect(m.isEmpty, isTrue, reason: json.toString());
         expect(m.groups, isEmpty);
-        expect(m.sharesPatternWith(Movement.fromJson(json..remove('axialLoad'))), isFalse);
+        expect(
+          m.sharesPatternWith(Movement.fromJson(json..remove('axialLoad'))),
+          isFalse,
+        );
       }
     });
 
@@ -487,14 +615,20 @@ void main() {
     test('the YAML snake_case spelling is not read', () {
       // The wire is the DB blob, camelCased by scripts/library_locales.py.
       // Quietly accepting snake_case would hide a sync script that regressed.
-      expect(() => HealthActivity.fromString('cycling_indoor'), throwsA(isA<ArgumentError>()));
+      expect(
+        () => HealthActivity.fromString('cycling_indoor'),
+        throwsA(isA<ArgumentError>()),
+      );
     });
 
     for (final raw in ['Nope', '', 'crossTraining', 'mixedCardio']) {
       test('throws on $raw', () {
         // crossTraining/mixedCardio are session-level, derived by the client,
         // and must never arrive annotated on an exercise.
-        expect(() => HealthActivity.fromString(raw), throwsA(isA<ArgumentError>()));
+        expect(
+          () => HealthActivity.fromString(raw),
+          throwsA(isA<ArgumentError>()),
+        );
       });
     }
   });
@@ -548,7 +682,10 @@ void main() {
       // The regression this fallback exists for: a custom user exercise has no
       // library entry at all, and a cardio one must not land as strength.
       for (final category in [Category.cardio, Category.duration]) {
-        expect(Health.empty().resolve(category), isNot(HealthActivity.strength));
+        expect(
+          Health.empty().resolve(category),
+          isNot(HealthActivity.strength),
+        );
       }
     });
   });
@@ -580,7 +717,13 @@ void main() {
       expect(e.isArchived, isFalse);
       expect(e.muscles.isEmpty, isTrue);
 
-      expect(e.toMap(), {...baseJson, 'own': 0, 'archived': 0, 'implements': 1, 'oneSided': 0});
+      expect(e.toMap(), {
+        ...baseJson,
+        'own': 0,
+        'archived': 0,
+        'implements': 1,
+        'oneSided': 0,
+      });
       expect(e.unitSystem, isNull);
     });
 
@@ -589,7 +732,11 @@ void main() {
       expect(plain.implementCount, 1);
       expect(plain.oneSided, isFalse);
 
-      final wire = Exercise.fromJson({...baseJson, 'implements': 2, 'oneSided': true});
+      final wire = Exercise.fromJson({
+        ...baseJson,
+        'implements': 2,
+        'oneSided': true,
+      });
       expect(wire.implementCount, 2);
       expect(wire.oneSided, isTrue);
       expect(wire.toMap(), containsPair('implements', 2));
@@ -601,7 +748,11 @@ void main() {
 
       // nothing readable is one implement
       for (final odd in [0, -1, null, 'two', 2.5]) {
-        expect(Exercise.fromJson({...baseJson, 'implements': odd}).implementCount, 1, reason: '$odd');
+        expect(
+          Exercise.fromJson({...baseJson, 'implements': odd}).implementCount,
+          1,
+          reason: '$odd',
+        );
       }
 
       final copied = plain.copyWith(implementCount: 2, oneSided: true);
@@ -618,8 +769,14 @@ void main() {
       expect(e.toMap()['unitSystem'], 'imperial');
 
       // also tolerates a camelCase source key, and omits it when absent
-      expect(Exercise.fromJson({...baseJson, 'unitSystem': 'metric'}).unitSystem, MeasurementUnit.metric);
-      expect(Exercise.fromJson(baseJson).toMap().containsKey('unitSystem'), isFalse);
+      expect(
+        Exercise.fromJson({...baseJson, 'unitSystem': 'metric'}).unitSystem,
+        MeasurementUnit.metric,
+      );
+      expect(
+        Exercise.fromJson(baseJson).toMap().containsKey('unitSystem'),
+        isFalse,
+      );
     });
 
     test('fromJson parses validated and toMap round-trips it as local 1/0', () {
@@ -633,8 +790,14 @@ void main() {
       expect(machine.toMap()['validated'], 0);
 
       // local ints read back as bools
-      expect(Exercise.fromJson({...baseJson, 'validated': 1}).validated, isTrue);
-      expect(Exercise.fromJson({...baseJson, 'validated': 0}).validated, isFalse);
+      expect(
+        Exercise.fromJson({...baseJson, 'validated': 1}).validated,
+        isTrue,
+      );
+      expect(
+        Exercise.fromJson({...baseJson, 'validated': 0}).validated,
+        isFalse,
+      );
 
       // absent = no library-managed copy: no stance, and the key is omitted
       final custom = Exercise.fromJson(baseJson);
@@ -653,7 +816,10 @@ void main() {
       // tolerates camelCase source key, null when absent
       expect(Exercise.fromJson({...baseJson, 'restTimer': 120}).restTimer, 120);
       expect(Exercise.fromJson(baseJson).restTimer, isNull);
-      expect(Exercise.fromJson(baseJson).toMap().containsKey('restTimer'), isFalse);
+      expect(
+        Exercise.fromJson(baseJson).toMap().containsKey('restTimer'),
+        isFalse,
+      );
     });
 
     test('fromJson with movement, toMap includes it', () {
@@ -682,7 +848,11 @@ void main() {
       expect(e.movement.isEmpty, isTrue);
       expect(e.toMap().containsKey('movement'), isFalse);
 
-      final created = Exercise(name: 'Test', category: Category.barbell, target: Target.chest);
+      final created = Exercise(
+        name: 'Test',
+        category: Category.barbell,
+        target: Target.chest,
+      );
       expect(created.movement.isEmpty, isTrue);
     });
 
@@ -708,7 +878,11 @@ void main() {
 
       // a custom cardio exercise has no library entry and must still resolve —
       // and never to strength
-      final created = Exercise(name: 'Pool Laps', category: Category.cardio, target: Target.cardio);
+      final created = Exercise(
+        name: 'Pool Laps',
+        category: Category.cardio,
+        target: Target.cardio,
+      );
       expect(created.health.isEmpty, isTrue);
       expect(created.activity, HealthActivity.other);
     });
@@ -913,7 +1087,12 @@ void main() {
       test('multiple filters: contains in any of each type', () {
         // category among many, target among many
         expect(
-          chestWeighted.fits([Category.machine, Category.barbell, Target.back, Target.chest]),
+          chestWeighted.fits([
+            Category.machine,
+            Category.barbell,
+            Target.back,
+            Target.chest,
+          ]),
           isTrue,
         );
         // category ok, target missing among provided
@@ -922,10 +1101,7 @@ void main() {
           isFalse,
         );
         // target ok, category missing among provided
-        expect(
-          chestWeighted.fits([Category.machine, Target.chest]),
-          isFalse,
-        );
+        expect(chestWeighted.fits([Category.machine, Target.chest]), isFalse);
       });
     });
 
@@ -933,20 +1109,36 @@ void main() {
       test('equality and hashCode depend on id only', () {
         const id = '0198c1a2-b3c4-7d5e-8f60-718293a4b5c6';
         // two locales' views of the same exercise: same id, different copy
-        final a1 = Exercise.fromJson(const {'id': id, 'name': 'Bench Press', 'category': 'Barbell', 'target': 'Chest'});
-        final a2 = Exercise.fromJson(const {'id': id, 'name': 'Жим лёжа', 'category': 'Barbell', 'target': 'Chest'});
+        final a1 = Exercise.fromJson(const {
+          'id': id,
+          'name': 'Bench Press',
+          'category': 'Barbell',
+          'target': 'Chest',
+        });
+        final a2 = Exercise.fromJson(const {
+          'id': id,
+          'name': 'Жим лёжа',
+          'category': 'Barbell',
+          'target': 'Chest',
+        });
         // same name, different id: a different exercise
-        final b = Exercise.fromJson(
-          const {
-            'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c7',
-            'name': 'Bench Press',
-            'category': 'Barbell',
-            'target': 'Chest',
-          },
-        );
+        final b = Exercise.fromJson(const {
+          'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c7',
+          'name': 'Bench Press',
+          'category': 'Barbell',
+          'target': 'Chest',
+        });
         // the factory mints a fresh identity every call
-        final c1 = Exercise(name: 'Bench', category: Category.barbell, target: Target.chest);
-        final c2 = Exercise(name: 'Bench', category: Category.barbell, target: Target.chest);
+        final c1 = Exercise(
+          name: 'Bench',
+          category: Category.barbell,
+          target: Target.chest,
+        );
+        final c2 = Exercise(
+          name: 'Bench',
+          category: Category.barbell,
+          target: Target.chest,
+        );
 
         expect(a1, equals(a2));
         expect(a1.hashCode, equals(a2.hashCode));
@@ -955,9 +1147,21 @@ void main() {
       });
 
       test('compareTo uses case-insensitive name ordering', () {
-        final a = Exercise(name: 'alpha', category: Category.barbell, target: Target.chest);
-        final b = Exercise(name: 'Bravo', category: Category.barbell, target: Target.chest);
-        final c = Exercise(name: 'charlie', category: Category.barbell, target: Target.chest);
+        final a = Exercise(
+          name: 'alpha',
+          category: Category.barbell,
+          target: Target.chest,
+        );
+        final b = Exercise(
+          name: 'Bravo',
+          category: Category.barbell,
+          target: Target.chest,
+        );
+        final c = Exercise(
+          name: 'charlie',
+          category: Category.barbell,
+          target: Target.chest,
+        );
 
         final list = [c, b, a]..sort();
         expect(list.map((e) => e.name).toList(), ['alpha', 'Bravo', 'charlie']);
@@ -966,13 +1170,21 @@ void main() {
 
     group('hasInfo and copyWith', () {
       test('hasInfo true when any of asset/instructions/thumbnail present', () {
-        final base = Exercise(name: 'X', category: Category.cardio, target: Target.cardio);
+        final base = Exercise(
+          name: 'X',
+          category: Category.cardio,
+          target: Target.cardio,
+        );
         expect(base.hasInfo, isFalse);
 
-        final withAsset = base.copyWith(asset: (link: 'l', width: 1, height: 2));
+        final withAsset = base.copyWith(
+          asset: (link: 'l', width: 1, height: 2),
+        );
         expect(withAsset.hasInfo, isTrue);
 
-        final withThumb = base.copyWith(thumbnail: (link: 't', width: 3, height: 4));
+        final withThumb = base.copyWith(
+          thumbnail: (link: 't', width: 3, height: 4),
+        );
         expect(withThumb.hasInfo, isTrue);
 
         final withInstr = base.copyWith(instructions: 'Do it');
@@ -1016,7 +1228,11 @@ void main() {
         expect(copied.instructions, 'A', reason: 'not overridden');
         expect(copied.muscles, tagging);
         expect(copied.movement, movement);
-        expect(base.copyWith(isMine: true).movement, base.movement, reason: 'preserved');
+        expect(
+          base.copyWith(isMine: true).movement,
+          base.movement,
+          reason: 'preserved',
+        );
       });
     });
   });

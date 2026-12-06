@@ -100,7 +100,12 @@ class Reactions implements Model {
   final String? mine;
   final String? cursor;
 
-  const new({required this.reactions, required this.counts, this.mine, this.cursor});
+  const new({
+    required this.reactions,
+    required this.counts,
+    this.mine,
+    this.cursor,
+  });
 
   factory fromJson(Map json) {
     return Reactions(

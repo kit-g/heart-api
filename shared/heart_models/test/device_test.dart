@@ -17,7 +17,10 @@ void main() {
 
     for (final raw in ['windows', '', 'macos', 'linux']) {
       test('throws on $raw', () {
-        expect(() => DevicePlatform.fromString(raw), throwsA(isA<ArgumentError>()));
+        expect(
+          () => DevicePlatform.fromString(raw),
+          throwsA(isA<ArgumentError>()),
+        );
       });
     }
   });

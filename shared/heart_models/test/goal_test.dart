@@ -28,7 +28,11 @@ void main() {
     });
 
     test('a live recurring goal sends cadence and archived: false', () {
-      final goal = Goal(metric: GoalMetric.workouts, cadence: GoalCadence.week, stages: [GoalStage(target: 3)]);
+      final goal = Goal(
+        metric: GoalMetric.workouts,
+        cadence: GoalCadence.week,
+        stages: [GoalStage(target: 3)],
+      );
 
       expect(goal.toBody(), {
         'metric': 'workouts',
@@ -50,7 +54,11 @@ void main() {
         } else if (metric.countsSubject) {
           expect(metric.chart, isNull);
         } else {
-          expect(metric.chart, isNotNull, reason: '${metric.value} should have a chart query');
+          expect(
+            metric.chart,
+            isNotNull,
+            reason: '${metric.value} should have a chart query',
+          );
           expect(metric.chart!.value, metric.value);
         }
       }
@@ -83,7 +91,10 @@ void main() {
 
     test('isAchieved follows achievedAt', () {
       expect(GoalStage(target: 100).isAchieved, isFalse);
-      expect(GoalStage(target: 100, achievedAt: DateTime.utc(2026, 7, 1)).isAchieved, isTrue);
+      expect(
+        GoalStage(target: 100, achievedAt: DateTime.utc(2026, 7, 1)).isAchieved,
+        isTrue,
+      );
     });
 
     test('round-trips achievedBy through toMap/fromJson', () {
@@ -99,7 +110,13 @@ void main() {
     });
 
     test('omits achievedBy when the rung is unattributed', () {
-      expect(GoalStage(target: 100, achievedAt: DateTime.utc(2026, 7, 1)).toMap().containsKey('achievedBy'), isFalse);
+      expect(
+        GoalStage(
+          target: 100,
+          achievedAt: DateTime.utc(2026, 7, 1),
+        ).toMap().containsKey('achievedBy'),
+        isFalse,
+      );
     });
 
     test('copyWith carries achievedBy', () {
@@ -154,7 +171,11 @@ void main() {
         metric: GoalMetric.topSetWeight,
         exerciseId: 'e-1',
         stages: [
-          GoalStage(id: 's-1', target: 100, achievedAt: DateTime.utc(2026, 7, 1)),
+          GoalStage(
+            id: 's-1',
+            target: 100,
+            achievedAt: DateTime.utc(2026, 7, 1),
+          ),
           GoalStage(id: 's-2', target: 140),
         ],
       );
@@ -167,7 +188,13 @@ void main() {
       final goal = Goal(
         metric: GoalMetric.topSetWeight,
         exerciseId: 'e-1',
-        stages: [GoalStage(id: 's-1', target: 100, achievedAt: DateTime.utc(2026, 7, 1))],
+        stages: [
+          GoalStage(
+            id: 's-1',
+            target: 100,
+            achievedAt: DateTime.utc(2026, 7, 1),
+          ),
+        ],
       );
 
       expect(goal.currentStage, isNull);
@@ -178,7 +205,9 @@ void main() {
       final goal = Goal(
         metric: GoalMetric.workouts,
         cadence: GoalCadence.week,
-        stages: [GoalStage(id: 's-1', target: 3, achievedAt: DateTime.utc(2026, 7, 1))],
+        stages: [
+          GoalStage(id: 's-1', target: 3, achievedAt: DateTime.utc(2026, 7, 1)),
+        ],
       );
 
       expect(goal.isComplete, isFalse);
@@ -197,7 +226,10 @@ void main() {
       );
 
       // "16 by August" comes due before "12 by December" — timeline, not magnitude.
-      expect(Goal.inDeadlineOrder(goal).stages.map((s) => s.id), ['aug', 'dec']);
+      expect(Goal.inDeadlineOrder(goal).stages.map((s) => s.id), [
+        'aug',
+        'dec',
+      ]);
     });
 
     test('a rung with no deadline sorts last', () {
@@ -206,11 +238,18 @@ void main() {
         exerciseId: 'e-1',
         stages: [
           GoalStage(id: 'someday', target: 200),
-          GoalStage(id: 'christmas', target: 140, dueOn: DateTime(2026, 12, 25)),
+          GoalStage(
+            id: 'christmas',
+            target: 140,
+            dueOn: DateTime(2026, 12, 25),
+          ),
         ],
       );
 
-      expect(Goal.inDeadlineOrder(goal).stages.map((s) => s.id), ['christmas', 'someday']);
+      expect(Goal.inDeadlineOrder(goal).stages.map((s) => s.id), [
+        'christmas',
+        'someday',
+      ]);
     });
 
     test('leaves a single-rung goal untouched', () {
@@ -236,60 +275,67 @@ void main() {
       expect(GoalMetric.topSetWeight.chart, ChartPreferenceType.topSetWeight);
     });
 
-    test('a pattern or muscle goal round-trips through the wire and the row', () {
-      final press = Goal.fromJson(const {
-        'id': 'g1',
-        'metric': 'sessions',
-        'pattern': 'horizontal_press',
-        'cadence': 'week',
-        'stages': [
-          {'id': 's1', 'target': 2},
-        ],
-      });
-      expect(press.pattern, 'horizontal_press');
-      expect(press.subject, const GoalSubject.pattern('horizontal_press'));
-      expect(press.toMap(), containsPair('pattern', 'horizontal_press'));
-      expect(press.toBody(), containsPair('pattern', 'horizontal_press'));
-      expect(press.toMap().containsKey('muscle'), isFalse);
+    test(
+      'a pattern or muscle goal round-trips through the wire and the row',
+      () {
+        final press = Goal.fromJson(const {
+          'id': 'g1',
+          'metric': 'sessions',
+          'pattern': 'horizontal_press',
+          'cadence': 'week',
+          'stages': [
+            {'id': 's1', 'target': 2},
+          ],
+        });
+        expect(press.pattern, 'horizontal_press');
+        expect(press.subject, const GoalSubject.pattern('horizontal_press'));
+        expect(press.toMap(), containsPair('pattern', 'horizontal_press'));
+        expect(press.toBody(), containsPair('pattern', 'horizontal_press'));
+        expect(press.toMap().containsKey('muscle'), isFalse);
 
-      final pull = Goal.fromRow({
-        'id': 'g2',
-        'metric': 'sets',
-        'muscle': 'latissimus_dorsi',
-        'cadence': 'week',
-        'stages': [
-          {'id': 's1', 'target': 12},
-        ],
-      });
-      expect(pull.subject, const GoalSubject.muscle('latissimus_dorsi'));
-      expect(pull.toBody(), containsPair('muscle', 'latissimus_dorsi'));
-    });
+        final pull = Goal.fromRow({
+          'id': 'g2',
+          'metric': 'sets',
+          'muscle': 'latissimus_dorsi',
+          'cadence': 'week',
+          'stages': [
+            {'id': 's1', 'target': 12},
+          ],
+        });
+        expect(pull.subject, const GoalSubject.muscle('latissimus_dorsi'));
+        expect(pull.toBody(), containsPair('muscle', 'latissimus_dorsi'));
+      },
+    );
 
     test('an exercise goal names its exercise as the subject; a workouts goal has none', () {
-      final bench = Goal(metric: .sets, exerciseId: 'e1', stages: [GoalStage(target: 10)]);
+      final bench = Goal(
+        metric: .sets,
+        exerciseId: 'e1',
+        stages: [GoalStage(target: 10)],
+      );
       expect(bench.subject, const GoalSubject.exercise('e1'));
-      expect(Goal(metric: .workouts, stages: [GoalStage(target: 3)]).subject, isNull);
+      expect(
+        Goal(metric: .workouts, stages: [GoalStage(target: 3)]).subject,
+        isNull,
+      );
     });
 
     test('a build that predates these metrics sets the goal aside, as readEach does', () {
-      final goals = readEach(
-        [
-          {
-            'metric': 'workouts',
-            'stages': [
-              {'target': 3},
-            ],
-          },
-          {
-            'metric': 'futureMetric',
-            'pattern': 'hip_hinge',
-            'stages': [
-              {'target': 2},
-            ],
-          },
-        ],
-        Goal.fromJson,
-      );
+      final goals = readEach([
+        {
+          'metric': 'workouts',
+          'stages': [
+            {'target': 3},
+          ],
+        },
+        {
+          'metric': 'futureMetric',
+          'pattern': 'hip_hinge',
+          'stages': [
+            {'target': 2},
+          ],
+        },
+      ], Goal.fromJson);
       expect(goals.items.single.metric, GoalMetric.workouts);
       expect(goals.unread.single['pattern'], 'hip_hinge');
     });

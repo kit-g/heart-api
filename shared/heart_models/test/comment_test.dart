@@ -16,7 +16,10 @@ void main() {
 
     for (final raw in ['set', '', 'workouts', 'WORKOUT']) {
       test('throws on $raw', () {
-        expect(() => CommentTarget.fromString(raw), throwsA(isA<ArgumentError>()));
+        expect(
+          () => CommentTarget.fromString(raw),
+          throwsA(isA<ArgumentError>()),
+        );
       });
     }
   });

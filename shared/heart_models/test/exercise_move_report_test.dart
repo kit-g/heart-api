@@ -83,7 +83,11 @@ void main() {
 
   test('fromJson rejects a missing count', () {
     expect(
-      () => ExerciseMoveReport.fromJson({'sourceId': source, 'targetId': target, 'dryRun': false}),
+      () => ExerciseMoveReport.fromJson({
+        'sourceId': source,
+        'targetId': target,
+        'dryRun': false,
+      }),
       throwsA(isA<TypeError>()),
     );
   });

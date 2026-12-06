@@ -22,7 +22,12 @@ void main() {
 
   test('Reactions round-trips, with its counts and the reader\'s own', () {
     expectRoundTrip(
-      Reactions(reactions: [reaction], counts: {'cheer': 2}, mine: 'cheer', cursor: 'c'),
+      Reactions(
+        reactions: [reaction],
+        counts: {'cheer': 2},
+        mine: 'cheer',
+        cursor: 'c',
+      ),
       Reactions.fromJson,
     );
   });

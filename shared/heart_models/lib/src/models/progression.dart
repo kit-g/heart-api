@@ -150,7 +150,10 @@ abstract final class Progression {
       if (streak < miss.after) return Missed(streak);
       final at = stage.clamp(0, stages.length - 1);
       if (at < stages.length - 1) return ToStage(at + 1);
-      return ToStage(0, base: base == null ? null : roundDown(base * (1 - miss.cut), rule.step));
+      return ToStage(
+        0,
+        base: base == null ? null : roundDown(base * (1 - miss.cut), rule.step),
+      );
     }
     if (base == null) return const Hold();
 
@@ -170,7 +173,9 @@ abstract final class Progression {
       case EffortThenWeight(:final step):
         if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses);
         final byWeek = rule.reserveOf(week);
-        final made = working.every((set) => _atTop(set) && _withinEffort(set, byWeek));
+        final made = working.every(
+          (set) => _atTop(set) && _withinEffort(set, byWeek),
+        );
         return made ? _step(rule, base, step, working) : const Hold();
       case Ladder():
         return const Hold();
@@ -212,7 +217,11 @@ abstract final class Progression {
   /// estimated one-rep max among [sets], rounded down to [step]. Brzycki, as
   /// everywhere else in the app, from sets of at most 10 reps, past which it
   /// stops being an estimate. Null when no set qualifies.
-  static num? test(Iterable<ExerciseSet> sets, {num share = 0.9, num step = 2.5}) {
+  static num? test(
+    Iterable<ExerciseSet> sets, {
+    num share = 0.9,
+    num step = 2.5,
+  }) {
     double? best;
     for (final set in _working(sets)) {
       final (weight, reps) = (set.weight, set.reps);
@@ -300,7 +309,12 @@ ProgressionStep _miss(MissRule miss, num base, num step, int misses) {
 }
 
 /// The rule's step, or the AMRAP table's when the session has an AMRAP set.
-ProgressionStep _step(GrowthRule rule, num base, num step, List<ExerciseSet> working) {
+ProgressionStep _step(
+  GrowthRule rule,
+  num base,
+  num step,
+  List<ExerciseSet> working,
+) {
   var chosen = step;
   final amrap = _amrapSet(working);
   if (rule.amrap.isNotEmpty && amrap != null) {

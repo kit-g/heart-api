@@ -39,7 +39,12 @@ final class MissRule implements Model {
   final int after;
   final num cut;
 
-  const new({this.when = .anySet, this.floor, this.after = defaultAfter, this.cut = defaultCut});
+  const new({
+    this.when = .anySet,
+    this.floor,
+    this.after = defaultAfter,
+    this.cut = defaultCut,
+  });
 
   factory fromJson(Map json) {
     return MissRule(
@@ -51,23 +56,40 @@ final class MissRule implements Model {
       floor: switch (json['floor']) {
         null => null,
         final int floor when floor >= 1 => floor,
-        final other => throw ArgumentError.value(other, 'floor', 'a whole number of reps'),
+        final other => throw ArgumentError.value(
+          other,
+          'floor',
+          'a whole number of reps',
+        ),
       },
       after: switch (json['after']) {
         null => defaultAfter,
         final int after when after >= 1 => after,
-        final other => throw ArgumentError.value(other, 'after', 'a whole number of at least 1'),
+        final other => throw ArgumentError.value(
+          other,
+          'after',
+          'a whole number of at least 1',
+        ),
       },
       cut: switch (json['cut']) {
         null => defaultCut,
         final num cut when cut >= 0 && cut < 1 => cut,
-        final other => throw ArgumentError.value(other, 'cut', 'a share from 0 to below 1'),
+        final other => throw ArgumentError.value(
+          other,
+          'cut',
+          'a share from 0 to below 1',
+        ),
       },
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {'when': when.value, 'floor': ?floor, 'after': after, 'cut': cut};
+  Map<String, dynamic> toMap() => {
+    'when': when.value,
+    'floor': ?floor,
+    'after': after,
+    'cut': cut,
+  };
 }
 
 /// One row of an AMRAP table: [reps] or more on the AMRAP set moves the base by
@@ -82,7 +104,11 @@ final class AmrapStep implements Model {
     return AmrapStep(
       reps: switch (json['reps']) {
         final int reps when reps >= 0 => reps,
-        final other => throw ArgumentError.value(other, 'reps', 'a whole number of reps'),
+        final other => throw ArgumentError.value(
+          other,
+          'reps',
+          'a whole number of reps',
+        ),
       },
       step: switch (json['step']) {
         final num step => step,
@@ -140,10 +166,18 @@ sealed class GrowthRule implements Model {
         for (final row in table)
           switch (row) {
             final Map row => AmrapStep.fromJson(row),
-            _ => throw ArgumentError.value(row, 'amrap', 'a list of {reps, step}'),
+            _ => throw ArgumentError.value(
+              row,
+              'amrap',
+              'a list of {reps, step}',
+            ),
           },
       ],
-      final other => throw ArgumentError.value(other, 'amrap', 'a list of {reps, step}'),
+      final other => throw ArgumentError.value(
+        other,
+        'amrap',
+        'a list of {reps, step}',
+      ),
     };
     const weighted = {'step', 'miss', 'amrap'};
     return switch (json['kind']) {
@@ -169,33 +203,58 @@ sealed class GrowthRule implements Model {
               switch (week) {
                 final num rir when rir >= 0 && rir <= EffortThenWeight.mostReserve && rir * 2 == (rir * 2).truncate() =>
                   rir,
-                _ => throw ArgumentError.value(week, 'rir', 'reps in reserve from 0 to 9, in halves'),
+                _ => throw ArgumentError.value(
+                  week,
+                  'rir',
+                  'reps in reserve from 0 to 9, in halves',
+                ),
               },
           ],
-          final other => throw ArgumentError.value(other, 'rir', 'one to 52 weeks of reps in reserve'),
+          final other => throw ArgumentError.value(
+            other,
+            'rir',
+            'one to 52 weeks of reps in reserve',
+          ),
         },
         miss: miss(),
         amrap: amrap(),
         extra: rest(const {'rir', ...weighted}),
       ),
-      Longer.key => Longer(step: _positive(json, 'step'), extra: rest(const {'step'})),
-      Ladder.key => Ladder.fromParameters(json, extra: rest(const {'rungs', 'top', 'bottom'})),
+      Longer.key => Longer(
+        step: _positive(json, 'step'),
+        extra: rest(const {'step'}),
+      ),
+      Ladder.key => Ladder.fromParameters(
+        json,
+        extra: rest(const {'rungs', 'top', 'bottom'}),
+      ),
       Stages.key => Stages(
         stages: switch (json['stages']) {
           final List stages when stages.length >= 2 && stages.length <= Stages.maxStages => [
             for (final stage in stages)
               switch (stage) {
                 final Map stage => Stage.fromJson(stage),
-                _ => throw ArgumentError.value(stage, 'stages', 'a list of {sets, reps, amrap?}'),
+                _ => throw ArgumentError.value(
+                  stage,
+                  'stages',
+                  'a list of {sets, reps, amrap?}',
+                ),
               },
           ],
-          final other => throw ArgumentError.value(other, 'stages', 'two to twenty {sets, reps, amrap?}'),
+          final other => throw ArgumentError.value(
+            other,
+            'stages',
+            'two to twenty {sets, reps, amrap?}',
+          ),
         },
         step: _positive(json, 'step'),
         // moving on the first miss is the default, also when the miss rule
         // says only what the cut is
         miss: switch (json['miss']) {
-          final Map miss when !miss.containsKey('after') => MissRule.fromJson({...miss, 'after': 1}),
+          final Map miss when !miss.containsKey('after') => MissRule.fromJson({
+            ...miss,
+            'after': 1,
+          }),
           _ => miss(),
         },
         amrap: amrap(),
@@ -203,25 +262,50 @@ sealed class GrowthRule implements Model {
       ),
       ShareOfMax.key => ShareOfMax(
         waves: switch (json['waves']) {
-          final List waves when waves.isNotEmpty => [for (final wave in waves) _wave(wave)],
-          _ => throw ArgumentError.value(json['waves'], 'waves', 'a non-empty list of weeks'),
+          final List waves when waves.isNotEmpty => [
+            for (final wave in waves) _wave(wave),
+          ],
+          _ => throw ArgumentError.value(
+            json['waves'],
+            'waves',
+            'a non-empty list of weeks',
+          ),
         },
         step: _positive(json, 'step'),
         missCut: switch (json['missCut']) {
           null => ShareOfMax.defaultMissCut,
           final num cut when cut > 0 && cut < 1 => cut,
-          final other => throw ArgumentError.value(other, 'missCut', 'a share between 0 and 1'),
+          final other => throw ArgumentError.value(
+            other,
+            'missCut',
+            'a share between 0 and 1',
+          ),
         },
         misses: switch (json['misses']) {
           null => ShareOfMax.defaultMisses,
           final int misses when misses >= 1 => misses,
-          final other => throw ArgumentError.value(other, 'misses', 'a whole number of at least 1'),
+          final other => throw ArgumentError.value(
+            other,
+            'misses',
+            'a whole number of at least 1',
+          ),
         },
         explicitMiss: miss(),
         amrap: amrap(),
-        extra: rest(const {'waves', 'step', 'missCut', 'misses', 'miss', 'amrap'}),
+        extra: rest(const {
+          'waves',
+          'step',
+          'missCut',
+          'misses',
+          'miss',
+          'amrap',
+        }),
       ),
-      final other => throw ArgumentError.value(other, 'kind', 'unknown growth rule'),
+      final other => throw ArgumentError.value(
+        other,
+        'kind',
+        'unknown growth rule',
+      ),
     };
   }
 
@@ -240,7 +324,11 @@ sealed class GrowthRule implements Model {
   String toString() => 'GrowthRule(${toMap()})';
 }
 
-Map<String, dynamic> _weighted(num step, MissRule? miss, List<AmrapStep> amrap) {
+Map<String, dynamic> _weighted(
+  num step,
+  MissRule? miss,
+  List<AmrapStep> amrap,
+) {
   return {
     'step': step,
     'miss': ?miss?.toMap(),
@@ -271,7 +359,12 @@ final class AddWeight extends GrowthRule {
   @override
   final List<AmrapStep> amrap;
 
-  const new({required this.step, this._miss, this.amrap = const [], super.extra});
+  const new({
+    required this.step,
+    this._miss,
+    this.amrap = const [],
+    super.extra,
+  });
 
   /// A miss holds; three in a row cut 10% unless the rule says otherwise.
   @override
@@ -294,7 +387,12 @@ final class RangeThenWeight extends GrowthRule {
   @override
   final List<AmrapStep> amrap;
 
-  const new({required this.step, this._miss, this.amrap = const [], super.extra});
+  const new({
+    required this.step,
+    this._miss,
+    this.amrap = const [],
+    super.extra,
+  });
 
   @override
   MissRule get miss => _miss ?? const MissRule();
@@ -337,7 +435,13 @@ final class EffortThenWeight extends GrowthRule {
   @override
   final List<AmrapStep> amrap;
 
-  const new({required this.step, this.rir = const [], this._miss, this.amrap = const [], super.extra});
+  const new({
+    required this.step,
+    this.rir = const [],
+    this._miss,
+    this.amrap = const [],
+    super.extra,
+  });
 
   @override
   MissRule get miss => _miss ?? const MissRule();
@@ -391,23 +495,40 @@ final class Ladder extends GrowthRule {
   final int top;
   final int bottom;
 
-  const new({required this.rungs, required this.top, required this.bottom, super.extra});
+  const new({
+    required this.rungs,
+    required this.top,
+    required this.bottom,
+    super.extra,
+  });
 
   factory fromParameters(Map json, {Map<String, Object?> extra = const {}}) {
     final rungs = switch (json['rungs']) {
       final List rungs when rungs.length >= 2 && rungs.every((rung) => rung is String) => [
         for (final rung in rungs) rung as String,
       ],
-      final other => throw ArgumentError.value(other, 'rungs', 'two or more exercise ids'),
+      final other => throw ArgumentError.value(
+        other,
+        'rungs',
+        'two or more exercise ids',
+      ),
     };
     if (rungs.toSet().length != rungs.length) throw ArgumentError.value(rungs, 'rungs', 'each rung once');
     final top = switch (json['top']) {
       final int top when top >= 2 => top,
-      final other => throw ArgumentError.value(other, 'top', 'a whole number of reps of at least 2'),
+      final other => throw ArgumentError.value(
+        other,
+        'top',
+        'a whole number of reps of at least 2',
+      ),
     };
     final bottom = switch (json['bottom']) {
       final int bottom when bottom >= 1 && bottom < top => bottom,
-      final other => throw ArgumentError.value(other, 'bottom', 'a whole number of reps below top'),
+      final other => throw ArgumentError.value(
+        other,
+        'bottom',
+        'a whole number of reps below top',
+      ),
     };
     return Ladder(rungs: rungs, top: top, bottom: bottom, extra: extra);
   }
@@ -422,7 +543,11 @@ final class Ladder extends GrowthRule {
   String get kind => key;
 
   @override
-  Map<String, dynamic> get _parameters => {'rungs': rungs, 'top': top, 'bottom': bottom};
+  Map<String, dynamic> get _parameters => {
+    'rungs': rungs,
+    'top': top,
+    'bottom': bottom,
+  };
 }
 
 /// Progress through set schemes on a miss, not only through weight
@@ -444,7 +569,13 @@ final class Stages extends GrowthRule {
   @override
   final List<AmrapStep> amrap;
 
-  const new({required this.stages, required this.step, this._miss, this.amrap = const [], super.extra});
+  const new({
+    required this.stages,
+    required this.step,
+    this._miss,
+    this.amrap = const [],
+    super.extra,
+  });
 
   /// Any set short moves on, the first time, unless the rule says otherwise.
   @override
@@ -476,11 +607,19 @@ final class Stage implements Model {
   factory fromJson(Map json) {
     final sets = switch (json['sets']) {
       final int sets when sets >= 1 && sets <= 20 => sets,
-      final other => throw ArgumentError.value(other, 'sets', 'a whole number from 1 to 20'),
+      final other => throw ArgumentError.value(
+        other,
+        'sets',
+        'a whole number from 1 to 20',
+      ),
     };
     final reps = switch (json['reps']) {
       final int reps when reps >= 1 && reps <= 100 => reps,
-      final other => throw ArgumentError.value(other, 'reps', 'a whole number from 1 to 100'),
+      final other => throw ArgumentError.value(
+        other,
+        'reps',
+        'a whole number from 1 to 100',
+      ),
     };
     final amrap = switch (json['amrap']) {
       null => false,
@@ -491,7 +630,11 @@ final class Stage implements Model {
   }
 
   @override
-  Map<String, dynamic> toMap() => {'sets': sets, 'reps': reps, if (amrap) 'amrap': true};
+  Map<String, dynamic> toMap() => {
+    'sets': sets,
+    'reps': reps,
+    if (amrap) 'amrap': true,
+  };
 
   @override
   bool operator ==(Object other) => other is Stage && other.sets == sets && other.reps == reps && other.amrap == amrap;
@@ -569,17 +712,30 @@ final class WaveSet implements Model {
   final bool amrap;
   final bool supplemental;
 
-  const new({required this.share, required this.reps, this.amrap = false, this.supplemental = false});
+  const new({
+    required this.share,
+    required this.reps,
+    this.amrap = false,
+    this.supplemental = false,
+  });
 
   factory fromJson(Map json) {
     return WaveSet(
       share: switch (json['share']) {
         final num share when share > 0 && share <= 2 => share,
-        final other => throw ArgumentError.value(other, 'share', 'a share of the max, above 0 and at most 2'),
+        final other => throw ArgumentError.value(
+          other,
+          'share',
+          'a share of the max, above 0 and at most 2',
+        ),
       },
       reps: switch (json['reps']) {
         final int reps when reps >= 1 => reps,
-        final other => throw ArgumentError.value(other, 'reps', 'a whole number of at least 1'),
+        final other => throw ArgumentError.value(
+          other,
+          'reps',
+          'a whole number of at least 1',
+        ),
       },
       amrap: switch (json['amrap']) {
         null || false => false,
@@ -589,14 +745,23 @@ final class WaveSet implements Model {
       supplemental: switch (json['supplemental']) {
         null || false => false,
         true => true,
-        final other => throw ArgumentError.value(other, 'supplemental', 'a boolean'),
+        final other => throw ArgumentError.value(
+          other,
+          'supplemental',
+          'a boolean',
+        ),
       },
     );
   }
 
   @override
   Map<String, dynamic> toMap() {
-    return {'share': share, 'reps': reps, if (amrap) 'amrap': true, if (supplemental) 'supplemental': true};
+    return {
+      'share': share,
+      'reps': reps,
+      if (amrap) 'amrap': true,
+      if (supplemental) 'supplemental': true,
+    };
   }
 }
 
@@ -606,10 +771,18 @@ List<WaveSet> _wave(Object? wave) {
       for (final set in sets)
         switch (set) {
           final Map set => WaveSet.fromJson(set),
-          _ => throw ArgumentError.value(set, 'waves', 'a wave set is an object'),
+          _ => throw ArgumentError.value(
+            set,
+            'waves',
+            'a wave set is an object',
+          ),
         },
     ],
-    _ => throw ArgumentError.value(wave, 'waves', 'each week is a non-empty list of sets'),
+    _ => throw ArgumentError.value(
+      wave,
+      'waves',
+      'each week is a non-empty list of sets',
+    ),
   };
 }
 
@@ -632,18 +805,30 @@ final class Deload implements Model {
   final num load;
   final num volume;
 
-  const new({required this.every, this.load = defaultLoad, this.volume = defaultVolume});
+  const new({
+    required this.every,
+    this.load = defaultLoad,
+    this.volume = defaultVolume,
+  });
 
   factory fromJson(Map json) {
     num share(String key, num fallback) => switch (json[key]) {
       null => fallback,
       final num value when value > 0 && value <= 1 => value,
-      final other => throw ArgumentError.value(other, key, 'a share above 0 and at most 1'),
+      final other => throw ArgumentError.value(
+        other,
+        key,
+        'a share above 0 and at most 1',
+      ),
     };
     return Deload(
       every: switch (json['every']) {
         final int every when every >= 2 && every <= 52 => every,
-        final other => throw ArgumentError.value(other, 'every', 'a whole number of cycles from 2 to 52'),
+        final other => throw ArgumentError.value(
+          other,
+          'every',
+          'a whole number of cycles from 2 to 52',
+        ),
       },
       load: share('load', defaultLoad),
       volume: share('volume', defaultVolume),
@@ -654,7 +839,11 @@ final class Deload implements Model {
   bool lightens(int week) => week % every == 0;
 
   @override
-  Map<String, dynamic> toMap() => {'every': every, 'load': load, 'volume': volume};
+  Map<String, dynamic> toMap() => {
+    'every': every,
+    'load': load,
+    'volume': volume,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -679,22 +868,38 @@ final class ProgramPhase implements Model {
       name: switch (json['name']) {
         null => null,
         final String name when name.trim().isNotEmpty && name.length <= 100 => name,
-        final other => throw ArgumentError.value(other, 'name', 'a name of at most 100 characters'),
+        final other => throw ArgumentError.value(
+          other,
+          'name',
+          'a name of at most 100 characters',
+        ),
       },
       sessions: switch (json['sessions']) {
         final List ids when ids.isNotEmpty && ids.every((id) => id is String) => [for (final id in ids) id as String],
-        final other => throw ArgumentError.value(other, 'sessions', 'one session id or more'),
+        final other => throw ArgumentError.value(
+          other,
+          'sessions',
+          'one session id or more',
+        ),
       },
       cycles: switch (json['cycles']) {
         null => null,
         final int cycles when cycles >= 1 && cycles <= 104 => cycles,
-        final other => throw ArgumentError.value(other, 'cycles', 'a whole number of weeks from 1 to 104'),
+        final other => throw ArgumentError.value(
+          other,
+          'cycles',
+          'a whole number of weeks from 1 to 104',
+        ),
       },
     );
   }
 
   @override
-  Map<String, dynamic> toMap() => {'name': ?name, 'sessions': sessions, 'cycles': ?cycles};
+  Map<String, dynamic> toMap() => {
+    'name': ?name,
+    'sessions': sessions,
+    'cycles': ?cycles,
+  };
 }
 
 /// A test session (heart-api#233): a workout of it sets the bases of the
@@ -711,7 +916,11 @@ final class ProgramTest implements Model {
       share: switch (json['share']) {
         null => defaultShare,
         final num share when share > 0 && share <= 1 => share,
-        final other => throw ArgumentError.value(other, 'share', 'a share above 0 and at most 1'),
+        final other => throw ArgumentError.value(
+          other,
+          'share',
+          'a share above 0 and at most 1',
+        ),
       },
     );
   }
@@ -844,19 +1053,16 @@ abstract interface class Program implements Model {
 
   /// A row of `_programs`: snake_case columns, `rules` as JSONB.
   factory fromRow(Map row) {
-    return _Program._read(
-      {
-        ...row,
-        'perWeek': row['per_week'],
-        'constraint': row['constraint_key'],
-        'createdAt': row['created_at'],
-        'coachId': row['coach_id'],
-        'coachName': row['coach_name'],
-        'waitingSince': row['waiting_since'],
-        'sessionRevisions': row['session_revisions'],
-      },
-      created: row['created_at'],
-    );
+    return _Program._read({
+      ...row,
+      'perWeek': row['per_week'],
+      'constraint': row['constraint_key'],
+      'createdAt': row['created_at'],
+      'coachId': row['coach_id'],
+      'coachName': row['coach_name'],
+      'waitingSince': row['waiting_since'],
+      'sessionRevisions': row['session_revisions'],
+    }, created: row['created_at']);
   }
 
   Program copyWith({
@@ -985,7 +1191,9 @@ class _Program implements Program {
         _ => null,
       },
       phases: switch (_decoded(json['phases'])) {
-        final List phases => [for (final phase in phases) ProgramPhase.fromJson(phase as Map)],
+        final List phases => [
+          for (final phase in phases) ProgramPhase.fromJson(phase as Map),
+        ],
         _ => const [],
       },
       tests: switch (_decoded(json['tests'])) {
@@ -1140,18 +1348,25 @@ class _Program implements Program {
       'constraint': ?constraint,
       'deload': ?deload?.toMap(),
       if (phases.isNotEmpty) 'phases': [for (final phase in phases) phase.toMap()],
-      if (tests.isNotEmpty) 'tests': {for (final MapEntry(:key, :value) in tests.entries) key: value.toMap()},
+      if (tests.isNotEmpty)
+        'tests': {
+          for (final MapEntry(:key, :value) in tests.entries) key: value.toMap(),
+        },
       'archived': archived,
       'sessions': sessions,
       if (joined.isNotEmpty)
-        'joined': {for (final MapEntry(:key, :value) in joined.entries) key: value.toUtc().toIso8601String()},
+        'joined': {
+          for (final MapEntry(:key, :value) in joined.entries) key: value.toUtc().toIso8601String(),
+        },
       'createdAt': ?createdAt?.toUtc().toIso8601String(),
       'coachId': ?coachId,
       'coachName': ?coachName,
       'waitingSince': ?waitingSince?.toUtc().toIso8601String(),
       if (coachId != null) 'revision': revision,
       if (coachId != null)
-        'sessionRevisions': {for (final MapEntry(:key, :value) in sessionRevisions.entries) key: value},
+        'sessionRevisions': {
+          for (final MapEntry(:key, :value) in sessionRevisions.entries) key: value,
+        },
     };
   }
 

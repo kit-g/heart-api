@@ -19,10 +19,7 @@ void main() {
     });
 
     test('fromJson handles empty list', () {
-      final json = {
-        'ids': [],
-        'groups': [],
-      };
+      final json = {'ids': [], 'groups': []};
       final tag = MuscleTag.fromJson(json);
       expect(tag.ids, isEmpty);
       expect(tag.groups, isEmpty);
@@ -87,9 +84,7 @@ void main() {
     });
 
     test('fromJson handles empty primary', () {
-      final json = {
-        'primary': {},
-      };
+      final json = {'primary': {}};
       final tagging = MuscleTagging.fromJson(json);
       expect(tagging.primary.isEmpty, isTrue);
       expect(tagging.secondary, isNull);
@@ -194,17 +189,33 @@ void main() {
   });
   group('muscle groups', () {
     test('a muscle id belongs to its group, either side', () {
-      expect(MuscleGroupKey.ofMuscle('pectoralis_major_l'), MuscleGroupKey.chest);
-      expect(MuscleGroupKey.ofMuscle('latissimus_dorsi_r'), MuscleGroupKey.back);
-      expect(MuscleGroupKey.ofMuscle('rectus_abdominis_2_l'), MuscleGroupKey.core);
-      expect(MuscleGroupKey.ofMuscle('pectoralis_major'), MuscleGroupKey.chest, reason: 'no side');
+      expect(
+        MuscleGroupKey.ofMuscle('pectoralis_major_l'),
+        MuscleGroupKey.chest,
+      );
+      expect(
+        MuscleGroupKey.ofMuscle('latissimus_dorsi_r'),
+        MuscleGroupKey.back,
+      );
+      expect(
+        MuscleGroupKey.ofMuscle('rectus_abdominis_2_l'),
+        MuscleGroupKey.core,
+      );
+      expect(
+        MuscleGroupKey.ofMuscle('pectoralis_major'),
+        MuscleGroupKey.chest,
+        reason: 'no side',
+      );
       expect(MuscleGroupKey.ofMuscle('not_a_muscle_l'), isNull);
     });
 
     test('the keys are the body map\'s own groups', () {
       // goals store these keys: a group the atlas renames must fail here, not
       // quietly stop counting
-      expect([for (final key in MuscleGroupKey.values) key.value], [for (final group in MuscleGroup.values) group.id]);
+      expect(
+        [for (final key in MuscleGroupKey.values) key.value],
+        [for (final group in MuscleGroup.values) group.id],
+      );
     });
 
     test('a group is reached by naming a muscle in it, not only by name', () {
@@ -226,27 +237,35 @@ void main() {
       });
     });
 
-    test('a group in both roles counts once, as primary, at the role shares', () {
-      final pullUp = MuscleTagging.fromJson(const {
-        'primary': {
-          'ids': ['latissimus_dorsi_l'],
-          'share': 0.75,
-        },
-        'secondary': {
-          'groups': ['back', 'arms', 'unknown'],
-          'share': 0.25,
-        },
-      });
-      expect(pullUp.groupShares, {MuscleGroupKey.back: 0.75, MuscleGroupKey.arms: 0.25});
-      expect(pullUp.primaryGroups, {MuscleGroupKey.back});
-      expect(MuscleTagging.empty().groupShares, isEmpty);
-      expect(MuscleTagging.empty().primaryGroups, isEmpty);
-    });
+    test(
+      'a group in both roles counts once, as primary, at the role shares',
+      () {
+        final pullUp = MuscleTagging.fromJson(const {
+          'primary': {
+            'ids': ['latissimus_dorsi_l'],
+            'share': 0.75,
+          },
+          'secondary': {
+            'groups': ['back', 'arms', 'unknown'],
+            'share': 0.25,
+          },
+        });
+        expect(pullUp.groupShares, {
+          MuscleGroupKey.back: 0.75,
+          MuscleGroupKey.arms: 0.25,
+        });
+        expect(pullUp.primaryGroups, {MuscleGroupKey.back});
+        expect(MuscleTagging.empty().groupShares, isEmpty);
+        expect(MuscleTagging.empty().primaryGroups, isEmpty);
+      },
+    );
 
     test('every muscle id the library may tag belongs to a group', () {
       // the content schema is the library's muscle vocabulary: a muscle added
       // there and not here would count toward no group
-      final schema = jsonDecode(File('../../content/exercise_library_schema.json').readAsStringSync());
+      final schema = jsonDecode(
+        File('../../content/exercise_library_schema.json').readAsStringSync(),
+      );
       final ids = switch (schema) {
         {r'$defs': {'muscleList': {'items': {'enum': final List ids}}}} => ids,
         _ => const [],

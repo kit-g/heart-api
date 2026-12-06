@@ -16,7 +16,9 @@ void main() {
           options: ['instant', 'off'],
         ),
       ],
-      forPeople: [(topic: 'coaching.workout_digest', connectionId: 'c', delivery: 'off')],
+      forPeople: [
+        (topic: 'coaching.workout_digest', connectionId: 'c', delivery: 'off'),
+      ],
     );
 
     test('round-trips', () => expectRoundTrip(settings, PushSettings.fromJson));
@@ -35,8 +37,16 @@ void main() {
           },
         ],
         'forPeople': [
-          {'topic': 'coaching.workout_digest', 'connectionId': 'c', 'delivery': 'off'},
-          {'topic': 'coaching.message', 'connectionId': null, 'delivery': 'off'},
+          {
+            'topic': 'coaching.workout_digest',
+            'connectionId': 'c',
+            'delivery': 'off',
+          },
+          {
+            'topic': 'coaching.message',
+            'connectionId': null,
+            'delivery': 'off',
+          },
         ],
       });
       expect(read.topics.single.options, ['daily', 'off']);

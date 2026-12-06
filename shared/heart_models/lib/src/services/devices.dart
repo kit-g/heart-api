@@ -1,8 +1,7 @@
 enum DevicePlatform {
   ios('ios'),
   android('android'),
-  web('web'),
-  ;
+  web('web');
 
   final String value;
 
@@ -40,5 +39,8 @@ abstract interface class DeviceService {
 
   /// Stops [token] getting [profileId]'s pushes, as on sign-out. A token that
   /// isn't registered to them, or at all, changes nothing.
-  Future<void> unregisterDevice({required String profileId, required String token});
+  Future<void> unregisterDevice({
+    required String profileId,
+    required String token,
+  });
 }

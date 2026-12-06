@@ -22,11 +22,9 @@ abstract interface class ExerciseAct with Iterable<ExerciseSet> implements Compa
         String id => DateTime.tryParse(deSanitizeId(id)) ?? timestampOfUuidV7(id),
         _ => null,
       },
-      sets: rows.map(
-        (row) {
-          return ExerciseSet.fromJson(exercise, row);
-        },
-      ),
+      sets: rows.map((row) {
+        return ExerciseSet.fromJson(exercise, row);
+      }),
     );
   }
 }

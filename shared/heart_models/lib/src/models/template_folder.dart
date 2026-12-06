@@ -42,7 +42,11 @@ abstract interface class TemplateFolder implements Model, Comparable<TemplateFol
       id: json['id']?.toString(),
       name: switch (json['name']) {
         final String n when n.trim().isNotEmpty => n,
-        final other => throw ArgumentError.value(other, 'name', 'a folder needs a name'),
+        final other => throw ArgumentError.value(
+          other,
+          'name',
+          'a folder needs a name',
+        ),
       },
       order: switch (json['order']) {
         final num o => o.toInt(),
@@ -76,7 +80,12 @@ abstract interface class TemplateFolder implements Model, Comparable<TemplateFol
     );
   }
 
-  TemplateFolder copyWith({String? id, String? name, int? order, int? templateCount});
+  TemplateFolder copyWith({
+    String? id,
+    String? name,
+    int? order,
+    int? templateCount,
+  });
 }
 
 class _TemplateFolder implements TemplateFolder {
@@ -100,7 +109,12 @@ class _TemplateFolder implements TemplateFolder {
   });
 
   @override
-  TemplateFolder copyWith({String? id, String? name, int? order, int? templateCount}) {
+  TemplateFolder copyWith({
+    String? id,
+    String? name,
+    int? order,
+    int? templateCount,
+  }) {
     return _TemplateFolder(
       id: id ?? this.id,
       name: name ?? this.name,

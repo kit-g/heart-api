@@ -4,8 +4,7 @@ enum CommentTarget {
   workout('workout', 'workout_id'),
   workoutExercise('workout_exercise', 'workout_exercise_id'),
   exerciseSet('exercise_set', 'exercise_set_id'),
-  workoutImage('workout_image', 'workout_image_id'),
-  ;
+  workoutImage('workout_image', 'workout_image_id');
 
   final String value;
   final String column;

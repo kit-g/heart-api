@@ -72,7 +72,9 @@ abstract interface class AccountSummary implements Model {
   /// Rows across every collection.
   int get total;
 
-  const factory({required Map<ExportableCollection, CollectionSummary> collections}) = _AccountSummary;
+  const factory({
+    required Map<ExportableCollection, CollectionSummary> collections,
+  }) = _AccountSummary;
 
   factory fromJson(Map json) = _AccountSummary.fromJson;
 }
@@ -89,22 +91,27 @@ class _CollectionSummary implements CollectionSummary {
     return _CollectionSummary(
       count: switch (json['count']) {
         final int count when count >= 0 => count,
-        final other => throw ArgumentError.value(other, 'count', 'missing or negative count'),
+        final other => throw ArgumentError.value(
+          other,
+          'count',
+          'missing or negative count',
+        ),
       },
       latestId: switch (json['latestId']) {
         null => null,
         final String id when id.isNotEmpty => id,
-        final other => throw ArgumentError.value(other, 'latestId', 'invalid id'),
+        final other => throw ArgumentError.value(
+          other,
+          'latestId',
+          'invalid id',
+        ),
       },
     );
   }
 
   @override
   Map<String, dynamic> toMap() {
-    return {
-      'count': count,
-      'latestId': ?latestId,
-    };
+    return {'count': count, 'latestId': ?latestId};
   }
 }
 
@@ -119,14 +126,20 @@ class _AccountSummary implements AccountSummary {
   factory fromJson(Map json) {
     final raw = switch (json['collections']) {
       final Map collections => collections,
-      final other => throw ArgumentError.value(other, 'collections', 'missing collections'),
+      final other => throw ArgumentError.value(
+        other,
+        'collections',
+        'missing collections',
+      ),
     };
     return _AccountSummary(
       collections: {
         // A key this build doesn't know is a newer server, not a bad payload:
         // the null-aware entry drops it instead of failing the whole parse.
         for (final MapEntry(:key, :value) in raw.entries)
-          ?ExportableCollection.tryParse('$key'): CollectionSummary.fromJson(value as Map),
+          ?ExportableCollection.tryParse('$key'): CollectionSummary.fromJson(
+            value as Map,
+          ),
       },
     );
   }

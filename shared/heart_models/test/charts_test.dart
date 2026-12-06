@@ -4,10 +4,15 @@ import 'package:test/test.dart';
 void main() {
   group('ChartPreferenceType.isDuration', () {
     test('cardio duration and time under tension are the durations', () {
-      final durations = ChartPreferenceType.values.where((each) => each.isDuration);
+      final durations = ChartPreferenceType.values.where(
+        (each) => each.isDuration,
+      );
       expect(
         durations,
-        unorderedEquals([ChartPreferenceType.cardioDuration, ChartPreferenceType.totalTimeUnderTension]),
+        unorderedEquals([
+          ChartPreferenceType.cardioDuration,
+          ChartPreferenceType.totalTimeUnderTension,
+        ]),
       );
     });
   });
@@ -27,7 +32,10 @@ void main() {
         ChartPreferenceType.maxConsecutiveReps,
         ChartPreferenceType.assistanceWeight,
       ];
-      const means = [ChartPreferenceType.averageWorkingWeight, ChartPreferenceType.averagePace];
+      const means = [
+        ChartPreferenceType.averageWorkingWeight,
+        ChartPreferenceType.averagePace,
+      ];
 
       for (final each in sums) {
         expect(each.periodAggregate, PeriodAggregate.sum, reason: each.value);
@@ -38,7 +46,11 @@ void main() {
       for (final each in means) {
         expect(each.periodAggregate, PeriodAggregate.mean, reason: each.value);
       }
-      expect([...sums, ...bests, ...means], unorderedEquals(ChartPreferenceType.values));
+      expect([
+        ...sums,
+        ...bests,
+        ...means,
+      ], unorderedEquals(ChartPreferenceType.values));
     });
   });
 
@@ -77,11 +89,7 @@ void main() {
     });
 
     test('ChartPreference.fromRow works with null data', () {
-      final row = {
-        'id': '2',
-        'type': 'maxConsecutiveReps',
-        'data': null,
-      };
+      final row = {'id': '2', 'type': 'maxConsecutiveReps', 'data': null};
       final pref = ChartPreference.fromRow(row);
 
       expect(pref.id, '2');
@@ -118,29 +126,51 @@ void main() {
 
   group('ChartPreferenceType', () {
     test('fromString works', () {
-      expect(ChartPreferenceType.fromString('topSetWeight'), ChartPreferenceType.topSetWeight);
-      expect(ChartPreferenceType.fromString('maxConsecutiveReps'), ChartPreferenceType.maxConsecutiveReps);
+      expect(
+        ChartPreferenceType.fromString('topSetWeight'),
+        ChartPreferenceType.topSetWeight,
+      );
+      expect(
+        ChartPreferenceType.fromString('maxConsecutiveReps'),
+        ChartPreferenceType.maxConsecutiveReps,
+      );
     });
 
     test('fromString throws on invalid value', () {
-      expect(() => ChartPreferenceType.fromString('invalid'), throwsArgumentError);
+      expect(
+        () => ChartPreferenceType.fromString('invalid'),
+        throwsArgumentError,
+      );
     });
 
     test('every category has charts', () {
       for (final category in Category.values) {
-        expect(ChartPreferenceType.chartsByExerciseCategory(category), isNotEmpty, reason: '$category');
+        expect(
+          ChartPreferenceType.chartsByExerciseCategory(category),
+          isNotEmpty,
+          reason: '$category',
+        );
       }
     });
 
-    test('weighted distance and duration chart the load and its distance or time', () {
-      expect(
-        ChartPreferenceType.chartsByExerciseCategory(.weightedDistance),
-        [ChartPreferenceType.topSetWeight, ChartPreferenceType.cardioDistance],
-      );
-      expect(
-        ChartPreferenceType.chartsByExerciseCategory(.weightedDuration),
-        [ChartPreferenceType.topSetWeight, ChartPreferenceType.totalTimeUnderTension],
-      );
-    });
+    test(
+      'weighted distance and duration chart the load and its distance or time',
+      () {
+        expect(
+          ChartPreferenceType.chartsByExerciseCategory(.weightedDistance),
+          [
+            ChartPreferenceType.topSetWeight,
+            ChartPreferenceType.cardioDistance,
+          ],
+        );
+        expect(
+          ChartPreferenceType.chartsByExerciseCategory(.weightedDuration),
+          [
+            ChartPreferenceType.topSetWeight,
+            ChartPreferenceType.totalTimeUnderTension,
+          ],
+        );
+      },
+    );
   });
 }

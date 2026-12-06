@@ -57,11 +57,23 @@ class _CoachProgram implements CoachProgram {
   @override
   final DateTime updatedAt;
 
-  const new({required this.id, required this.name, required this.version, this.body, required this.updatedAt});
+  const new({
+    required this.id,
+    required this.name,
+    required this.version,
+    this.body,
+    required this.updatedAt,
+  });
 
   @override
   Map<String, dynamic> toMap() {
-    return {'id': id, 'name': name, 'version': version, 'body': ?body, 'updatedAt': updatedAt.toIso8601String()};
+    return {
+      'id': id,
+      'name': name,
+      'version': version,
+      'body': ?body,
+      'updatedAt': updatedAt.toIso8601String(),
+    };
   }
 }
 
@@ -166,7 +178,9 @@ class CoachProgramHolders implements Model {
 
   /// A holder this build can't read is left out.
   factory fromJson(Map json) {
-    return CoachProgramHolders(readIndexed(json['holders'], CoachProgramHolder.fromJson).items);
+    return CoachProgramHolders(
+      readIndexed(json['holders'], CoachProgramHolder.fromJson).items,
+    );
   }
 
   @override
@@ -183,7 +197,12 @@ class ProgramDelivery implements Model {
   final String? programId;
   final String? reason;
 
-  const new({required this.connectionId, required this.delivered, this.programId, this.reason});
+  const new({
+    required this.connectionId,
+    required this.delivered,
+    this.programId,
+    this.reason,
+  });
 
   factory fromJson(Map json) {
     return ProgramDelivery(
@@ -196,7 +215,12 @@ class ProgramDelivery implements Model {
 
   @override
   Map<String, dynamic> toMap() {
-    return {'connectionId': connectionId, 'delivered': delivered, 'programId': ?programId, 'reason': ?reason};
+    return {
+      'connectionId': connectionId,
+      'delivered': delivered,
+      'programId': ?programId,
+      'reason': ?reason,
+    };
   }
 }
 
@@ -207,7 +231,9 @@ class ProgramDeliveries implements Model {
 
   /// A delivery this build can't read is left out.
   factory fromJson(Map json) {
-    return ProgramDeliveries(readIndexed(json['deliveries'], ProgramDelivery.fromJson).items);
+    return ProgramDeliveries(
+      readIndexed(json['deliveries'], ProgramDelivery.fromJson).items,
+    );
   }
 
   @override

@@ -731,7 +731,9 @@ FROM generate_series(1, 100) n
         actions: await h.db.getProgramActions(userId: userId, programId: programId),
         now: DateTime.utc(2026, 10, 4),
       );
-      expect(position.week, 3, reason: 'one session per cycle: the workout closes week 1, the skip week 2');
+      // one session three times a week: the workout and the skip are two of week 1's three
+      expect(position.week, 1);
+      expect(position.remaining, [templateId]);
     });
   });
 

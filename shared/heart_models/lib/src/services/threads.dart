@@ -3,16 +3,27 @@ import '../models/thread.dart';
 
 /// A connection's two people, as a send needs them, and the connection, so the
 /// recipient's settings for that one person apply.
-typedef ThreadParties = ({String threadId, String senderId, String recipientId, String connectionId});
+typedef ThreadParties = ({
+  String threadId,
+  String senderId,
+  String recipientId,
+  String connectionId,
+});
 
 abstract interface class ThreadService {
   /// Gets or opens the thread of a connection [userId] is in. Null if they aren't,
   /// or it was never accepted.
-  Future<Thread?> openThread({required String userId, required String connectionId});
+  Future<Thread?> openThread({
+    required String userId,
+    required String connectionId,
+  });
 
   /// The two people of a live thread, as [senderId] would write in it. Null when
   /// they can't: it isn't theirs, its connection has ended, or a block stands.
-  Future<ThreadParties?> getThreadParties({required String senderId, required String threadId});
+  Future<ThreadParties?> getThreadParties({
+    required String senderId,
+    required String threadId,
+  });
 
   /// Stores an item once. `false` if this id had already arrived.
   Future<(ThreadItem, bool created)> addThreadItem({
@@ -48,11 +59,18 @@ abstract interface class ThreadService {
 
   /// Moves [userId]'s read position forward, never back. Throws if [userId] can't
   /// read the thread.
-  Future<void> markThreadRead({required String userId, required String threadId, required String cursor});
+  Future<void> markThreadRead({
+    required String userId,
+    required String threadId,
+    required String cursor,
+  });
 
   /// Deletes everything said, for both sides. Who else to tell is the answer, null
   /// once they have gone. Throws if the thread isn't [userId]'s.
-  Future<String?> clearThread({required String userId, required String threadId});
+  Future<String?> clearThread({
+    required String userId,
+    required String threadId,
+  });
 }
 
 abstract interface class CoachNoteService {
@@ -65,7 +83,12 @@ abstract interface class CoachNoteService {
   });
 
   /// [coachId]'s notes, on one client or on all of them.
-  Future<Page<CoachNote>> getNotes({required String coachId, String? connectionId, String? cursor, int limit = 50});
+  Future<Page<CoachNote>> getNotes({
+    required String coachId,
+    String? connectionId,
+    String? cursor,
+    int limit = 50,
+  });
 
   Future<void> deleteNote({required String coachId, required String id});
 }

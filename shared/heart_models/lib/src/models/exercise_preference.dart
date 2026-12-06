@@ -56,17 +56,29 @@ abstract interface class ExercisePreference implements Model {
   factory fromJson(Map json) {
     final exerciseId = switch (json['exerciseId']) {
       final String id when id.isNotEmpty => id,
-      _ => throw ArgumentError.value(json['exerciseId'], 'exerciseId', 'missing exercise id'),
+      _ => throw ArgumentError.value(
+        json['exerciseId'],
+        'exerciseId',
+        'missing exercise id',
+      ),
     };
     final unitSystem = switch (json['unitSystem']) {
       null => null,
       final String u => MeasurementUnit.fromString(u),
-      final other => throw ArgumentError.value(other, 'unitSystem', 'invalid unit system'),
+      final other => throw ArgumentError.value(
+        other,
+        'unitSystem',
+        'invalid unit system',
+      ),
     };
     final restTimer = switch (json['restTimer']) {
       null => null,
       final int s when s > 0 => s,
-      final other => throw ArgumentError.value(other, 'restTimer', 'invalid rest timer'),
+      final other => throw ArgumentError.value(
+        other,
+        'restTimer',
+        'invalid rest timer',
+      ),
     };
     // Blank is nothing pinned, matching how a workout note treats it — but
     // clearing a pin is the DELETE, because the upsert reads null as "leave it".
@@ -79,7 +91,11 @@ abstract interface class ExercisePreference implements Model {
         'note',
         'a pinned note is at most $maxNoteLength characters',
       ),
-      final other => throw ArgumentError.value(other, 'note', 'a pinned note must be a string'),
+      final other => throw ArgumentError.value(
+        other,
+        'note',
+        'a pinned note must be a string',
+      ),
     };
     if (unitSystem == null && restTimer == null && note == null) {
       throw ArgumentError.value(json, 'json', 'no preference fields to update');

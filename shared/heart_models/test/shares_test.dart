@@ -10,7 +10,12 @@ void main() {
     }
 
     test('toParams maps onto the names _saveTemplate binds', () {
-      final params = const TemplateRequest(userId: 'u1', name: 'Push', order: 2, folderId: 'f-1').toParams();
+      final params = const TemplateRequest(
+        userId: 'u1',
+        name: 'Push',
+        order: 2,
+        folderId: 'f-1',
+      ).toParams();
 
       expect(params['userId'], 'u1');
       expect(params['name'], 'Push');
@@ -68,7 +73,11 @@ void main() {
             exerciseId: '0198c1a2-b3c4-7d5e-8f60-718293a4b5c7',
             order: 0,
             sets: [
-              TemplateSetRequest(id: '0198c1a2-b3c4-7d5e-8f60-718293a4b5d1', reps: 5, setType: .warmup),
+              TemplateSetRequest(
+                id: '0198c1a2-b3c4-7d5e-8f60-718293a4b5d1',
+                reps: 5,
+                setType: .warmup,
+              ),
               TemplateSetRequest(reps: 5, setType: .normal),
               TemplateSetRequest(reps: 5),
             ],
@@ -79,7 +88,11 @@ void main() {
       final exercise = exercisesOf(request).single as Map;
       expect(exercise['id'], '0198c1a2-b3c4-7d5e-8f60-718293a4b5d0');
       expect(exercise['sets'], [
-        {'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5d1', 'reps': 5, 'set_type': 'warmup'},
+        {
+          'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5d1',
+          'reps': 5,
+          'set_type': 'warmup',
+        },
         {'reps': 5, 'set_type': 'normal'},
         {'reps': 5},
       ]);
@@ -124,7 +137,11 @@ void main() {
     });
 
     test('direct constructor creates item', () {
-      final profile = Profile.fromJson({'id': 'student_id', 'username': 'Student Name', 'avatar': null});
+      final profile = Profile.fromJson({
+        'id': 'student_id',
+        'username': 'Student Name',
+        'avatar': null,
+      });
       final item = TemplateShare(
         id: 'share-uuid-2',
         masterTemplateId: 'master_id',

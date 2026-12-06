@@ -7,7 +7,10 @@ void main() {
       const summary = CollectionSummary(count: 412, latestId: '0198-workout');
 
       expect(summary.toMap(), {'count': 412, 'latestId': '0198-workout'});
-      expect(CollectionSummary.fromJson(summary.toMap()).latestId, '0198-workout');
+      expect(
+        CollectionSummary.fromJson(summary.toMap()).latestId,
+        '0198-workout',
+      );
     });
 
     test('omits latestId rather than emitting null', () {
@@ -31,7 +34,10 @@ void main() {
   group('AccountSummary', () {
     const summary = AccountSummary(
       collections: {
-        ExportableCollection.workouts: CollectionSummary(count: 412, latestId: '0198-workout'),
+        ExportableCollection.workouts: CollectionSummary(
+          count: 412,
+          latestId: '0198-workout',
+        ),
         ExportableCollection.connections: CollectionSummary(count: 2),
       },
     );

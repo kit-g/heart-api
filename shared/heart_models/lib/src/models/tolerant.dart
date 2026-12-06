@@ -37,13 +37,19 @@ class ReadList<T> with Iterable<T> {
 /// not a JSON object at all.
 ReadList<T> readEach<T>(Iterable items, T Function(Map) read) {
   final indexed = readIndexed(items, read);
-  return ReadList(items: indexed.items, unread: [for (final (_, json) in indexed.unread) json]);
+  return ReadList(
+    items: indexed.items,
+    unread: [for (final (_, json) in indexed.unread) json],
+  );
 }
 
 /// [readEach] that remembers where each unread item sat, so a container can
 /// write it back in place with [splice]. Anything but a list reads as empty.
 /// Package-internal.
-({List<T> items, List<(int, Map)> unread}) readIndexed<T>(Object? items, T Function(Map) read) {
+({List<T> items, List<(int, Map)> unread}) readIndexed<T>(
+  Object? items,
+  T Function(Map) read,
+) {
   final out = <T>[];
   final unread = <(int, Map)>[];
   if (items is! Iterable) return (items: out, unread: unread);

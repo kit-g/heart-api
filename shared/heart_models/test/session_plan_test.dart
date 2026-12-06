@@ -7,11 +7,20 @@ const _curl = '019a0000-0000-7000-8000-000000000003';
 const _plank = '019a0000-0000-7000-8000-000000000004';
 const _session = '019a0000-0000-7000-8000-0000000000a1';
 
-Map<String, dynamic> _exercise(String id, String name, {String category = 'Barbell'}) {
+Map<String, dynamic> _exercise(
+  String id,
+  String name, {
+  String category = 'Barbell',
+}) {
   return {'id': id, 'name': name, 'category': category, 'target': 'Legs'};
 }
 
-Map<String, dynamic> _set(int index, Map<String, dynamic> target, {String type = 'normal', num? weight}) {
+Map<String, dynamic> _set(
+  int index,
+  Map<String, dynamic> target, {
+  String type = 'normal',
+  num? weight,
+}) {
   return {
     'id': '019a0000-0000-7000-8000-00000000${index.toString().padLeft(4, '0')}',
     'completed': false,
@@ -27,19 +36,32 @@ Map<String, dynamic> _reps(num min, [num? max]) => {
 };
 
 /// A template with one slot per entry of [slots]: (slot id, exercise, sets).
-Template _template(List<(String, Map<String, dynamic>, List<Map<String, dynamic>>)> slots) {
+Template _template(
+  List<(String, Map<String, dynamic>, List<Map<String, dynamic>>)> slots,
+) {
   return Template.fromJson({
     'id': _session,
     'order': 0,
     'exercises': [
       for (final (index, (slot, exercise, sets)) in slots.indexed)
-        {'id': slot, 'exercise': exercise, 'order': index, 'start': '2026-10-01T08:00:00.000Z', 'sets': sets},
+        {
+          'id': slot,
+          'exercise': exercise,
+          'order': index,
+          'start': '2026-10-01T08:00:00.000Z',
+          'sets': sets,
+        },
     ],
   });
 }
 
 ProgramBase _base(String exerciseId, num value, {String? slot, int day = 1}) {
-  return ProgramBase(exerciseId: exerciseId, slot: slot, value: value, at: DateTime.utc(2026, 10, day));
+  return ProgramBase(
+    exerciseId: exerciseId,
+    slot: slot,
+    value: value,
+    at: DateTime.utc(2026, 10, day),
+  );
 }
 
 ProgramPosition _at(Program program, {int week = 1, bool lighter = false}) {
@@ -54,7 +76,13 @@ ProgramPosition _at(Program program, {int week = 1, bool lighter = false}) {
   );
 }
 
-PlannedSession _plan(Program program, Template session, List<ProgramBase> bases, {int week = 1, bool lighter = false}) {
+PlannedSession _plan(
+  Program program,
+  Template session,
+  List<ProgramBase> bases, {
+  int week = 1,
+  bool lighter = false,
+}) {
   return PlannedSession.of(
     program,
     session,
@@ -68,8 +96,14 @@ void main() {
     const waves = ShareOfMax(
       step: 5,
       waves: [
-        [WaveSet(share: 0.65, reps: 5), WaveSet(share: 0.85, reps: 5, amrap: true)],
-        [WaveSet(share: 0.7, reps: 3), WaveSet(share: 0.9, reps: 3, amrap: true)],
+        [
+          WaveSet(share: 0.65, reps: 5),
+          WaveSet(share: 0.85, reps: 5, amrap: true),
+        ],
+        [
+          WaveSet(share: 0.7, reps: 3),
+          WaveSet(share: 0.9, reps: 3, amrap: true),
+        ],
       ],
     );
     final squatDay = _template([
@@ -86,7 +120,11 @@ void main() {
     ]);
 
     test('a wave sets the week\'s shares and reps in order; weights round down to the step', () {
-      final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
+      final program = Program(
+        name: 'Waves',
+        sessions: const [_session],
+        rules: {_squat: waves},
+      );
       final plan = _plan(program, squatDay, [_base(_squat, 140)]);
       expect(plan.week, 1);
       expect(plan.lighter, isFalse);
@@ -99,24 +137,51 @@ void main() {
       expect(first.target?[.reps], TargetRange.exactly(5));
       expect(top.weight, 115, reason: '85% of 140 is 119');
       expect(top.target?[.reps], const TargetRange(min: 5));
-      expect(supplemental.weight, 70, reason: 'past the wave, the set keeps its own share');
+      expect(
+        supplemental.weight,
+        70,
+        reason: 'past the wave, the set keeps its own share',
+      );
       expect(supplemental.target?.supplemental, isTrue);
 
       final week2 = _plan(program, squatDay, [_base(_squat, 140)], week: 2);
       expect(week2.week, 2);
-      expect([for (final set in week2.exercises.single.sets.skip(1)) set.weight], [95, 125, 70]);
-      expect(week2.exercises.single.sets[2].target?[.reps], const TargetRange(min: 3));
+      expect(
+        [for (final set in week2.exercises.single.sets.skip(1)) set.weight],
+        [95, 125, 70],
+      );
+      expect(
+        week2.exercises.single.sets[2].target?[.reps],
+        const TargetRange(min: 3),
+      );
     });
 
-    test('the latest base counts; a slot\'s own base comes before the exercise\'s', () {
-      final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
-      final bases = [_base(_squat, 100), _base(_squat, 140, day: 2)];
-      expect(_plan(program, squatDay, bases).exercises.single.sets[1].weight, 90);
-      final slotted = [...bases, _base(_squat, 120, slot: '019a0000-0000-7000-8000-0000000000b1')];
-      final plan = _plan(program, squatDay, slotted);
-      expect(plan.exercises.single.base, 120);
-      expect(plan.exercises.single.sets[1].weight, 75, reason: '65% of 120 is 78');
-    });
+    test(
+      'the latest base counts; a slot\'s own base comes before the exercise\'s',
+      () {
+        final program = Program(
+          name: 'Waves',
+          sessions: const [_session],
+          rules: {_squat: waves},
+        );
+        final bases = [_base(_squat, 100), _base(_squat, 140, day: 2)];
+        expect(
+          _plan(program, squatDay, bases).exercises.single.sets[1].weight,
+          90,
+        );
+        final slotted = [
+          ...bases,
+          _base(_squat, 120, slot: '019a0000-0000-7000-8000-0000000000b1'),
+        ];
+        final plan = _plan(program, squatDay, slotted);
+        expect(plan.exercises.single.base, 120);
+        expect(
+          plan.exercises.single.sets[1].weight,
+          75,
+          reason: '65% of 120 is 78',
+        );
+      },
+    );
 
     test('a share of another lift weighs that lift\'s base, at its step', () {
       final session = _template([
@@ -128,16 +193,31 @@ void main() {
           ],
         ),
       ]);
-      final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
+      final program = Program(
+        name: 'Waves',
+        sessions: const [_session],
+        rules: {_squat: waves},
+      );
       final plan = _plan(program, session, [_base(_squat, 140)]);
       expect(plan.exercises.single.base, isNull);
-      expect(plan.exercises.single.sets.single.weight, 75, reason: '55% of 140 is 77, down to 5 kg');
+      expect(
+        plan.exercises.single.sets.single.weight,
+        75,
+        reason: '55% of 140 is 77, down to 5 kg',
+      );
     });
 
     test('a lift without a base keeps the template\'s weights; a share alone weighs nothing', () {
-      final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
+      final program = Program(
+        name: 'Waves',
+        sessions: const [_session],
+        rules: {_squat: waves},
+      );
       final plan = _plan(program, squatDay, const []);
-      expect([for (final set in plan.exercises.single.sets) set.weight], [40, null, null, null]);
+      expect(
+        [for (final set in plan.exercises.single.sets) set.weight],
+        [40, null, null, null],
+      );
     });
 
     test('a set planned for one side says so, and one for both says nothing (heart-api#445)', () {
@@ -154,8 +234,14 @@ void main() {
       ]);
       final program = Program(name: 'Arms', sessions: const [_session]);
       final sets = _plan(program, session, const []).exercises.single.sets;
-      expect([for (final set in sets) set.sides], [SetSides.left, SetSides.both, SetSides.both]);
-      expect([for (final set in sets) set.toMap()['sides']], ['left', null, null]);
+      expect(
+        [for (final set in sets) set.sides],
+        [SetSides.left, SetSides.both, SetSides.both],
+      );
+      expect(
+        [for (final set in sets) set.toMap()['sides']],
+        ['left', null, null],
+      );
     });
 
     test('add weight: the base is the working weight; a lighter week cuts load and sets', () {
@@ -176,7 +262,10 @@ void main() {
         deload: const Deload(every: 4, load: 0.8, volume: 0.5),
       );
       final normal = _plan(program, session, [_base(_curl, 30)]);
-      expect([for (final set in normal.exercises.single.sets) set.weight], [10, 30, 30, 30]);
+      expect(
+        [for (final set in normal.exercises.single.sets) set.weight],
+        [10, 30, 30, 30],
+      );
 
       final light = _plan(program, session, [_base(_curl, 30)], lighter: true);
       expect(light.lighter, isTrue);
@@ -195,12 +284,14 @@ void main() {
         (
           '019a0000-0000-7000-8000-0000000000b3',
           _exercise(_curl, 'Curl'),
-          [
-            for (var i = 1; i <= 4; i++) _set(i, _reps(8, 12)),
-          ],
+          [for (var i = 1; i <= 4; i++) _set(i, _reps(8, 12))],
         ),
       ]);
-      final program = Program(name: 'Arms', sessions: const [_session], rules: {_curl: const AddWeight(step: 2.5)});
+      final program = Program(
+        name: 'Arms',
+        sessions: const [_session],
+        rules: {_curl: const AddWeight(step: 2.5)},
+      );
       final light = _plan(program, session, [_base(_curl, 30)], lighter: true);
       expect(
         [for (final set in light.exercises.single.sets) set.weight],
@@ -218,8 +309,15 @@ void main() {
       );
       final plan = _plan(program, squatDay, [_base(_squat, 140)]);
       expect(plan.test, 0.9);
-      expect([for (final set in plan.exercises.single.sets) set.weight], [40, null, null, null]);
-      expect(plan.exercises.single.sets[1].target?.share, 0.6, reason: 'a test runs no wave');
+      expect(
+        [for (final set in plan.exercises.single.sets) set.weight],
+        [40, null, null, null],
+      );
+      expect(
+        plan.exercises.single.sets[1].target?.share,
+        0.6,
+        reason: 'a test runs no wave',
+      );
       expect(plan.toMap()['test'], 0.9);
     });
 
@@ -235,7 +333,11 @@ void main() {
           ],
         ),
       ]);
-      final program = Program(name: 'Core', sessions: const [_session], rules: {_plank: const Longer(step: 5)});
+      final program = Program(
+        name: 'Core',
+        sessions: const [_session],
+        rules: {_plank: const Longer(step: 5)},
+      );
       final plan = _plan(program, session, [_base(_plank, 45)]);
       expect(plan.exercises.single.sets.single.duration, 45);
       expect(plan.exercises.single.sets.single.weight, isNull);
@@ -259,7 +361,10 @@ void main() {
         tests: {_session: const ProgramTest()},
       );
       final plan = _plan(program, stored, [_base(_squat, 140)]);
-      expect([for (final set in plan.exercises.single.sets) set.weight], [40, null]);
+      expect(
+        [for (final set in plan.exercises.single.sets) set.weight],
+        [40, null],
+      );
     });
 
     test('a set\'s stored reps stand only where its target names none', () {
@@ -282,12 +387,29 @@ void main() {
           [WaveSet(share: 0.7, reps: 3), WaveSet(share: 0.8, reps: 3)],
         ],
       );
-      final plan = _plan(Program(name: 'Waves', sessions: const [_session], rules: {_squat: wave}), session, [
-        _base(_squat, 100),
-      ]);
-      expect([for (final set in plan.exercises.single.sets) set.reps], [null, null], reason: 'the wave sets the reps');
-      final plain = _plan(Program(name: 'Plain', sessions: const [_session]), session, const []);
-      expect([for (final set in plain.exercises.single.sets) set.reps], [8, null]);
+      final plan = _plan(
+        Program(
+          name: 'Waves',
+          sessions: const [_session],
+          rules: {_squat: wave},
+        ),
+        session,
+        [_base(_squat, 100)],
+      );
+      expect(
+        [for (final set in plan.exercises.single.sets) set.reps],
+        [null, null],
+        reason: 'the wave sets the reps',
+      );
+      final plain = _plan(
+        Program(name: 'Plain', sessions: const [_session]),
+        session,
+        const [],
+      );
+      expect(
+        [for (final set in plain.exercises.single.sets) set.reps],
+        [8, null],
+      );
     });
 
     test('stages: the stage\'s sets at the base, the last as many as possible (heart-api#256)', () {
@@ -309,7 +431,11 @@ void main() {
           ],
         ),
       ]);
-      final program = Program(name: 'Tiers', sessions: const [_session], rules: {_squat: tiers});
+      final program = Program(
+        name: 'Tiers',
+        sessions: const [_session],
+        rules: {_squat: tiers},
+      );
       final first = PlannedSession.of(
         program,
         session,
@@ -319,9 +445,16 @@ void main() {
       expect(first.stage, 0);
       expect(first.sets.length, 6, reason: 'the warm-up, then five sets');
       expect(first.sets.first.weight, 40);
-      expect([for (final set in first.sets.skip(1)) set.weight], [100, 100, 100, 100, 100]);
+      expect(
+        [for (final set in first.sets.skip(1)) set.weight],
+        [100, 100, 100, 100, 100],
+      );
       expect(first.sets[1].target?[.reps], TargetRange.exactly(3));
-      expect(first.sets[1].target?.rir, 1, reason: 'each set is like the first working set');
+      expect(
+        first.sets[1].target?.rir,
+        1,
+        reason: 'each set is like the first working set',
+      );
       expect(first.sets.last.target?[.reps], const TargetRange(min: 3));
 
       final second = PlannedSession.of(
@@ -334,9 +467,7 @@ void main() {
       expect(second.stage, 1);
       expect(
         [for (final set in second.sets.skip(1)) set.target?[.reps]],
-        [
-          for (var i = 0; i < 3; i++) TargetRange.exactly(10),
-        ],
+        [for (var i = 0; i < 3; i++) TargetRange.exactly(10)],
       );
       expect(second.toMap()['stage'], 1);
     });
@@ -346,17 +477,29 @@ void main() {
       const volume = '019a0000-0000-7000-8000-0000000000b2';
       const t1 = Stages(
         step: 2.5,
-        stages: [Stage(sets: 5, reps: 3, amrap: true), Stage(sets: 6, reps: 2, amrap: true), Stage(sets: 10, reps: 1)],
+        stages: [
+          Stage(sets: 5, reps: 3, amrap: true),
+          Stage(sets: 6, reps: 2, amrap: true),
+          Stage(sets: 10, reps: 1),
+        ],
       );
       const t2 = Stages(
         step: 2.5,
-        stages: [Stage(sets: 3, reps: 10), Stage(sets: 3, reps: 8), Stage(sets: 3, reps: 6)],
+        stages: [
+          Stage(sets: 3, reps: 10),
+          Stage(sets: 3, reps: 8),
+          Stage(sets: 3, reps: 6),
+        ],
       );
       final session = _template([
         (heavy, _exercise(_squat, 'Squat'), [_set(1, _reps(3, 3))]),
         (volume, _exercise(_squat, 'Squat'), [_set(2, _reps(10, 10))]),
       ]);
-      final program = Program(name: 'Tiers', sessions: const [_session], rules: {_squat: t1, volume: t2});
+      final program = Program(
+        name: 'Tiers',
+        sessions: const [_session],
+        rules: {_squat: t1, volume: t2},
+      );
       final plan = PlannedSession.of(
         program,
         session,
@@ -365,13 +508,18 @@ void main() {
         stages: {_squat: 2},
       );
       final [first, second] = plan.exercises;
-      expect((first.stage, first.sets.length, first.sets.first.weight), (2, 10, 140));
-      expect((second.stage, second.base), (0, null), reason: 'tier two keeps its own: none yet');
+      expect(
+        (first.stage, first.sets.length, first.sets.first.weight),
+        (2, 10, 140),
+      );
+      expect(
+        (second.stage, second.base),
+        (0, null),
+        reason: 'tier two keeps its own: none yet',
+      );
       expect(
         [for (final set in second.sets) (set.target?[.reps], set.weight)],
-        [
-          for (var i = 0; i < 3; i++) (TargetRange.exactly(10), null),
-        ],
+        [for (var i = 0; i < 3; i++) (TargetRange.exactly(10), null)],
       );
     });
 
@@ -385,20 +533,23 @@ void main() {
       final program = Program(
         name: 'Heavy and light',
         sessions: const [_session],
-        rules: {_squat: const AddWeight(step: 2.5), light: const RangeThenWeight(step: 5)},
+        rules: {
+          _squat: const AddWeight(step: 2.5),
+          light: const RangeThenWeight(step: 5),
+        },
       );
       final plan = PlannedSession.of(
         program,
         session,
         position: _at(program, lighter: true),
-        bases: currentBases([_base(_squat, 100), _base(_squat, 60, slot: light)]),
+        bases: currentBases([
+          _base(_squat, 100),
+          _base(_squat, 60, slot: light),
+        ]),
       );
       expect(
         [for (final exercise in plan.exercises) exercise.sets.single.weight],
-        [
-          90,
-          50,
-        ],
+        [90, 50],
         reason: 'lighter: 90% of 100 at 2.5 kg, and 90% of 60 is 54, down to the slot rule\'s 5 kg',
       );
     });
@@ -411,7 +562,12 @@ void main() {
           volume,
           _exercise(_squat, 'Squat'),
           [
-            _set(1, {..._reps(5, 5), 'share': 0.9, 'of': _squat, 'ofSlot': intensity}),
+            _set(1, {
+              ..._reps(5, 5),
+              'share': 0.9,
+              'of': _squat,
+              'ofSlot': intensity,
+            }),
           ],
         ),
       ]);
@@ -420,10 +576,22 @@ void main() {
         sessions: const [_session],
         rules: {_squat: const AddWeight(step: 2.5)},
       );
-      PlannedSession plan(List<ProgramBase> bases) =>
-          PlannedSession.of(program, session, position: _at(program), bases: currentBases(bases));
-      final both = [_base(_squat, 100), _base(_squat, 120, slot: intensity), _base(_squat, 80, slot: volume)];
-      expect(plan(both).exercises.single.sets.single.weight, 107.5, reason: '90% of the intensity day\'s 120');
+      PlannedSession plan(List<ProgramBase> bases) => PlannedSession.of(
+        program,
+        session,
+        position: _at(program),
+        bases: currentBases(bases),
+      );
+      final both = [
+        _base(_squat, 100),
+        _base(_squat, 120, slot: intensity),
+        _base(_squat, 80, slot: volume),
+      ];
+      expect(
+        plan(both).exercises.single.sets.single.weight,
+        107.5,
+        reason: '90% of the intensity day\'s 120',
+      );
       expect(
         plan([_base(_squat, 100)]).exercises.single.sets.single.weight,
         90,
@@ -462,42 +630,80 @@ void main() {
         ),
       ]);
       Program following(EffortThenWeight rule) {
-        return Program(name: 'Arms', sessions: const [_session], rules: {_curl: rule});
+        return Program(
+          name: 'Arms',
+          sessions: const [_session],
+          rules: {_curl: rule},
+        );
       }
 
-      List<num?> reserve(PlannedSession plan) => [for (final set in plan.exercises.single.sets) set.target?.rir];
+      List<num?> reserve(PlannedSession plan) => [
+        for (final set in plan.exercises.single.sets) set.target?.rir,
+      ];
 
-      final byWeek = following(const EffortThenWeight(step: 2.5, rir: [3, 2, 1]));
-      final first = _plan(byWeek, session, [_base(_curl, 30)]);
-      expect(
-        reserve(first),
-        [null, 3, 3, null, null, null],
-        reason: 'warm-ups, supplemental, failure and drop sets ask for none',
+      final byWeek = following(
+        const EffortThenWeight(step: 2.5, rir: [3, 2, 1]),
       );
-      expect([for (final set in first.exercises.single.sets) set.weight], [10, 30, 30, 30, 30, 30]);
-      expect(first.exercises.single.sets[1].target?[.reps], const TargetRange(min: 8, max: 12));
-      List<num?> asked(PlannedSession plan) => reserve(plan).sublist(0, 3);
-      expect(asked(_plan(byWeek, session, [_base(_curl, 30)], week: 3)), [null, 1, 1]);
-      expect(asked(_plan(byWeek, session, [_base(_curl, 30)], week: 4)), [null, 3, 3], reason: 'it repeats');
+      final first = _plan(byWeek, session, [_base(_curl, 30)]);
+      expect(reserve(first), [
+        null,
+        3,
+        3,
+        null,
+        null,
+        null,
+      ], reason: 'warm-ups, supplemental, failure and drop sets ask for none');
       expect(
-        asked(_plan(byWeek, session, [_base(_curl, 30)], week: 3, lighter: true)),
+        [for (final set in first.exercises.single.sets) set.weight],
+        [10, 30, 30, 30, 30, 30],
+      );
+      expect(
+        first.exercises.single.sets[1].target?[.reps],
+        const TargetRange(min: 8, max: 12),
+      );
+      List<num?> asked(PlannedSession plan) => reserve(plan).sublist(0, 3);
+      expect(asked(_plan(byWeek, session, [_base(_curl, 30)], week: 3)), [
+        null,
+        1,
+        1,
+      ]);
+      expect(asked(_plan(byWeek, session, [_base(_curl, 30)], week: 4)), [
+        null,
+        3,
+        3,
+      ], reason: 'it repeats');
+      expect(
+        asked(
+          _plan(byWeek, session, [_base(_curl, 30)], week: 3, lighter: true),
+        ),
         [null, 3, 3],
         reason: 'a lighter week taken on a hard one asks for the easiest effort the rule names',
       );
 
       final asWritten = following(const EffortThenWeight(step: 2.5));
-      expect(
-        reserve(_plan(asWritten, session, [_base(_curl, 30)], week: 2)),
-        [null, 4, null, null, null, null],
-        reason: 'a rule that names no effort leaves each set its own',
-      );
+      expect(reserve(_plan(asWritten, session, [_base(_curl, 30)], week: 2)), [
+        null,
+        4,
+        null,
+        null,
+        null,
+        null,
+      ], reason: 'a rule that names no effort leaves each set its own');
 
       final tested = byWeek.copyWith(tests: {_session: const ProgramTest()});
-      expect(asked(_plan(tested, session, [_base(_curl, 30)])), [null, 4, null], reason: 'a test finds a max');
+      expect(asked(_plan(tested, session, [_base(_curl, 30)])), [
+        null,
+        4,
+        null,
+      ], reason: 'a test finds a max');
     });
 
     test('on the wire', () {
-      final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
+      final program = Program(
+        name: 'Waves',
+        sessions: const [_session],
+        rules: {_squat: waves},
+      );
       final map = _plan(program, squatDay, [_base(_squat, 140)]).toMap();
       expect(map['templateId'], _session);
       expect(map['week'], 1);

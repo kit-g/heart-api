@@ -22,11 +22,18 @@ void main() {
     });
 
     test('AcceptedInvitation round-trips, with a program and without', () {
-      expectRoundTrip(AcceptedInvitation(accepted), AcceptedInvitation.fromJson);
+      expectRoundTrip(
+        AcceptedInvitation(accepted),
+        AcceptedInvitation.fromJson,
+      );
       expectRoundTrip(
         AcceptedInvitation(
           accepted,
-          delivery: const ProgramDelivery(connectionId: connection, delivered: true, programId: program),
+          delivery: const ProgramDelivery(
+            connectionId: connection,
+            delivered: true,
+            programId: program,
+          ),
         ),
         AcceptedInvitation.fromJson,
       );
@@ -34,7 +41,9 @@ void main() {
 
     // `POST /invitations/:token/accept`: the connection, and how the program went
     test('AcceptedInvitation reads what accepting answers', () {
-      final none = AcceptedInvitation.fromJson(wire(AcceptedInvitation(accepted)));
+      final none = AcceptedInvitation.fromJson(
+        wire(AcceptedInvitation(accepted)),
+      );
       expect(none.connection.connectionId, connection);
       expect(none.delivery, isNull);
 
@@ -42,7 +51,11 @@ void main() {
         wire(
           AcceptedInvitation(
             accepted,
-            delivery: const ProgramDelivery(connectionId: connection, delivered: true, programId: program),
+            delivery: const ProgramDelivery(
+              connectionId: connection,
+              delivered: true,
+              programId: program,
+            ),
           ),
         ),
       );
@@ -54,7 +67,11 @@ void main() {
         wire(
           AcceptedInvitation(
             accepted,
-            delivery: const ProgramDelivery(connectionId: connection, delivered: false, reason: 'program_limit'),
+            delivery: const ProgramDelivery(
+              connectionId: connection,
+              delivered: false,
+              reason: 'program_limit',
+            ),
           ),
         ),
       );
@@ -69,7 +86,10 @@ void main() {
       'created_at': at,
     });
 
-    test('BlockedPerson round-trips', () => expectRoundTrip(blocked, BlockedPerson.fromJson));
+    test(
+      'BlockedPerson round-trips',
+      () => expectRoundTrip(blocked, BlockedPerson.fromJson),
+    );
 
     test('BlockedPerson reads a page of blocks as the API sends it', () {
       final read = readEach([wire(blocked)], BlockedPerson.fromJson);

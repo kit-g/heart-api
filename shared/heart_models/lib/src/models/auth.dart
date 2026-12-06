@@ -11,11 +11,7 @@ abstract interface class Profile implements Model {
 
   String get id;
 
-  factory({
-    required String id,
-    String? name,
-    String? avatar,
-  }) = _Profile.new;
+  factory({required String id, String? name, String? avatar}) = _Profile.new;
 
   /// Reads a profile as the server sends it, the name under `username`, and
   /// as [toMap] writes it, under `name`, so a profile survives
@@ -105,13 +101,11 @@ abstract interface class User implements Model, Profile {
       displayName: row['username'],
       avatar: row['avatar_url'],
       scheduledForDeletionAt: row['scheduled_for_deletion_at'],
-      settings: Settings.fromJson(
-        switch (row['settings']) {
-          String raw => jsonDecode(raw) as Map,
-          Map m => m,
-          _ => null,
-        },
-      ),
+      settings: Settings.fromJson(switch (row['settings']) {
+        String raw => jsonDecode(raw) as Map,
+        Map m => m,
+        _ => null,
+      }),
       entitlements: switch (row['entitlements']) {
         final List names => [for (final name in names) '$name'],
         _ => const [],
@@ -199,19 +193,11 @@ class _Profile implements Profile {
   @override
   final String? avatar;
 
-  const new({
-    required this.id,
-    this.name,
-    this.avatar,
-  });
+  const new({required this.id, this.name, this.avatar});
 
   @override
   Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'avatar': avatar,
-    };
+    return {'id': id, 'name': name, 'avatar': avatar};
   }
 }
 

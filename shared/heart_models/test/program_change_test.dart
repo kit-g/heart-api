@@ -24,9 +24,17 @@ void main() {
     };
 
     test('ProgramChange round-trips, stale and not', () {
-      expectRoundTrip(ProgramChange.fromRow(row, cursor: 'c1'), ProgramChange.fromJson);
       expectRoundTrip(
-        ProgramChange.fromRow({...row, 'session_id': null, 'before': null, 'stale': false}),
+        ProgramChange.fromRow(row, cursor: 'c1'),
+        ProgramChange.fromJson,
+      );
+      expectRoundTrip(
+        ProgramChange.fromRow({
+          ...row,
+          'session_id': null,
+          'before': null,
+          'stale': false,
+        }),
         ProgramChange.fromJson,
       );
     });
@@ -34,7 +42,12 @@ void main() {
     test('ProgramChanges reads what changed as the API sends it, a kind it does not know too', () {
       final changes = ProgramChanges([
         ProgramChange.fromRow(row, cursor: 'c1'),
-        ProgramChange.fromRow({...row, 'id': 'ch2', 'kind': 'merge', 'stale': null}, cursor: 'c2'),
+        ProgramChange.fromRow({
+          ...row,
+          'id': 'ch2',
+          'kind': 'merge',
+          'stale': null,
+        }, cursor: 'c2'),
       ]);
       expectRoundTrip(changes, ProgramChanges.fromJson);
       final read = ProgramChanges.fromJson(wire(changes));
@@ -72,12 +85,25 @@ void main() {
     final view = CoachProgramView(
       program: copy,
       sessions: [
-        Template.fromJson(const {'id': session, 'name': 'Day', 'order': 0, 'programId': program}),
+        Template.fromJson(const {
+          'id': session,
+          'name': 'Day',
+          'order': 0,
+          'programId': program,
+        }),
       ],
-      position: ProgramPosition.of(copy, marks: const [], actions: const [], now: later).toMap(),
+      position: ProgramPosition.of(
+        copy,
+        marks: const [],
+        actions: const [],
+        now: later,
+      ).toMap(),
     );
 
-    test('CoachProgramView round-trips', () => expectRoundTrip(view, CoachProgramView.fromJson));
+    test(
+      'CoachProgramView round-trips',
+      () => expectRoundTrip(view, CoachProgramView.fromJson),
+    );
 
     test('CoachProgramView reads a copy as the API sends it', () {
       final read = CoachProgramView.fromJson(wire(view));
@@ -96,7 +122,15 @@ void main() {
         sessions: view.sessions,
         position: view.position,
         actions: [ProgramAction(id: 'a1', kind: .repeat, at: later)],
-        bases: [ProgramBase(id: 'b1', exerciseId: 'e1', slot: 's1', value: 82.5, at: later)],
+        bases: [
+          ProgramBase(
+            id: 'b1',
+            exerciseId: 'e1',
+            slot: 's1',
+            value: 82.5,
+            at: later,
+          ),
+        ],
         marks: [
           ProgramMark(templateId: session, at: later, isWorkout: true),
           ProgramMark(templateId: null, at: later, isWorkout: false),
@@ -107,11 +141,10 @@ void main() {
       expect(read.actions.single.kind, ProgramActionKind.repeat);
       expect((read.bases.single.slot, read.bases.single.value), ('s1', 82.5));
       expect(
-        [for (final mark in read.marks) (mark.templateId, mark.at, mark.isWorkout)],
         [
-          (session, later, true),
-          (null, later, false),
+          for (final mark in read.marks) (mark.templateId, mark.at, mark.isWorkout),
         ],
+        [(session, later, true), (null, later, false)],
       );
 
       final older = wire(view)

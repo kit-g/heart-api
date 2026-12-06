@@ -3,7 +3,10 @@ import '../models/shares.dart';
 import '../models/template.dart';
 
 abstract interface class ApiTemplateService {
-  Future<Template> createTemplate({required String userId, required TemplateRequest body});
+  Future<Template> createTemplate({
+    required String userId,
+    required TemplateRequest body,
+  });
 
   Future<Template> updateTemplate({
     required String userId,
@@ -17,7 +20,10 @@ abstract interface class ApiTemplateService {
     required String masterTemplateId,
   });
 
-  Future<Template> getTemplate({required String userId, required String templateId});
+  Future<Template> getTemplate({
+    required String userId,
+    required String templateId,
+  });
 
   /// Ordered by the owner's arrangement — `(order, id)` ascending, which is
   /// [Template.compareTo]'s ordering — and paged on the same pair.
@@ -32,9 +38,16 @@ abstract interface class ApiTemplateService {
     bool unfiledOnly,
   });
 
-  Future<Page<TemplateShare>> getTemplateShares({required String userId, String? cursor, int limit});
+  Future<Page<TemplateShare>> getTemplateShares({
+    required String userId,
+    String? cursor,
+    int limit,
+  });
 
-  Future<void> deleteTemplate({required String coachId, required String templateId});
+  Future<void> deleteTemplate({
+    required String coachId,
+    required String templateId,
+  });
 
   Future<void> deleteShare({required String coachId, required String shareId});
 }

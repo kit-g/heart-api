@@ -159,7 +159,12 @@ void main() {
     final list = await app.send('GET', '/me/programs', token: secret);
     expect(list.status, 200);
     final listed = ((jsonDecode(list.body) as Map)['programs'] as List).single as Map;
-    expect((listed['position'] as Map)['week'], 2, reason: 'its one session is done');
+    expect(
+      (listed['position'] as Map)['week'],
+      1,
+      reason: 'its one session, three times a week, is done once (heart-api#521)',
+    );
+    expect((listed['position'] as Map)['remaining'], [session, session]);
     expect(listed.containsKey('bases'), isFalse);
 
     final one = await app.send('GET', '/me/programs/$programId', token: secret);
@@ -173,7 +178,7 @@ void main() {
     );
     expect((jsonDecode(one.body) as Map)['nextSession'], {
       'templateId': session,
-      'week': 2,
+      'week': 1,
       'lighter': false,
       'exercises': [
         {

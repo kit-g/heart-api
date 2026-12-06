@@ -93,12 +93,19 @@ abstract interface class ClientSummary implements Model {
       programName: row['program_name'] as String?,
       programWeek: row['program_week'] as int?,
       programWeeks: row['program_weeks'] as int?,
-      recent: [for (final at in (row['recent'] as List?) ?? const []) at as DateTime],
+      recent: [
+        for (final at in (row['recent'] as List?) ?? const []) at as DateTime,
+      ],
       lastTrainedAt: row['last_trained_at'] as DateTime?,
-      reasons: [for (final reason in (row['reasons'] as List?) ?? const []) '$reason'],
+      reasons: [
+        for (final reason in (row['reasons'] as List?) ?? const []) '$reason',
+      ],
       changedPrograms: [
         for (final change in (row['changed_programs'] as List?) ?? const [])
-          if (change case {'program_id': final String id, 'at': final String at})
+          if (change case {
+            'program_id': final String id,
+            'at': final String at,
+          })
             ChangedProgram(id, DateTime.parse(at)),
       ],
       assistant: row['assistant'] == true,
@@ -123,12 +130,16 @@ abstract interface class ClientSummary implements Model {
       programName: json['programName'] as String?,
       programWeek: (json['programWeek'] as num?)?.toInt(),
       programWeeks: (json['programWeeks'] as num?)?.toInt(),
-      recent: [for (final at in (json['recent'] as List?) ?? const []) DateTime.parse(at as String)],
+      recent: [
+        for (final at in (json['recent'] as List?) ?? const []) DateTime.parse(at as String),
+      ],
       lastTrainedAt: switch (json['lastTrainedAt']) {
         final String at => DateTime.parse(at),
         _ => null,
       },
-      reasons: [for (final reason in (json['reasons'] as List?) ?? const []) '$reason'],
+      reasons: [
+        for (final reason in (json['reasons'] as List?) ?? const []) '$reason',
+      ],
       changedPrograms: [
         for (final change in (json['changedPrograms'] as List?) ?? const [])
           if (ChangedProgram.tryJson(change) case final ChangedProgram read) read,
@@ -241,7 +252,10 @@ class ChangedProgram implements Model {
   }
 
   @override
-  Map<String, dynamic> toMap() => {'programId': programId, 'changedAt': changedAt.toIso8601String()};
+  Map<String, dynamic> toMap() => {
+    'programId': programId,
+    'changedAt': changedAt.toIso8601String(),
+  };
 
   /// The same moment is the same change, whatever zone it's held in.
   @override

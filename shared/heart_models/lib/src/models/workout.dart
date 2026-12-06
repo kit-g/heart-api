@@ -81,7 +81,10 @@ abstract interface class WorkoutExercise
 
   factory fromJson(Map json) {
     final exercise = Exercise.fromJson(json['exercise']);
-    final sets = readIndexed(json['sets'], (e) => ExerciseSet.fromJson(exercise, e));
+    final sets = readIndexed(
+      json['sets'],
+      (e) => ExerciseSet.fromJson(exercise, e),
+    );
     final total = switch (json['totalReps']) {
       final Map total => _readTotal(total),
       _ => (null, null),
@@ -241,11 +244,7 @@ abstract interface class Workout with Iterable<WorkoutExercise>, HasUuid impleme
   bool get synced;
 
   factory({String? name}) {
-    return _Workout._(
-      id: uuidV7(),
-      start: DateTime.timestamp(),
-      name: name,
-    );
+    return _Workout._(id: uuidV7(), start: DateTime.timestamp(), name: name);
   }
 
   factory fromExercises(
@@ -283,7 +282,11 @@ abstract interface class Workout with Iterable<WorkoutExercise>, HasUuid impleme
       unread: exercises.unread,
       images: switch (row['images']) {
         List l when l.isNotEmpty => {
-          for (final e in l) (e as Map)['id'].toString(): WorkoutImage.fromRow(imageUrl(e['key'].toString()), e),
+          for (final e in l)
+            (e as Map)['id'].toString(): WorkoutImage.fromRow(
+              imageUrl(e['key'].toString()),
+              e,
+            ),
         },
         _ => null,
       },
@@ -322,7 +325,10 @@ abstract interface class Workout with Iterable<WorkoutExercise>, HasUuid impleme
   /// i.e. all selected sets are marked as complete
   bool get isValid;
 
-  (WorkoutExercise, ExerciseSet)? nextIncomplete(WorkoutExercise exercise, ExerciseSet last);
+  (WorkoutExercise, ExerciseSet)? nextIncomplete(
+    WorkoutExercise exercise,
+    ExerciseSet last,
+  );
 
   WorkoutSummary toSummary();
 
@@ -343,7 +349,9 @@ abstract interface class Workout with Iterable<WorkoutExercise>, HasUuid impleme
   Duration elapsed();
 }
 
-({List<WorkoutExercise> items, List<(int, Map)> unread}) _exercises(Object? value) {
+({List<WorkoutExercise> items, List<(int, Map)> unread}) _exercises(
+  Object? value,
+) {
   return readIndexed(value, (each) => WorkoutExercise.fromJson(each));
 }
 
@@ -597,12 +605,7 @@ class _WorkoutImage implements WorkoutImage {
 
   @override
   Map<String, dynamic> toRow() {
-    return {
-      'workoutId': workoutId,
-      'id': id,
-      'url': link,
-      'key': key,
-    };
+    return {'workoutId': workoutId, 'id': id, 'url': link, 'key': key};
   }
 
   @override
@@ -748,7 +751,9 @@ class _Workout with Iterable<WorkoutExercise>, HasUuid implements Workout {
     // one `order` sequence over what this build read and what it could not:
     // the server refuses a repeated order, and an unread exercise arrived
     // with the order it had among the others
-    final exercises = splice([for (final each in where(_carriesSets)) each.toMap()], _unread);
+    final exercises = splice([
+      for (final each in where(_carriesSets)) each.toMap(),
+    ], _unread);
 
     return {
       'id': id,
@@ -845,7 +850,10 @@ class _Workout with Iterable<WorkoutExercise>, HasUuid implements Workout {
   bool get isValid => isStarted && every((exercise) => exercise.isCompleted);
 
   @override
-  (WorkoutExercise, ExerciseSet)? nextIncomplete(WorkoutExercise exercise, ExerciseSet last) {
+  (WorkoutExercise, ExerciseSet)? nextIncomplete(
+    WorkoutExercise exercise,
+    ExerciseSet last,
+  ) {
     return switch (exercise._nextIncomplete(last)) {
       ExerciseSet set => (exercise, set),
       _ => switch (_nextIncomplete(exercise)) {
@@ -857,10 +865,7 @@ class _Workout with Iterable<WorkoutExercise>, HasUuid implements Workout {
 
   @override
   WorkoutSummary toSummary() {
-    return WorkoutSummary(
-      id: id,
-      name: name,
-    );
+    return WorkoutSummary(id: id, name: name);
   }
 
   @override
@@ -949,7 +954,9 @@ class _Workout with Iterable<WorkoutExercise>, HasUuid implements Workout {
         totalReps: exercise.totalReps,
         exercise: exercise.exercise,
         sets: sets,
-        unread: [for (final (index, json) in exercise.unread.indexed) (sets.length + index, json)],
+        unread: [
+          for (final (index, json) in exercise.unread.indexed) (sets.length + index, json),
+        ],
       ),
     };
   }
@@ -965,7 +972,9 @@ class _Workout with Iterable<WorkoutExercise>, HasUuid implements Workout {
 
   @override
   void removeEmptySets() {
-    forEach((exercise) => exercise.where((set) => !set.isCompleted).toList().forEach(exercise.remove));
+    forEach(
+      (exercise) => exercise.where((set) => !set.isCompleted).toList().forEach(exercise.remove),
+    );
     where((exercise) => !_carriesSets(exercise)).toList().forEach(remove);
   }
 
@@ -1011,10 +1020,7 @@ class _ProgressGalleryResponse with Iterable<WorkoutImage> implements ProgressGa
 
   const new _({required this.images, this.cursor});
 
-  const new({
-    required this.images,
-    required this.cursor,
-  });
+  const new({required this.images, required this.cursor});
 
   factory fromJson(Map json) {
     return _ProgressGalleryResponse(

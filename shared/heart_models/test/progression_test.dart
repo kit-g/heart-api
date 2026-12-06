@@ -16,12 +16,25 @@ final _plank = Exercise.fromJson({
 });
 
 /// A ticked working set of [reps] aiming at [target].
-ExerciseSet _set(int reps, {SetTarget? target, double weight = 100, SetType type = SetType.normal, bool done = true}) {
-  return ExerciseSet(_bench, reps: reps, weight: weight, target: target, setType: type)..isCompleted = done;
+ExerciseSet _set(
+  int reps, {
+  SetTarget? target,
+  double weight = 100,
+  SetType type = SetType.normal,
+  bool done = true,
+}) {
+  return ExerciseSet(
+    _bench,
+    reps: reps,
+    weight: weight,
+    target: target,
+    setType: type,
+  )..isCompleted = done;
 }
 
-SetTarget _reps(num min, [num? max, bool amrap = false]) =>
-    SetTarget({TargetMeasure.reps: TargetRange(min: min, max: max, amrap: amrap)});
+SetTarget _reps(num min, [num? max, bool amrap = false]) => SetTarget({
+  TargetMeasure.reps: TargetRange(min: min, max: max, amrap: amrap),
+});
 
 void main() {
   group('Progression.next', () {
@@ -43,47 +56,97 @@ void main() {
         );
       });
 
-      test('a set short is a miss; the third in a row cuts 10%, down to the step', () {
-        final sets = [_set(5, target: target), _set(3, target: target)];
-        expect(Progression.next(rule: rule, base: 100, sets: sets), const Missed(1));
-        expect(Progression.next(rule: rule, base: 100, sets: sets, misses: 1), const Missed(2));
-        expect(Progression.next(rule: rule, base: 100, sets: sets, misses: 2), const Cut(90));
-        expect(
-          Progression.next(rule: rule, base: 102.5, sets: sets, misses: 2),
-          const Cut(90),
-          reason: '92.25 down to 2.5 kg',
-        );
-      });
+      test(
+        'a set short is a miss; the third in a row cuts 10%, down to the step',
+        () {
+          final sets = [_set(5, target: target), _set(3, target: target)];
+          expect(
+            Progression.next(rule: rule, base: 100, sets: sets),
+            const Missed(1),
+          );
+          expect(
+            Progression.next(rule: rule, base: 100, sets: sets, misses: 1),
+            const Missed(2),
+          );
+          expect(
+            Progression.next(rule: rule, base: 100, sets: sets, misses: 2),
+            const Cut(90),
+          );
+          expect(
+            Progression.next(rule: rule, base: 102.5, sets: sets, misses: 2),
+            const Cut(90),
+            reason: '92.25 down to 2.5 kg',
+          );
+        },
+      );
 
       test('warm-ups, unticked and supplemental sets are not judged', () {
         final sets = [
           _set(2, target: target, type: SetType.warmup),
           _set(1, target: target, done: false),
-          _set(1, target: SetTarget({TargetMeasure.reps: const TargetRange(min: 5, max: 5)}, supplemental: true)),
+          _set(
+            1,
+            target: SetTarget({
+              TargetMeasure.reps: const TargetRange(min: 5, max: 5),
+            }, supplemental: true),
+          ),
           _set(5, target: target),
         ];
-        expect(Progression.next(rule: rule, base: 100, sets: sets), const Grow(102.5));
+        expect(
+          Progression.next(rule: rule, base: 100, sets: sets),
+          const Grow(102.5),
+        );
       });
 
       test('a lighter week, or no base yet, moves nothing', () {
         final sets = [_set(5, target: target)];
-        expect(Progression.next(rule: rule, base: 100, sets: sets, lighter: true), const Hold());
-        expect(Progression.next(rule: rule, base: null, sets: sets), const Hold());
-        expect(Progression.next(rule: rule, base: 100, sets: const []), const Hold());
+        expect(
+          Progression.next(rule: rule, base: 100, sets: sets, lighter: true),
+          const Hold(),
+        );
+        expect(
+          Progression.next(rule: rule, base: null, sets: sets),
+          const Hold(),
+        );
+        expect(
+          Progression.next(rule: rule, base: 100, sets: const []),
+          const Hold(),
+        );
       });
 
-      test('the AMRAP table: double the step past 10, the rule\'s step below', () {
-        const doubling = AddWeight(step: 2.5, amrap: [AmrapStep(reps: 10, step: 5)]);
-        final sets = [_set(5, target: target), _set(5, target: target)];
-        List<ExerciseSet> last(int reps) => [...sets, _set(reps, target: _reps(5))];
-        expect(Progression.next(rule: doubling, base: 100, sets: last(12)), const Grow(105));
-        expect(Progression.next(rule: doubling, base: 100, sets: last(7)), const Grow(102.5));
-      });
+      test(
+        'the AMRAP table: double the step past 10, the rule\'s step below',
+        () {
+          const doubling = AddWeight(
+            step: 2.5,
+            amrap: [AmrapStep(reps: 10, step: 5)],
+          );
+          final sets = [_set(5, target: target), _set(5, target: target)];
+          List<ExerciseSet> last(int reps) => [
+            ...sets,
+            _set(reps, target: _reps(5)),
+          ];
+          expect(
+            Progression.next(rule: doubling, base: 100, sets: last(12)),
+            const Grow(105),
+          );
+          expect(
+            Progression.next(rule: doubling, base: 100, sets: last(7)),
+            const Grow(102.5),
+          );
+        },
+      );
 
       test('a miss beats the AMRAP table: a short set holds however many the AMRAP made', () {
-        const doubling = AddWeight(step: 2.5, amrap: [AmrapStep(reps: 10, step: 5)]);
+        const doubling = AddWeight(
+          step: 2.5,
+          amrap: [AmrapStep(reps: 10, step: 5)],
+        );
         final sets = [_set(3, target: target), _set(15, target: _reps(5))];
-        expect(Progression.next(rule: doubling, base: 100, sets: sets), const Missed(1));
+        expect(
+          Progression.next(rule: doubling, base: 100, sets: sets),
+          const Missed(1),
+        );
       });
 
       test('the highest row met wins, in any order; a step of 0 holds and a negative one cuts', () {
@@ -96,13 +159,31 @@ void main() {
             AmrapStep(reps: 12, step: 7.5),
           ],
         );
-        List<ExerciseSet> amrap(int reps) => [_set(5, target: target), _set(reps, target: _reps(5))];
-        expect(Progression.next(rule: table, base: 100, sets: amrap(13)), const Grow(107.5));
-        expect(Progression.next(rule: table, base: 100, sets: amrap(9)), const Grow(105));
-        expect(Progression.next(rule: table, base: 100, sets: amrap(5)), const Hold());
+        List<ExerciseSet> amrap(int reps) => [
+          _set(5, target: target),
+          _set(reps, target: _reps(5)),
+        ];
+        expect(
+          Progression.next(rule: table, base: 100, sets: amrap(13)),
+          const Grow(107.5),
+        );
+        expect(
+          Progression.next(rule: table, base: 100, sets: amrap(9)),
+          const Grow(105),
+        );
+        expect(
+          Progression.next(rule: table, base: 100, sets: amrap(5)),
+          const Hold(),
+        );
 
-        const cutting = AddWeight(step: 2.5, amrap: [AmrapStep(reps: 0, step: -5), AmrapStep(reps: 8, step: 2.5)]);
-        expect(Progression.next(rule: cutting, base: 100, sets: amrap(6)), const Cut(95));
+        const cutting = AddWeight(
+          step: 2.5,
+          amrap: [AmrapStep(reps: 0, step: -5), AmrapStep(reps: 8, step: 2.5)],
+        );
+        expect(
+          Progression.next(rule: cutting, base: 100, sets: amrap(6)),
+          const Cut(95),
+        );
         expect(
           Progression.next(rule: cutting, base: 3, sets: amrap(6)),
           const Cut(0),
@@ -150,13 +231,26 @@ void main() {
       });
 
       test('a hold short of its seconds is a miss', () {
-        final hold = SetTarget({TargetMeasure.duration: const TargetRange(min: 30)});
-        final weightedPlank = ExerciseSet(_bench, weight: 10, duration: 20, target: hold)..isCompleted = true;
-        expect(Progression.next(rule: rule, base: 10, sets: [weightedPlank]), const Missed(1));
+        final hold = SetTarget({
+          TargetMeasure.duration: const TargetRange(min: 30),
+        });
+        final weightedPlank = ExerciseSet(
+          _bench,
+          weight: 10,
+          duration: 20,
+          target: hold,
+        )..isCompleted = true;
+        expect(
+          Progression.next(rule: rule, base: 10, sets: [weightedPlank]),
+          const Missed(1),
+        );
       });
 
       test('a set with no target is never short', () {
-        expect(Progression.next(rule: rule, base: 100, sets: [_set(1)]), const Grow(102.5));
+        expect(
+          Progression.next(rule: rule, base: 100, sets: [_set(1)]),
+          const Grow(102.5),
+        );
       });
 
       test('a cut lands on the step, whatever the step', () {
@@ -168,7 +262,10 @@ void main() {
           reason: '55.125 down to 1.25',
         );
         const deeper = AddWeight(step: 2.5, miss: MissRule(after: 1, cut: 0.2));
-        expect(Progression.next(rule: deeper, base: 100, sets: short), const Cut(80));
+        expect(
+          Progression.next(rule: deeper, base: 100, sets: short),
+          const Cut(80),
+        );
         const none = AddWeight(step: 2.5, miss: MissRule(after: 1, cut: 0));
         expect(
           Progression.next(rule: none, base: 100, sets: short),
@@ -177,14 +274,30 @@ void main() {
         );
       });
 
-      test('a total-reps miss, as the r/Fitness beginner routine counts it', () {
-        const totals = AddWeight(step: 2.5, miss: MissRule(when: MissWhen.totalReps, floor: 15, after: 1));
-        final sets = [_set(5, target: target), _set(5, target: target), _set(4, target: _reps(5))];
-        expect(Progression.next(rule: totals, base: 100, sets: sets), const Cut(90));
-      });
+      test(
+        'a total-reps miss, as the r/Fitness beginner routine counts it',
+        () {
+          const totals = AddWeight(
+            step: 2.5,
+            miss: MissRule(when: MissWhen.totalReps, floor: 15, after: 1),
+          );
+          final sets = [
+            _set(5, target: target),
+            _set(5, target: target),
+            _set(4, target: _reps(5)),
+          ];
+          expect(
+            Progression.next(rule: totals, base: 100, sets: sets),
+            const Cut(90),
+          );
+        },
+      );
 
       test('a total-reps miss without a floor is under the targets\' minimums added up', () {
-        const totals = AddWeight(step: 2.5, miss: MissRule(when: MissWhen.totalReps));
+        const totals = AddWeight(
+          step: 2.5,
+          miss: MissRule(when: MissWhen.totalReps),
+        );
         expect(
           Progression.next(
             rule: totals,
@@ -266,12 +379,18 @@ void main() {
           ),
           const Grow(62.5),
         );
-        expect(Progression.next(rule: rule, base: 60, sets: [_set(3)]), const Grow(62.5));
+        expect(
+          Progression.next(rule: rule, base: 60, sets: [_set(3)]),
+          const Grow(62.5),
+        );
       });
 
       test('three misses in a row cut, as for adding weight', () {
         final short = [_set(6, target: range)];
-        expect(Progression.next(rule: rule, base: 60, sets: short, misses: 2), const Cut(52.5));
+        expect(
+          Progression.next(rule: rule, base: 60, sets: short, misses: 2),
+          const Cut(52.5),
+        );
       });
     });
 
@@ -283,11 +402,25 @@ void main() {
       ExerciseSet rated(int reps, double? rpe, [SetTarget? aim]) => _set(reps, target: aim ?? target)..rpe = rpe;
 
       test('every set at the top, at or under the effort asked: the weight goes up', () {
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(12, 7), rated(12, 8)]), const Grow(62.5));
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 60,
+            sets: [rated(12, 7), rated(12, 8)],
+          ),
+          const Grow(62.5),
+        );
       });
 
       test('a set rated harder than asked holds the weight', () {
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(12, 8), rated(12, 9)]), const Hold());
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 60,
+            sets: [rated(12, 8), rated(12, 9)],
+          ),
+          const Hold(),
+        );
         expect(
           Progression.next(rule: rule, base: 60, sets: [rated(12, 8.5)]),
           const Hold(),
@@ -296,28 +429,57 @@ void main() {
       });
 
       test('a set that asks for an effort and was not rated holds: a rating is never guessed', () {
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(12, 8), rated(12, null)]), const Hold());
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 60,
+            sets: [rated(12, 8), rated(12, null)],
+          ),
+          const Hold(),
+        );
       });
 
       test('a set that asks for no effort is judged on its reps alone', () {
         final plain = _reps(8, 12);
         expect(
-          Progression.next(rule: rule, base: 60, sets: [rated(12, 8), rated(12, null, plain)]),
+          Progression.next(
+            rule: rule,
+            base: 60,
+            sets: [rated(12, 8), rated(12, null, plain)],
+          ),
           const Grow(62.5),
         );
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(12, 10, plain)]), const Grow(62.5));
+        expect(
+          Progression.next(rule: rule, base: 60, sets: [rated(12, 10, plain)]),
+          const Grow(62.5),
+        );
       });
 
-      test('none in reserve is met by any rating, and by none short of one', () {
-        final all = _reps(5, 5).withRir(0);
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(5, 10, all)]), const Grow(62.5));
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(5, null, all)]), const Hold());
-      });
+      test(
+        'none in reserve is met by any rating, and by none short of one',
+        () {
+          final all = _reps(5, 5).withRir(0);
+          expect(
+            Progression.next(rule: rule, base: 60, sets: [rated(5, 10, all)]),
+            const Grow(62.5),
+          );
+          expect(
+            Progression.next(rule: rule, base: 60, sets: [rated(5, null, all)]),
+            const Hold(),
+          );
+        },
+      );
 
       test('no rating says more than nine in reserve, so asking for more asks for nine', () {
         final easy = _reps(5, 5).withRir(10);
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(5, 1, easy)]), const Grow(62.5));
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(5, 1.5, easy)]), const Hold());
+        expect(
+          Progression.next(rule: rule, base: 60, sets: [rated(5, 1, easy)]),
+          const Grow(62.5),
+        );
+        expect(
+          Progression.next(rule: rule, base: 60, sets: [rated(5, 1.5, easy)]),
+          const Hold(),
+        );
       });
 
       test('a session logged without its plan is asked the rule\'s effort for the week', () {
@@ -336,9 +498,17 @@ void main() {
           const Hold(),
           reason: 'week 1 asks three',
         );
-        expect(Progression.next(rule: byWeek, base: 60, sets: [bare(8)], week: 2), const Grow(62.5));
         expect(
-          Progression.next(rule: byWeek, base: 60, sets: [rated(12, 8), bare(null)], week: 2),
+          Progression.next(rule: byWeek, base: 60, sets: [bare(8)], week: 2),
+          const Grow(62.5),
+        );
+        expect(
+          Progression.next(
+            rule: byWeek,
+            base: 60,
+            sets: [rated(12, 8), bare(null)],
+            week: 2,
+          ),
           const Hold(),
           reason: 'the set\'s own target, two, is met; the bare one is asked the week\'s and was not rated',
         );
@@ -357,10 +527,23 @@ void main() {
       });
 
       test('inside the range: hold, however easy; below it: a miss, and the third cuts', () {
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(12, 7), rated(10, 7)]), const Hold());
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 60,
+            sets: [rated(12, 7), rated(10, 7)],
+          ),
+          const Hold(),
+        );
         final short = [rated(12, 8), rated(6, 10)];
-        expect(Progression.next(rule: rule, base: 60, sets: short), const Missed(1));
-        expect(Progression.next(rule: rule, base: 60, sets: short, misses: 2), const Cut(52.5));
+        expect(
+          Progression.next(rule: rule, base: 60, sets: short),
+          const Missed(1),
+        );
+        expect(
+          Progression.next(rule: rule, base: 60, sets: short, misses: 2),
+          const Cut(52.5),
+        );
         expect(Progression.streak(rule, [short, short]), 2);
       });
 
@@ -375,7 +558,15 @@ void main() {
       });
 
       test('a lighter week moves nothing', () {
-        expect(Progression.next(rule: rule, base: 60, sets: [rated(12, 6)], lighter: true), const Hold());
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 60,
+            sets: [rated(12, 6)],
+            lighter: true,
+          ),
+          const Hold(),
+        );
       });
 
       test('the effort by week repeats, and round-trips', () {
@@ -386,8 +577,15 @@ void main() {
           'tempo': '3-1-1',
         };
         final byWeek = GrowthRule.fromJson(json) as EffortThenWeight;
-        expect([for (var week = 1; week <= 6; week++) byWeek.reserveOf(week)], [3, 2, 1, 0.5, 4, 3]);
-        expect(byWeek.reserveOf(4, lighter: true), 4, reason: 'a lighter week asks for the easiest it names');
+        expect(
+          [for (var week = 1; week <= 6; week++) byWeek.reserveOf(week)],
+          [3, 2, 1, 0.5, 4, 3],
+        );
+        expect(
+          byWeek.reserveOf(4, lighter: true),
+          4,
+          reason: 'a lighter week asks for the easiest it names',
+        );
         expect(rule.reserveOf(4, lighter: true), isNull);
         expect(byWeek.extra, {'tempo': '3-1-1'});
         expect(byWeek.toMap(), json);
@@ -408,12 +606,19 @@ void main() {
           List.filled(EffortThenWeight.maxWeeks + 1, 2),
         ]) {
           expect(
-            () => GrowthRule.fromJson({'kind': 'effortThenWeight', 'step': 2.5, 'rir': rir}),
+            () => GrowthRule.fromJson({
+              'kind': 'effortThenWeight',
+              'step': 2.5,
+              'rir': rir,
+            }),
             throwsArgumentError,
             reason: '$rir',
           );
         }
-        expect(() => GrowthRule.fromJson(const {'kind': 'effortThenWeight'}), throwsArgumentError);
+        expect(
+          () => GrowthRule.fromJson(const {'kind': 'effortThenWeight'}),
+          throwsArgumentError,
+        );
       });
     });
 
@@ -431,57 +636,135 @@ void main() {
           ],
         ],
       });
-      List<ExerciseSet> session(int amrap) => [_set(5, target: _reps(5, 5)), _set(amrap, target: _reps(5))];
+      List<ExerciseSet> session(int amrap) => [
+        _set(5, target: _reps(5, 5)),
+        _set(amrap, target: _reps(5)),
+      ];
 
       test('the max moves only at the end of a wave', () {
-        expect(Progression.next(rule: rule, base: 100, sets: session(7), week: 1), const Hold());
-        expect(Progression.next(rule: rule, base: 100, sets: session(7), week: 2), const Grow(105));
-        expect(Progression.next(rule: rule, base: 100, sets: session(7), week: 2, closesCycle: false), const Hold());
+        expect(
+          Progression.next(rule: rule, base: 100, sets: session(7), week: 1),
+          const Hold(),
+        );
+        expect(
+          Progression.next(rule: rule, base: 100, sets: session(7), week: 2),
+          const Grow(105),
+        );
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 100,
+            sets: session(7),
+            week: 2,
+            closesCycle: false,
+          ),
+          const Hold(),
+        );
       });
 
-      test('a supplemental set never decides: not as the AMRAP, not as a miss', () {
-        final supplemental = SetTarget({TargetMeasure.reps: const TargetRange(min: 5)}, supplemental: true);
-        final sets = [...session(7), _set(1, target: supplemental)];
-        expect(Progression.next(rule: rule, base: 100, sets: sets, week: 2), const Grow(105));
-      });
+      test(
+        'a supplemental set never decides: not as the AMRAP, not as a miss',
+        () {
+          final supplemental = SetTarget({
+            TargetMeasure.reps: const TargetRange(min: 5),
+          }, supplemental: true);
+          final sets = [...session(7), _set(1, target: supplemental)];
+          expect(
+            Progression.next(rule: rule, base: 100, sets: sets, week: 2),
+            const Grow(105),
+          );
+        },
+      );
 
-      test('a miss counts in any week; the max moves only at a wave\'s end', () {
-        expect(Progression.next(rule: rule, base: 100, sets: session(3), week: 2), const Missed(1));
-        expect(Progression.next(rule: rule, base: 100, sets: session(7), week: 3), const Hold());
-        expect(Progression.next(rule: rule, base: 100, sets: session(7), week: 4), const Grow(105));
-      });
+      test(
+        'a miss counts in any week; the max moves only at a wave\'s end',
+        () {
+          expect(
+            Progression.next(rule: rule, base: 100, sets: session(3), week: 2),
+            const Missed(1),
+          );
+          expect(
+            Progression.next(rule: rule, base: 100, sets: session(7), week: 3),
+            const Hold(),
+          );
+          expect(
+            Progression.next(rule: rule, base: 100, sets: session(7), week: 4),
+            const Grow(105),
+          );
+        },
+      );
 
       test('an AMRAP short is a miss; two in a row cut the max 10%', () {
-        expect(Progression.next(rule: rule, base: 100, sets: session(3), week: 1), const Missed(1));
-        expect(Progression.next(rule: rule, base: 100, sets: session(3), week: 1, misses: 1), const Cut(90));
+        expect(
+          Progression.next(rule: rule, base: 100, sets: session(3), week: 1),
+          const Missed(1),
+        );
+        expect(
+          Progression.next(
+            rule: rule,
+            base: 100,
+            sets: session(3),
+            week: 1,
+            misses: 1,
+          ),
+          const Cut(90),
+        );
       });
     });
 
     test('longer: a cycle with every hold at the base adds the step', () {
       const rule = Longer(step: 5);
       final hold = ExerciseSet(_plank, duration: 30)..isCompleted = true;
-      expect(Progression.next(rule: rule, base: 30, sets: [hold]), const Grow(35));
-      expect(Progression.next(rule: rule, base: 30, sets: [hold], closesCycle: false), const Hold());
-      expect(Progression.next(rule: rule, base: 40, sets: [hold]), const Hold());
+      expect(
+        Progression.next(rule: rule, base: 30, sets: [hold]),
+        const Grow(35),
+      );
+      expect(
+        Progression.next(
+          rule: rule,
+          base: 30,
+          sets: [hold],
+          closesCycle: false,
+        ),
+        const Hold(),
+      );
+      expect(
+        Progression.next(rule: rule, base: 40, sets: [hold]),
+        const Hold(),
+      );
     });
 
-    test('longer: a run grows by the measure its target names, not by its time', () {
-      const rule = Longer(step: 1);
-      final run = Exercise.fromJson({
-        'id': '018f2c9a-0000-7000-8000-000000000003',
-        'name': 'Running',
-        'category': 'Cardio',
-        'target': 'Cardio',
-      });
-      final km = SetTarget({TargetMeasure.distance: const TargetRange(min: 5)});
-      final short = ExerciseSet(run, duration: 1500, distance: 3, target: km)..isCompleted = true;
-      final far = ExerciseSet(run, distance: 5, target: km)..isCompleted = true;
-      expect(Progression.next(rule: rule, base: 5, sets: [short]), const Hold());
-      expect(Progression.next(rule: rule, base: 5, sets: [far]), const Grow(6));
-    });
+    test(
+      'longer: a run grows by the measure its target names, not by its time',
+      () {
+        const rule = Longer(step: 1);
+        final run = Exercise.fromJson({
+          'id': '018f2c9a-0000-7000-8000-000000000003',
+          'name': 'Running',
+          'category': 'Cardio',
+          'target': 'Cardio',
+        });
+        final km = SetTarget({
+          TargetMeasure.distance: const TargetRange(min: 5),
+        });
+        final short = ExerciseSet(run, duration: 1500, distance: 3, target: km)..isCompleted = true;
+        final far = ExerciseSet(run, distance: 5, target: km)..isCompleted = true;
+        expect(
+          Progression.next(rule: rule, base: 5, sets: [short]),
+          const Hold(),
+        );
+        expect(
+          Progression.next(rule: rule, base: 5, sets: [far]),
+          const Grow(6),
+        );
+      },
+    );
 
     test('as written: nothing moves', () {
-      expect(Progression.next(rule: const NoGrowth(), base: 100, sets: [_set(5)]), const Hold());
+      expect(
+        Progression.next(rule: const NoGrowth(), base: 100, sets: [_set(5)]),
+        const Hold(),
+      );
     });
   });
 
@@ -506,10 +789,21 @@ void main() {
     });
 
     test('it counts as the rule counts a miss', () {
-      const totals = AddWeight(step: 2.5, miss: MissRule(when: MissWhen.totalReps, floor: 15));
+      const totals = AddWeight(
+        step: 2.5,
+        miss: MissRule(when: MissWhen.totalReps, floor: 15),
+      );
       final target = _reps(5, 5);
-      final fourteen = [_set(5, target: target), _set(5, target: target), _set(4, target: target)];
-      final fifteen = [_set(5, target: target), _set(5, target: target), _set(5, target: target)];
+      final fourteen = [
+        _set(5, target: target),
+        _set(5, target: target),
+        _set(4, target: target),
+      ];
+      final fifteen = [
+        _set(5, target: target),
+        _set(5, target: target),
+        _set(5, target: target),
+      ];
       expect(Progression.streak(totals, [fourteen, fourteen]), 2);
       expect(Progression.streak(totals, [fourteen, fifteen]), 0);
     });
@@ -519,8 +813,18 @@ void main() {
       final target = _reps(5, 5);
       final made = [_set(5, target: target)];
       final missed = [_set(3, target: target)];
-      expect(Progression.streak(rule, [made, missed], lighter: [false, true]), 0);
-      expect(Progression.streak(rule, [missed, made, missed], lighter: [false, true]), 2);
+      expect(
+        Progression.streak(rule, [made, missed], lighter: [false, true]),
+        0,
+      );
+      expect(
+        Progression.streak(
+          rule,
+          [missed, made, missed],
+          lighter: [false, true],
+        ),
+        2,
+      );
     });
   });
 
@@ -539,35 +843,51 @@ void main() {
     test('a single is its own max; share and step are the caller\'s', () {
       expect(Progression.test([_set(1, weight: 100)], share: 1), 100);
       expect(Progression.test([_set(1, weight: 100)]), 90);
-      expect(Progression.test([_set(5, weight: 100)], share: 0.85, step: 5), 95, reason: '95.6 down to 5');
+      expect(
+        Progression.test([_set(5, weight: 100)], share: 0.85, step: 5),
+        95,
+        reason: '95.6 down to 5',
+      );
     });
 
     test('only working sets with a weight and reps count', () {
       expect(Progression.test([_set(5, weight: 0)]), isNull);
       expect(Progression.test([_set(0, weight: 100)]), isNull);
-      expect(Progression.test([_set(5, weight: 200, type: SetType.warmup), _set(5, weight: 200, done: false)]), isNull);
+      expect(
+        Progression.test([
+          _set(5, weight: 200, type: SetType.warmup),
+          _set(5, weight: 200, done: false),
+        ]),
+        isNull,
+      );
     });
   });
 
   group('rules', () {
-    test('miss and amrap round-trip; a field this build doesn\'t know is kept', () {
-      final json = {
-        'kind': 'rangeThenWeight',
-        'step': 2.5,
-        'miss': {'when': 'anySet', 'after': 3, 'cut': 0.1},
-        'amrap': [
-          {'reps': 10, 'step': 5},
-        ],
-        'tempo': '3-1-1',
-      };
-      final rule = GrowthRule.fromJson(json);
-      expect(rule.miss?.after, 3);
-      expect(rule.extra, {'tempo': '3-1-1'});
-      expect(rule.toMap(), json);
-    });
+    test(
+      'miss and amrap round-trip; a field this build doesn\'t know is kept',
+      () {
+        final json = {
+          'kind': 'rangeThenWeight',
+          'step': 2.5,
+          'miss': {'when': 'anySet', 'after': 3, 'cut': 0.1},
+          'amrap': [
+            {'reps': 10, 'step': 5},
+          ],
+          'tempo': '3-1-1',
+        };
+        final rule = GrowthRule.fromJson(json);
+        expect(rule.miss?.after, 3);
+        expect(rule.extra, {'tempo': '3-1-1'});
+        expect(rule.toMap(), json);
+      },
+    );
 
     test('defaults: a miss is any set short, three in a row, cut 10%; no AMRAP table', () {
-      final rule = GrowthRule.fromJson(const {'kind': 'addWeight', 'step': 2.5});
+      final rule = GrowthRule.fromJson(const {
+        'kind': 'addWeight',
+        'step': 2.5,
+      });
       expect(rule.miss?.when, MissWhen.anySet);
       expect(rule.miss?.after, 3);
       expect(rule.miss?.cut, 0.1);
@@ -594,8 +914,14 @@ void main() {
         },
       ]) {
         // share of a max writes its defaults out, so compare what was sent
-        expect(GrowthRule.fromJson(json).toMap(), containsPair('note', 'x'), reason: '${json['kind']}');
-        expect(GrowthRule.fromJson(json).extra, {'note': 'x'}, reason: '${json['kind']}');
+        expect(
+          GrowthRule.fromJson(json).toMap(),
+          containsPair('note', 'x'),
+          reason: '${json['kind']}',
+        );
+        expect(GrowthRule.fromJson(json).extra, {
+          'note': 'x',
+        }, reason: '${json['kind']}');
       }
     });
 
@@ -629,30 +955,63 @@ void main() {
         },
         {'kind': 'addWeight', 'step': 2.5, 'amrap': 'double'},
       ]) {
-        expect(() => GrowthRule.fromJson(json), throwsArgumentError, reason: '$json');
+        expect(
+          () => GrowthRule.fromJson(json),
+          throwsArgumentError,
+          reason: '$json',
+        );
       }
     });
   });
 
   group('ladders (heart-api#231)', () {
-    Exercise bodyweight(String id) =>
-        Exercise.fromJson({'id': id, 'name': id, 'category': 'Reps Only', 'target': 'Chest'});
+    Exercise bodyweight(String id) => Exercise.fromJson({
+      'id': id,
+      'name': id,
+      'category': 'Reps Only',
+      'target': 'Chest',
+    });
     final incline = bodyweight('018f2c9a-0000-7000-8000-0000000000a1');
     final knees = bodyweight('018f2c9a-0000-7000-8000-0000000000a2');
     final floor = bodyweight('018f2c9a-0000-7000-8000-0000000000a3');
-    final rule = Ladder(rungs: [incline.id, knees.id, floor.id], top: 12, bottom: 8);
+    final rule = Ladder(
+      rungs: [incline.id, knees.id, floor.id],
+      top: 12,
+      bottom: 8,
+    );
     ExerciseSet rep(Exercise on, int reps) => ExerciseSet(on, reps: reps)..isCompleted = true;
 
     test('every set at the top moves to the next rung', () {
       // a bodyweight ladder keeps no base
-      expect(Progression.next(rule: rule, base: null, sets: [rep(incline, 12), rep(incline, 12)]), Advance(knees.id));
-      expect(Progression.next(rule: rule, base: null, sets: [rep(incline, 12), rep(incline, 10)]), const Hold());
+      expect(
+        Progression.next(
+          rule: rule,
+          base: null,
+          sets: [rep(incline, 12), rep(incline, 12)],
+        ),
+        Advance(knees.id),
+      );
+      expect(
+        Progression.next(
+          rule: rule,
+          base: null,
+          sets: [rep(incline, 12), rep(incline, 10)],
+        ),
+        const Hold(),
+      );
     });
 
     test('the last rung grows by reps alone; off the ladder nothing moves', () {
-      expect(Progression.next(rule: rule, base: null, sets: [rep(floor, 15)]), const Hold());
       expect(
-        Progression.next(rule: rule, base: null, sets: [rep(bodyweight('018f2c9a-0000-7000-8000-0000000000a9'), 15)]),
+        Progression.next(rule: rule, base: null, sets: [rep(floor, 15)]),
+        const Hold(),
+      );
+      expect(
+        Progression.next(
+          rule: rule,
+          base: null,
+          sets: [rep(bodyweight('018f2c9a-0000-7000-8000-0000000000a9'), 15)],
+        ),
         const Hold(),
       );
     });
@@ -677,7 +1036,11 @@ void main() {
         {...json, 'bottom': 12},
         {...json, 'top': 1},
       ]) {
-        expect(() => GrowthRule.fromJson(bad), throwsArgumentError, reason: '$bad');
+        expect(
+          () => GrowthRule.fromJson(bad),
+          throwsArgumentError,
+          reason: '$bad',
+        );
       }
     });
 

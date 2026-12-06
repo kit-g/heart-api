@@ -311,8 +311,12 @@ abstract interface class CoachNote implements Model {
 
   DateTime get updatedAt;
 
-  factory({required String id, String? connectionId, required String content, required DateTime updatedAt}) =
-      _CoachNote.new;
+  factory({
+    required String id,
+    String? connectionId,
+    required String content,
+    required DateTime updatedAt,
+  }) = _CoachNote.new;
 
   factory fromRow(Map row) {
     return CoachNote(
@@ -343,10 +347,20 @@ class _CoachNote implements CoachNote {
   @override
   final DateTime updatedAt;
 
-  const new({required this.id, this.connectionId, required this.content, required this.updatedAt});
+  const new({
+    required this.id,
+    this.connectionId,
+    required this.content,
+    required this.updatedAt,
+  });
 
   @override
   Map<String, dynamic> toMap() {
-    return {'id': id, 'connectionId': ?connectionId, 'content': content, 'updatedAt': updatedAt.toIso8601String()};
+    return {
+      'id': id,
+      'connectionId': ?connectionId,
+      'content': content,
+      'updatedAt': updatedAt.toIso8601String(),
+    };
   }
 }

@@ -43,7 +43,9 @@ abstract interface class PushSetting implements Model {
       description: json['description'] as String,
       delivery: json['delivery'] as String,
       options: [for (final option in json['options'] as List) '$option'],
-      perPersonAs: [for (final role in (json['perPersonAs'] as List?) ?? const []) '$role'],
+      perPersonAs: [
+        for (final role in (json['perPersonAs'] as List?) ?? const []) '$role',
+      ],
     );
   }
 }
@@ -89,7 +91,11 @@ class _PushSetting implements PushSetting {
 }
 
 /// What someone said about a topic, for the whole topic or for one relationship.
-typedef PushPreference = ({String topic, String? connectionId, String delivery});
+typedef PushPreference = ({
+  String topic,
+  String? connectionId,
+  String delivery,
+});
 
 /// `GET /push/settings`: every topic, and what was said for particular people.
 class PushSettings implements Model {

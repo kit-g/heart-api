@@ -109,11 +109,20 @@ extension PersonalRecords on List<RecordSet> {
         }
 
         if (mostReps case final set?) {
-          records['mostReps'] = {'reps': set.reps, 'workoutId': set.workoutId, 'at': set.at};
+          records['mostReps'] = {
+            'reps': set.reps,
+            'workoutId': set.workoutId,
+            'at': set.at,
+          };
         }
 
         if (heaviest case final set?) {
-          records['heaviest'] = {'weight': set.weight, 'reps': ?set.reps, 'workoutId': set.workoutId, 'at': set.at};
+          records['heaviest'] = {
+            'weight': set.weight,
+            'reps': ?set.reps,
+            'workoutId': set.workoutId,
+            'at': set.at,
+          };
         }
         if (oneRepMax case final set?) {
           records['oneRepMax'] = {
@@ -161,7 +170,12 @@ extension PersonalRecords on List<RecordSet> {
         }
 
         if (mostReps case final set?) {
-          records['mostReps'] = {'reps': set.reps, 'weight': ?set.weight, 'workoutId': set.workoutId, 'at': set.at};
+          records['mostReps'] = {
+            'reps': set.reps,
+            'weight': ?set.weight,
+            'workoutId': set.workoutId,
+            'at': set.at,
+          };
         }
         if (lightest case final set?) {
           records['lightestAssistance'] = {
@@ -184,7 +198,11 @@ extension PersonalRecords on List<RecordSet> {
         }
 
         if (mostReps case final set?) {
-          records['mostReps'] = {'reps': set.reps, 'workoutId': set.workoutId, 'at': set.at};
+          records['mostReps'] = {
+            'reps': set.reps,
+            'workoutId': set.workoutId,
+            'at': set.at,
+          };
           records['totalReps'] = totalReps;
         }
 
@@ -200,7 +218,11 @@ extension PersonalRecords on List<RecordSet> {
         }
 
         if (longest case final set?) {
-          records['longestDuration'] = {'duration': set.duration, 'workoutId': set.workoutId, 'at': set.at};
+          records['longestDuration'] = {
+            'duration': set.duration,
+            'workoutId': set.workoutId,
+            'at': set.at,
+          };
           records['totalDuration'] = totalDuration;
         }
 
@@ -367,7 +389,12 @@ extension SessionMetrics on List<RecordSet> {
         // the weight as logged, so a pair of 30s averages 30
         .averageWorkingWeight => switch (repSets) {
           [] => null,
-          _ => repSets.fold<double>(0, (sum, set) => sum + (set.weight ?? 0) * set.reps!) / repTotal,
+          _ =>
+            repSets.fold<double>(
+                  0,
+                  (sum, set) => sum + (set.weight ?? 0) * set.reps!,
+                ) /
+                repTotal,
         },
         .assistanceWeight => weights.reduce(min),
         .totalReps => reps.fold<int>(0, (sum, r) => sum + r),

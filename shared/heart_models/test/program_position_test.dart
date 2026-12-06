@@ -15,26 +15,52 @@ void main() {
   final a = _v7(DateTime.utc(2026, 10, 1));
   final b = _v7(DateTime.utc(2026, 10, 1, 0, 0, 1));
   final c = _v7(DateTime.utc(2026, 10, 1, 0, 0, 2));
-  final program = Program(name: 'Getting stronger', sessions: [a, b, c], perWeek: 3, weeks: 4);
+  final program = Program(
+    name: 'Getting stronger',
+    sessions: [a, b, c],
+    perWeek: 3,
+    weeks: 4,
+  );
   final now = DateTime.utc(2026, 10, 30, 12); // a Friday
 
-  ProgramMark done(String id, int day) => ProgramMark(templateId: id, at: DateTime.utc(2026, 10, day), isWorkout: true);
-  ProgramMark skipped(String id, int day) =>
-      ProgramMark(templateId: id, at: DateTime.utc(2026, 10, day), isWorkout: false);
-  ProgramAction act(ProgramActionKind kind, int day, {int? week}) =>
-      ProgramAction(kind: kind, week: week, at: DateTime.utc(2026, 10, day, 12));
+  ProgramMark done(String id, int day) => ProgramMark(
+    templateId: id,
+    at: DateTime.utc(2026, 10, day),
+    isWorkout: true,
+  );
+  ProgramMark skipped(String id, int day) => ProgramMark(
+    templateId: id,
+    at: DateTime.utc(2026, 10, day),
+    isWorkout: false,
+  );
+  ProgramAction act(ProgramActionKind kind, int day, {int? week}) => ProgramAction(
+    kind: kind,
+    week: week,
+    at: DateTime.utc(2026, 10, day, 12),
+  );
 
-  ProgramPosition fold(List<ProgramMark> marks, [List<ProgramAction> actions = const []]) {
-    return ProgramPosition.of(program, marks: marks, actions: actions, now: now);
+  ProgramPosition fold(
+    List<ProgramMark> marks, [
+    List<ProgramAction> actions = const [],
+  ]) {
+    return ProgramPosition.of(
+      program,
+      marks: marks,
+      actions: actions,
+      now: now,
+    );
   }
 
-  test('a new program is week 1, everything remaining, the first session next', () {
-    final position = fold([]);
-    expect(position.week, 1);
-    expect(position.remaining, [a, b, c]);
-    expect(position.next, a);
-    expect(position.paused, isFalse);
-  });
+  test(
+    'a new program is week 1, everything remaining, the first session next',
+    () {
+      final position = fold([]);
+      expect(position.week, 1);
+      expect(position.remaining, [a, b, c]);
+      expect(position.next, a);
+      expect(position.paused, isFalse);
+    },
+  );
 
   test('any order, any day: a cycle is complete when every session is done or skipped', () {
     final position = fold([done(c, 2), skipped(a, 5), done(b, 9)]);
@@ -50,10 +76,81 @@ void main() {
     expect(position.next, c);
   });
 
+  group('fewer sessions than times a week (heart-api#521)', () {
+    ProgramPosition foldOf(Program program, List<ProgramMark> marks) {
+      return ProgramPosition.of(
+        program,
+        marks: marks,
+        actions: const [],
+        now: now,
+      );
+    }
+
+    test('one session three times a week is a week of three', () {
+      final one = Program(name: 'p', sessions: [a], perWeek: 3, weeks: 8);
+      expect(one.sessionsIn(1), [a, a, a]);
+      expect(foldOf(one, []).remaining, [a, a, a]);
+
+      final once = foldOf(one, [done(a, 2)]);
+      expect(once.week, 1, reason: 'the week holds three');
+      expect(once.remaining, [a, a]);
+      expect(once.next, a);
+      expect(
+        once.done,
+        isEmpty,
+        reason: 'not done as many times as the week holds it',
+      );
+
+      final three = foldOf(one, [done(a, 2), done(a, 4), skipped(a, 6)]);
+      expect(three.week, 2);
+      expect(three.remaining, [a, a, a]);
+    });
+
+    test('two sessions three times a week are A, B, A, each week from A', () {
+      final two = Program(name: 'p', sessions: [a, b], perWeek: 3);
+      expect(two.sessionsIn(1), [a, b, a]);
+
+      final ab = foldOf(two, [done(a, 2), done(b, 4)]);
+      expect(ab.week, 1);
+      expect(ab.remaining, [a]);
+      expect(ab.done, {b});
+
+      // B twice is one more B than the week holds: it counts for nothing
+      final bb = foldOf(two, [done(b, 2), done(b, 4)]);
+      expect(bb.week, 1);
+      expect(bb.remaining, [a, a]);
+
+      final week = foldOf(two, [done(a, 2), done(b, 4), done(a, 6)]);
+      expect(week.week, 2);
+      expect(week.next, a);
+    });
+
+    test(
+      'as many sessions as times a week, or more, run as they always have',
+      () {
+        expect(program.sessionsIn(1), [a, b, c]);
+        final more = Program(name: 'p', sessions: [a, b, c], perWeek: 2);
+        expect(more.sessionsIn(1), [a, b, c]);
+        expect(foldOf(more, [done(a, 2), done(b, 3)]).week, 1);
+        final none = Program(name: 'p', sessions: [a]);
+        expect(none.sessionsIn(1), [a]);
+        expect(foldOf(none, [done(a, 2)]).week, 2);
+      },
+    );
+  });
+
   test('a mark naming no current session moves nothing', () {
     final position = fold([
-      ProgramMark(templateId: null, at: DateTime.utc(2026, 10, 2), isWorkout: true),
-      ProgramMark(templateId: 'gone', at: DateTime.utc(2026, 10, 3), isWorkout: true),
+      ProgramMark(
+        templateId: null,
+        at: DateTime.utc(2026, 10, 2),
+        isWorkout: true,
+      ),
+      ProgramMark(
+        templateId: 'gone',
+        at: DateTime.utc(2026, 10, 3),
+        isWorkout: true,
+      ),
     ]);
     expect(position.done, isEmpty);
     expect(position.week, 1);
@@ -68,23 +165,41 @@ void main() {
       actions: const [],
       now: now,
     );
-    expect(position.week, 2, reason: 'D was added after the first cycle opened');
+    expect(
+      position.week,
+      2,
+      reason: 'D was added after the first cycle opened',
+    );
     expect(position.remaining, [a, b, c, d]);
   });
 
-  test('marks older than every session, a clock behind, still complete a cycle', () {
-    final late = Program(name: 'p', sessions: [_v7(DateTime.utc(2026, 11)), _v7(DateTime.utc(2026, 11))]);
-    final position = ProgramPosition.of(
-      late,
-      marks: [
-        ProgramMark(templateId: late.sessions.first, at: DateTime.utc(2026, 10, 2), isWorkout: true),
-        ProgramMark(templateId: late.sessions.last, at: DateTime.utc(2026, 10, 3), isWorkout: true),
-      ],
-      actions: const [],
-      now: now,
-    );
-    expect(position.week, 2);
-  });
+  test(
+    'marks older than every session, a clock behind, still complete a cycle',
+    () {
+      final late = Program(
+        name: 'p',
+        sessions: [_v7(DateTime.utc(2026, 11)), _v7(DateTime.utc(2026, 11))],
+      );
+      final position = ProgramPosition.of(
+        late,
+        marks: [
+          ProgramMark(
+            templateId: late.sessions.first,
+            at: DateTime.utc(2026, 10, 2),
+            isWorkout: true,
+          ),
+          ProgramMark(
+            templateId: late.sessions.last,
+            at: DateTime.utc(2026, 10, 3),
+            isWorkout: true,
+          ),
+        ],
+        actions: const [],
+        now: now,
+      );
+      expect(position.week, 2);
+    },
+  );
 
   test('an old template filed into the program later joins when it was filed, not when it was made', () {
     final old = _v7(DateTime.utc(2025, 1, 1));
@@ -99,46 +214,70 @@ void main() {
       actions: const [],
       now: now,
     );
-    expect(position.week, 2, reason: 'the old template joined after the first cycle opened');
+    expect(
+      position.week,
+      2,
+      reason: 'the old template joined after the first cycle opened',
+    );
   });
 
-  test('a paused or finished program has no weekly target; the count stays a fact', () {
-    expect(fold([done(a, 26)]).target, 3);
-    final paused = fold([done(a, 26)], [act(.pause, 27)]);
-    expect(paused.target, isNull);
-    expect(paused.thisWeek, 1);
-  });
+  test(
+    'a paused or finished program has no weekly target; the count stays a fact',
+    () {
+      expect(fold([done(a, 26)]).target, 3);
+      final paused = fold([done(a, 26)], [act(.pause, 27)]);
+      expect(paused.target, isNull);
+      expect(paused.thisWeek, 1);
+    },
+  );
 
   test('repeat right after a cycle runs that week again', () {
-    final position = fold([done(a, 2), done(b, 3), done(c, 4)], [act(.repeat, 4)]);
+    final position = fold(
+      [done(a, 2), done(b, 3), done(c, 4)],
+      [act(.repeat, 4)],
+    );
     expect(position.week, 1);
     expect(position.remaining, [a, b, c]);
   });
 
   test('repeat mid-cycle restarts the open cycle at its week', () {
-    final position = fold([done(a, 2), done(b, 3), done(c, 4), done(a, 6)], [act(.repeat, 6)]);
+    final position = fold(
+      [done(a, 2), done(b, 3), done(c, 4), done(a, 6)],
+      [act(.repeat, 6)],
+    );
     expect(position.week, 2);
     expect(position.done, isEmpty);
   });
 
   test('replay goes back to its week', () {
     final marks = [
-      for (var day = 2; day < 11; day += 3) ...[done(a, day), done(b, day), done(c, day)],
+      for (var day = 2; day < 11; day += 3) ...[
+        done(a, day),
+        done(b, day),
+        done(c, day),
+      ],
     ];
     final position = fold(marks, [act(.replay, 11, week: 1)]);
     expect(position.week, 1);
   });
 
-  test('pause holds until a resume or a program workout; a skip keeps it paused', () {
-    expect(fold([], [act(.pause, 2)]).paused, isTrue);
-    expect(fold([], [act(.pause, 2), act(.resume, 3)]).paused, isFalse);
-    expect(fold([skipped(a, 3)], [act(.pause, 2)]).paused, isTrue);
-    expect(fold([done(a, 3)], [act(.pause, 2)]).paused, isFalse);
-  });
+  test(
+    'pause holds until a resume or a program workout; a skip keeps it paused',
+    () {
+      expect(fold([], [act(.pause, 2)]).paused, isTrue);
+      expect(fold([], [act(.pause, 2), act(.resume, 3)]).paused, isFalse);
+      expect(fold([skipped(a, 3)], [act(.pause, 2)]).paused, isTrue);
+      expect(fold([done(a, 3)], [act(.pause, 2)]).paused, isFalse);
+    },
+  );
 
   test('a program with a length finishes; then nothing is next', () {
     final marks = [
-      for (var week = 0; week < 4; week++) ...[done(a, 2 + week * 3), done(b, 2 + week * 3), done(c, 2 + week * 3)],
+      for (var week = 0; week < 4; week++) ...[
+        done(a, 2 + week * 3),
+        done(b, 2 + week * 3),
+        done(c, 2 + week * 3),
+      ],
     ];
     final position = fold(marks);
     expect(position.week, 5);
@@ -146,18 +285,31 @@ void main() {
     expect(position.next, isNull);
   });
 
-  test('this week counts program workouts since the first weekday, not skips', () {
-    final marks = [done(a, 25), done(b, 26), done(c, 27), skipped(a, 28), done(b, 31)];
-    expect(fold(marks).thisWeek, 3, reason: 'Mon 26, Tue 27 and Sat 31; Sun 25 is the week before');
-    final sundays = ProgramPosition.of(
-      program,
-      marks: marks,
-      actions: const [],
-      now: now,
-      firstWeekday: DateTime.sunday,
-    );
-    expect(sundays.thisWeek, 4);
-  });
+  test(
+    'this week counts program workouts since the first weekday, not skips',
+    () {
+      final marks = [
+        done(a, 25),
+        done(b, 26),
+        done(c, 27),
+        skipped(a, 28),
+        done(b, 31),
+      ];
+      expect(
+        fold(marks).thisWeek,
+        3,
+        reason: 'Mon 26, Tue 27 and Sat 31; Sun 25 is the week before',
+      );
+      final sundays = ProgramPosition.of(
+        program,
+        marks: marks,
+        actions: const [],
+        now: now,
+        firstWeekday: DateTime.sunday,
+      );
+      expect(sundays.thisWeek, 4);
+    },
+  );
 
   test('the position goes over the wire', () {
     expect(fold([done(a, 2)]).toMap(), {
@@ -176,7 +328,11 @@ void main() {
   test('the current base is the latest', () {
     final bases = currentBases([
       ProgramBase(exerciseId: 'e1', value: 100, at: DateTime.utc(2026, 10, 1)),
-      ProgramBase(exerciseId: 'e1', value: 102.5, at: DateTime.utc(2026, 10, 8)),
+      ProgramBase(
+        exerciseId: 'e1',
+        value: 102.5,
+        at: DateTime.utc(2026, 10, 8),
+      ),
       ProgramBase(exerciseId: 'e2', value: 60, at: DateTime.utc(2026, 10, 1)),
     ]);
     expect(bases['e1']?.value, 102.5);
@@ -202,10 +358,22 @@ void main() {
 
   group('lighter weeks (heart-api#229)', () {
     test('a program schedules every Nth cycle lighter', () {
-      final scheduled = Program(name: 'p', sessions: [a, b, c], deload: const Deload(every: 2));
-      List<ProgramMark> cycle(int day) => [done(a, day), done(b, day), done(c, day)];
-      ProgramPosition at(List<ProgramMark> marks) =>
-          ProgramPosition.of(scheduled, marks: marks, actions: const [], now: now);
+      final scheduled = Program(
+        name: 'p',
+        sessions: [a, b, c],
+        deload: const Deload(every: 2),
+      );
+      List<ProgramMark> cycle(int day) => [
+        done(a, day),
+        done(b, day),
+        done(c, day),
+      ];
+      ProgramPosition at(List<ProgramMark> marks) => ProgramPosition.of(
+        scheduled,
+        marks: marks,
+        actions: const [],
+        now: now,
+      );
       expect(at([]).lighter, isFalse, reason: 'week 1');
       expect(at(cycle(2)).lighter, isTrue, reason: 'week 2');
       expect(at([...cycle(2), ...cycle(5)]).lighter, isFalse, reason: 'week 3');
@@ -213,7 +381,10 @@ void main() {
 
     test('the user can take one on demand, and it ends with its cycle', () {
       expect(fold([done(a, 2)], [act(.lighter, 2)]).lighter, isTrue);
-      expect(fold([done(a, 2), done(b, 3), done(c, 4)], [act(.lighter, 2)]).lighter, isFalse);
+      expect(
+        fold([done(a, 2), done(b, 3), done(c, 4)], [act(.lighter, 2)]).lighter,
+        isFalse,
+      );
     });
 
     test('a deload round-trips on a program, and is checked', () {
@@ -222,10 +393,17 @@ void main() {
         'deload': {'every': 6, 'load': 0.9, 'volume': 0.5},
       });
       expect(program.deload, const Deload(every: 6));
-      expect(program.toMap()['deload'], {'every': 6, 'load': 0.9, 'volume': 0.5});
+      expect(program.toMap()['deload'], {
+        'every': 6,
+        'load': 0.9,
+        'volume': 0.5,
+      });
       expect(program.without({.deload}).deload, isNull);
       expect(() => Deload.fromJson(const {'every': 1}), throwsArgumentError);
-      expect(() => Deload.fromJson(const {'every': 4, 'load': 0}), throwsArgumentError);
+      expect(
+        () => Deload.fromJson(const {'every': 4, 'load': 0}),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -239,45 +417,73 @@ void main() {
         ProgramPhase(name: 'Again', sessions: [a, b]),
       ],
     );
-    ProgramPosition at(List<ProgramMark> marks, [List<ProgramAction> actions = const []]) =>
-        ProgramPosition.of(phased, marks: marks, actions: actions, now: now);
+    ProgramPosition at(
+      List<ProgramMark> marks, [
+      List<ProgramAction> actions = const [],
+    ]) => ProgramPosition.of(phased, marks: marks, actions: actions, now: now);
 
-    test('each phase runs its own sessions for its cycles, the last repeating', () {
-      expect(phased.phaseOf(1), 0);
-      expect(phased.phaseOf(2), 0);
-      expect(phased.phaseOf(3), 1);
-      expect(phased.phaseOf(4), 2);
-      expect(phased.phaseOf(40), 2);
+    test(
+      'each phase runs its own sessions for its cycles, the last repeating',
+      () {
+        expect(phased.phaseOf(1), 0);
+        expect(phased.phaseOf(2), 0);
+        expect(phased.phaseOf(3), 1);
+        expect(phased.phaseOf(4), 2);
+        expect(phased.phaseOf(40), 2);
 
-      expect(at([]).remaining, [a, b]);
-      final third = at([done(a, 2), done(b, 3), done(a, 5), done(b, 6)]);
-      expect((third.week, third.phase), (3, 1));
-      expect(third.remaining, [c]);
-      final fourth = at([done(a, 2), done(b, 3), done(a, 5), done(b, 6), done(c, 8)]);
-      expect((fourth.week, fourth.phase, fourth.next), (4, 2, a));
-    });
+        expect(at([]).remaining, [a, b]);
+        final third = at([done(a, 2), done(b, 3), done(a, 5), done(b, 6)]);
+        expect((third.week, third.phase), (3, 1));
+        expect(third.remaining, [c]);
+        final fourth = at([
+          done(a, 2),
+          done(b, 3),
+          done(a, 5),
+          done(b, 6),
+          done(c, 8),
+        ]);
+        expect((fourth.week, fourth.phase, fourth.next), (4, 2, a));
+      },
+    );
 
-    test('a phase whose sessions are all gone runs every session, never stalls', () {
-      final gone = Program(name: 'p', sessions: [a, b], phases: phased.phases);
-      final third = ProgramPosition.of(
-        gone,
-        marks: [done(a, 2), done(b, 3), done(a, 5), done(b, 6)],
-        actions: const [],
-        now: now,
-      );
-      expect(third.week, 3);
-      expect(third.remaining, [a, b]);
-      final after = ProgramPosition.of(
-        gone,
-        marks: [done(a, 2), done(b, 3), done(a, 5), done(b, 6), done(a, 8), done(b, 9)],
-        actions: const [],
-        now: now,
-      );
-      expect(after.week, 4);
-    });
+    test(
+      'a phase whose sessions are all gone runs every session, never stalls',
+      () {
+        final gone = Program(
+          name: 'p',
+          sessions: [a, b],
+          phases: phased.phases,
+        );
+        final third = ProgramPosition.of(
+          gone,
+          marks: [done(a, 2), done(b, 3), done(a, 5), done(b, 6)],
+          actions: const [],
+          now: now,
+        );
+        expect(third.week, 3);
+        expect(third.remaining, [a, b]);
+        final after = ProgramPosition.of(
+          gone,
+          marks: [
+            done(a, 2),
+            done(b, 3),
+            done(a, 5),
+            done(b, 6),
+            done(a, 8),
+            done(b, 9),
+          ],
+          actions: const [],
+          now: now,
+        );
+        expect(after.week, 4);
+      },
+    );
 
     test('replay goes back across phases', () {
-      final replayed = at([done(a, 2), done(b, 3), done(a, 5), done(b, 6)], [act(.replay, 7, week: 1)]);
+      final replayed = at(
+        [done(a, 2), done(b, 3), done(a, 5), done(b, 6)],
+        [act(.replay, 7, week: 1)],
+      );
       expect((replayed.week, replayed.phase), (1, 0));
     });
 
@@ -309,9 +515,18 @@ void main() {
       final program = Program.fromJson(json);
       expect(program.tests[c]?.share, 0.9);
       expect(program.toMap(), json);
-      expect(program.without({.phases, .tests}).toMap().keys, isNot(contains('phases')));
-      expect(() => ProgramPhase.fromJson(const {'sessions': []}), throwsArgumentError);
-      expect(() => ProgramTest.fromJson(const {'share': 1.5}), throwsArgumentError);
+      expect(
+        program.without({.phases, .tests}).toMap().keys,
+        isNot(contains('phases')),
+      );
+      expect(
+        () => ProgramPhase.fromJson(const {'sessions': []}),
+        throwsArgumentError,
+      );
+      expect(
+        () => ProgramTest.fromJson(const {'share': 1.5}),
+        throwsArgumentError,
+      );
     });
   });
 }

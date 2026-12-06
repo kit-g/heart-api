@@ -6,13 +6,29 @@ import '../models/exercise.dart';
 import '../models/misc.dart';
 
 abstract interface class ExerciseHistoryService {
-  Future<List<(num, DateTime)>> getRepsHistory(String userId, Exercise exercise, {int? limit});
+  Future<List<(num, DateTime)>> getRepsHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  });
 
-  Future<List<(num, DateTime)>> getWeightHistory(String userId, Exercise exercise, {int? limit});
+  Future<List<(num, DateTime)>> getWeightHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  });
 
-  Future<List<(num, DateTime)>> getDistanceHistory(String userId, Exercise exercise, {int? limit});
+  Future<List<(num, DateTime)>> getDistanceHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  });
 
-  Future<List<(num, DateTime)>> getDurationHistory(String userId, Exercise exercise, {int? limit});
+  Future<List<(num, DateTime)>> getDurationHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  });
 }
 
 abstract interface class ExercisesMetricsService {
@@ -29,13 +45,22 @@ abstract interface class ExerciseService implements ExerciseHistoryService, Exer
 
   Future<void> storeExercises(Iterable<Exercise> exercises, {String? userId});
 
-  Future<Iterable<ExerciseAct>> getExerciseHistory(String userId, Exercise exercise, {int? pageSize, String? anchor});
+  Future<Iterable<ExerciseAct>> getExerciseHistory(
+    String userId,
+    Exercise exercise, {
+    int? pageSize,
+    String? anchor,
+  });
 
   Future<Map?> getRecord(String userId, Exercise exercise);
 
   /// Sets (or clears, when [unit] is null) the locally-cached per-exercise unit
   /// preference for [userId]. Scoped per user (multitenant), like [setRestTimer].
-  Future<void> setExerciseUnit({required String exerciseName, required String userId, required MeasurementUnit? unit});
+  Future<void> setExerciseUnit({
+    required String exerciseName,
+    required String userId,
+    required MeasurementUnit? unit,
+  });
 
   /// Collects all per-exercise unit preferences for [userId].
   Future<Map<String, MeasurementUnit>> getExerciseUnits(String userId);
@@ -66,28 +91,29 @@ class FakeExerciseHistoryService implements ExerciseHistoryService {
   }) async {
     final now = DateTime.timestamp();
 
-    final timeline = Iterable<int>.generate(weeksBack + 1).toList().reversed.fold<List<(num, DateTime)>>(
-      [],
-      (acc, i) {
-        final lastValue = acc.isEmpty ? startValue : acc.last.$1.toDouble();
+    final timeline = Iterable<int>.generate(weeksBack + 1).toList().reversed.fold<List<(num, DateTime)>>([], (acc, i) {
+      final lastValue = acc.isEmpty ? startValue : acc.last.$1.toDouble();
 
-        // random walk: bias it slightly upwards
-        final change = (_random.nextDouble() - 0.4 + growthBias) * volatility;
-        final newValue = math.max(startValue * 0.7, lastValue + change);
+      // random walk: bias it slightly upwards
+      final change = (_random.nextDouble() - 0.4 + growthBias) * volatility;
+      final newValue = math.max(startValue * 0.7, lastValue + change);
 
-        // a slight jitter for the day to look natural
-        final date = now.subtract(Duration(days: i * 7 + _random.nextInt(3)));
+      // a slight jitter for the day to look natural
+      final date = now.subtract(Duration(days: i * 7 + _random.nextInt(3)));
 
-        return [...acc, (newValue.roundToDouble(), date)];
-      },
-    );
+      return [...acc, (newValue.roundToDouble(), date)];
+    });
 
     // reversed so the most recent date is at the beginning of the list
     return timeline.reversed.toList();
   }
 
   @override
-  Future<List<(num, DateTime)>> getRepsHistory(String userId, Exercise exercise, {int? limit}) {
+  Future<List<(num, DateTime)>> getRepsHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  }) {
     return _generateFakeTimeline(
       weeksBack: limit ?? 8,
       startValue: 8.0,
@@ -97,7 +123,11 @@ class FakeExerciseHistoryService implements ExerciseHistoryService {
   }
 
   @override
-  Future<List<(num, DateTime)>> getWeightHistory(String userId, Exercise exercise, {int? limit}) {
+  Future<List<(num, DateTime)>> getWeightHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  }) {
     return _generateFakeTimeline(
       weeksBack: limit ?? 8,
       startValue: 60.0,
@@ -107,7 +137,11 @@ class FakeExerciseHistoryService implements ExerciseHistoryService {
   }
 
   @override
-  Future<List<(num, DateTime)>> getDistanceHistory(String userId, Exercise exercise, {int? limit}) {
+  Future<List<(num, DateTime)>> getDistanceHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  }) {
     return _generateFakeTimeline(
       weeksBack: limit ?? 8,
       startValue: 2.0,
@@ -117,7 +151,11 @@ class FakeExerciseHistoryService implements ExerciseHistoryService {
   }
 
   @override
-  Future<List<(num, DateTime)>> getDurationHistory(String userId, Exercise exercise, {int? limit}) {
+  Future<List<(num, DateTime)>> getDurationHistory(
+    String userId,
+    Exercise exercise, {
+    int? limit,
+  }) {
     return _generateFakeTimeline(
       weeksBack: limit ?? 8,
       startValue: 300.0, // seconds

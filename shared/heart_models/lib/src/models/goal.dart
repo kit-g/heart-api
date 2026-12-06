@@ -30,8 +30,7 @@ enum GoalMetric {
 
   /// Working sets on the goal's subject. A muscle receives each set at its
   /// share ([MuscleTagging.shareOf]), so the count may be fractional.
-  sets('sets'),
-  ;
+  sets('sets');
 
   final String value;
 
@@ -83,8 +82,7 @@ enum GoalMetric {
 /// How often a goal repeats. `null` cadence means a one-off milestone ladder.
 enum GoalCadence {
   week('week'),
-  month('month'),
-  ;
+  month('month');
 
   final String value;
 
@@ -148,24 +146,42 @@ abstract interface class GoalStage implements Model {
       id: json['id'] as String?,
       target: switch (json['target']) {
         final num t when t > 0 => t,
-        final other => throw ArgumentError.value(other, 'target', 'target must be a positive number'),
+        final other => throw ArgumentError.value(
+          other,
+          'target',
+          'target must be a positive number',
+        ),
       },
       dueOn: switch (json['dueOn']) {
         null => null,
         final String d => DateTime.parse(d),
-        final other => throw ArgumentError.value(other, 'dueOn', 'invalid date'),
+        final other => throw ArgumentError.value(
+          other,
+          'dueOn',
+          'invalid date',
+        ),
       },
       achievedAt: switch (json['achievedAt']) {
         null => null,
         final String a => DateTime.parse(a),
         final DateTime a => a,
-        final other => throw ArgumentError.value(other, 'achievedAt', 'invalid timestamp'),
+        final other => throw ArgumentError.value(
+          other,
+          'achievedAt',
+          'invalid timestamp',
+        ),
       },
       achievedBy: json['achievedBy'] as String?,
     );
   }
 
-  GoalStage copyWith({String? id, num? target, DateTime? dueOn, DateTime? achievedAt, String? achievedBy});
+  GoalStage copyWith({
+    String? id,
+    num? target,
+    DateTime? dueOn,
+    DateTime? achievedAt,
+    String? achievedBy,
+  });
 }
 
 class _GoalStage implements GoalStage {
@@ -192,7 +208,13 @@ class _GoalStage implements GoalStage {
   bool get isAchieved => achievedAt != null;
 
   @override
-  GoalStage copyWith({String? id, num? target, DateTime? dueOn, DateTime? achievedAt, String? achievedBy}) {
+  GoalStage copyWith({
+    String? id,
+    num? target,
+    DateTime? dueOn,
+    DateTime? achievedAt,
+    String? achievedBy,
+  }) {
     return _GoalStage(
       id: id ?? this.id,
       target: target ?? this.target,
@@ -292,7 +314,11 @@ abstract interface class Goal implements Model {
       cadence: switch (json['cadence']) {
         null => null,
         final String c => GoalCadence.fromString(c),
-        final other => throw ArgumentError.value(other, 'cadence', 'invalid cadence'),
+        final other => throw ArgumentError.value(
+          other,
+          'cadence',
+          'invalid cadence',
+        ),
       },
       stages: _stages(json['stages']),
       archived: switch (json['archived']) {
@@ -317,7 +343,11 @@ abstract interface class Goal implements Model {
       cadence: switch (row['cadence']) {
         null => null,
         final String c => GoalCadence.fromString(c),
-        final other => throw ArgumentError.value(other, 'cadence', 'invalid cadence'),
+        final other => throw ArgumentError.value(
+          other,
+          'cadence',
+          'invalid cadence',
+        ),
       },
       stages: _stages(row['stages']),
       archived: switch (row['archived']) {
@@ -336,7 +366,11 @@ abstract interface class Goal implements Model {
     return switch (raw) {
       final String s => _stages(jsonDecode(s)),
       final List l => l.map((each) => GoalStage.fromJson(each as Map)).toList(),
-      _ => throw ArgumentError.value(raw, 'stages', 'stages must be a non-empty array'),
+      _ => throw ArgumentError.value(
+        raw,
+        'stages',
+        'stages must be a non-empty array',
+      ),
     };
   }
 

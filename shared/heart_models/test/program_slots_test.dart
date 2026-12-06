@@ -36,15 +36,33 @@ void main() {
         ],
       ]);
       expect(
-        () => WaveSet.fromJson(const {'share': 0.5, 'reps': 5, 'supplemental': 'yes'}),
+        () => WaveSet.fromJson(const {
+          'share': 0.5,
+          'reps': 5,
+          'supplemental': 'yes',
+        }),
         throwsArgumentError,
       );
     });
 
     test('a base can belong to one occurrence of a lift, and the current ones keep apart', () {
-      final heavy = ProgramBase(exerciseId: 'bench', slot: 'monday', value: 100, at: DateTime.utc(2026, 10, 1));
-      final light = ProgramBase(exerciseId: 'bench', slot: 'thursday', value: 80, at: DateTime.utc(2026, 10, 2));
-      final own = ProgramBase(exerciseId: 'bench', value: 90, at: DateTime.utc(2026, 10, 3));
+      final heavy = ProgramBase(
+        exerciseId: 'bench',
+        slot: 'monday',
+        value: 100,
+        at: DateTime.utc(2026, 10, 1),
+      );
+      final light = ProgramBase(
+        exerciseId: 'bench',
+        slot: 'thursday',
+        value: 80,
+        at: DateTime.utc(2026, 10, 2),
+      );
+      final own = ProgramBase(
+        exerciseId: 'bench',
+        value: 90,
+        at: DateTime.utc(2026, 10, 3),
+      );
       expect(ProgramBase.fromJson(heavy.toMap()).slot, 'monday');
       final current = currentBases([heavy, light, own]);
       expect(current['monday']?.value, 100);
@@ -61,7 +79,12 @@ void main() {
             'id': 'x1',
             'pattern': 'vertical_pull',
             'totalReps': {'min': 50, 'max': 100},
-            'exercise': {'id': 'e1', 'name': 'Chin-up', 'category': 'Weighted Body Weight', 'target': 'Back'},
+            'exercise': {
+              'id': 'e1',
+              'name': 'Chin-up',
+              'category': 'Weighted Body Weight',
+              'target': 'Back',
+            },
             'sets': [
               {'id': 's1', 'reps': 10},
             ],
@@ -80,27 +103,49 @@ void main() {
         'id': 'x1',
         'pattern': 'vertical_pull',
         'totalReps': {'min': 50, 'max': 100},
-        'exercise': {'id': 'e1', 'name': 'Pull-up', 'category': 'Reps Only', 'target': 'Back'},
+        'exercise': {
+          'id': 'e1',
+          'name': 'Pull-up',
+          'category': 'Reps Only',
+          'target': 'Back',
+        },
         'sets': [],
       });
       exercise
         ..pattern = null
         ..totalReps = null;
-      expect(exercise.toMap(), allOf(containsPair('pattern', null), containsPair('totalReps', null)));
+      expect(
+        exercise.toMap(),
+        allOf(containsPair('pattern', null), containsPair('totalReps', null)),
+      );
     });
 
-    test('a total in a shape this build predates is carried, not a failed read', () {
-      final exercise = WorkoutExercise.fromJson(const {
-        'id': 'x1',
-        'totalReps': {'min': 50, 'per': 'side'},
-        'exercise': {'id': 'e1', 'name': 'Pull-up', 'category': 'Reps Only', 'target': 'Back'},
-        'sets': [],
-      });
-      expect(exercise.totalReps, isNull);
-      expect(exercise.toMap(), containsPair('totalReps', {'min': 50, 'per': 'side'}));
+    test(
+      'a total in a shape this build predates is carried, not a failed read',
+      () {
+        final exercise = WorkoutExercise.fromJson(const {
+          'id': 'x1',
+          'totalReps': {'min': 50, 'per': 'side'},
+          'exercise': {
+            'id': 'e1',
+            'name': 'Pull-up',
+            'category': 'Reps Only',
+            'target': 'Back',
+          },
+          'sets': [],
+        });
+        expect(exercise.totalReps, isNull);
+        expect(
+          exercise.toMap(),
+          containsPair('totalReps', {'min': 50, 'per': 'side'}),
+        );
 
-      exercise.totalReps = const TargetRange(min: 40, max: 60);
-      expect(exercise.toMap(), containsPair('totalReps', {'min': 40, 'max': 60}));
-    });
+        exercise.totalReps = const TargetRange(min: 40, max: 60);
+        expect(
+          exercise.toMap(),
+          containsPair('totalReps', {'min': 40, 'max': 60}),
+        );
+      },
+    );
   });
 }

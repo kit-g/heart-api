@@ -7,7 +7,9 @@ var _uuid = const UuidV7();
 /// gives something that happened earlier the place its time puts it wherever
 /// ids are the order.
 String uuidV7({DateTime? at}) {
-  return _uuid.generate(options: at == null ? null : V7Options(at.millisecondsSinceEpoch, null));
+  return _uuid.generate(
+    options: at == null ? null : V7Options(at.millisecondsSinceEpoch, null),
+  );
 }
 
 final _v7 = RegExp(

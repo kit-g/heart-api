@@ -21,22 +21,36 @@ void main() {
       expect(folder.createdAt, createdAt);
     });
 
-    test('fromRow leaves the count null when the query did not compute one', () {
-      final folder = TemplateFolder.fromRow({'id': 'folder-1', 'name': 'Push', 'order_index': 0});
-      expect(folder.templateCount, isNull, reason: 'reporting 0 would be a lie, not a default');
-      expect(folder.toMap().containsKey('templateCount'), isFalse);
-    });
+    test(
+      'fromRow leaves the count null when the query did not compute one',
+      () {
+        final folder = TemplateFolder.fromRow({
+          'id': 'folder-1',
+          'name': 'Push',
+          'order_index': 0,
+        });
+        expect(
+          folder.templateCount,
+          isNull,
+          reason: 'reporting 0 would be a lie, not a default',
+        );
+        expect(folder.toMap().containsKey('templateCount'), isFalse);
+      },
+    );
 
-    test('a folder with no templates counts 0, distinct from an uncounted one', () {
-      final counted = TemplateFolder.fromRow({
-        'id': 'folder-1',
-        'name': 'Push',
-        'order_index': 0,
-        'template_count': 0,
-      });
-      expect(counted.templateCount, 0);
-      expect(counted.toMap()['templateCount'], 0);
-    });
+    test(
+      'a folder with no templates counts 0, distinct from an uncounted one',
+      () {
+        final counted = TemplateFolder.fromRow({
+          'id': 'folder-1',
+          'name': 'Push',
+          'order_index': 0,
+          'template_count': 0,
+        });
+        expect(counted.templateCount, 0);
+        expect(counted.toMap()['templateCount'], 0);
+      },
+    );
 
     test('toMap emits camelCase for the wire', () {
       final map = TemplateFolder(
@@ -59,7 +73,12 @@ void main() {
     });
 
     test('fromJson round-trips toMap', () {
-      final original = TemplateFolder(id: 'folder-1', name: 'Pull', order: 3, templateCount: 1);
+      final original = TemplateFolder(
+        id: 'folder-1',
+        name: 'Pull',
+        order: 3,
+        templateCount: 1,
+      );
       final parsed = TemplateFolder.fromJson(original.toMap());
 
       expect(parsed.id, original.id);
@@ -69,7 +88,10 @@ void main() {
     });
 
     test('fromJson rejects a blank name', () {
-      expect(() => TemplateFolder.fromJson({'name': '   '}), throwsArgumentError);
+      expect(
+        () => TemplateFolder.fromJson({'name': '   '}),
+        throwsArgumentError,
+      );
       expect(() => TemplateFolder.fromJson({}), throwsArgumentError);
     });
 
@@ -99,8 +121,14 @@ void main() {
     });
 
     test('identity is the id', () {
-      expect(TemplateFolder(id: 'x', name: 'One'), equals(TemplateFolder(id: 'x', name: 'Two')));
-      expect(TemplateFolder(id: 'x', name: 'One'), isNot(equals(TemplateFolder(id: 'y', name: 'One'))));
+      expect(
+        TemplateFolder(id: 'x', name: 'One'),
+        equals(TemplateFolder(id: 'x', name: 'Two')),
+      );
+      expect(
+        TemplateFolder(id: 'x', name: 'One'),
+        isNot(equals(TemplateFolder(id: 'y', name: 'One'))),
+      );
     });
   });
 }

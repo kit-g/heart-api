@@ -78,7 +78,13 @@ class ServerRefusal implements Exception {
 
   /// [details] adds only its keys: equal refusals have the same ones.
   @override
-  int get hashCode => Object.hash(status, code, method, route, Object.hashAllUnordered(details.keys));
+  int get hashCode => Object.hash(
+    status,
+    code,
+    method,
+    route,
+    Object.hashAllUnordered(details.keys),
+  );
 
   @override
   String toString() => 'ServerRefusal: $status $code at $method $route';
@@ -91,7 +97,10 @@ bool _jsonEquals(Object? a, Object? b) {
     (final List a, final List b) =>
       a.length == b.length && Iterable.generate(a.length).every((i) => _jsonEquals(a[i], b[i])),
     (final Map a, final Map b) =>
-      a.length == b.length && a.keys.every((key) => b.containsKey(key) && _jsonEquals(a[key], b[key])),
+      a.length == b.length &&
+          a.keys.every(
+            (key) => b.containsKey(key) && _jsonEquals(a[key], b[key]),
+          ),
     _ => a == b,
   };
 }

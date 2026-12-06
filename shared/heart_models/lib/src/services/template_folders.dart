@@ -8,7 +8,10 @@ abstract interface class ApiTemplateFolderService {
   /// folders are a handful per user, not a feed.
   Future<Iterable<TemplateFolder>> getFolders({required String userId});
 
-  Future<TemplateFolder> createFolder({required String userId, required TemplateFolder folder});
+  Future<TemplateFolder> createFolder({
+    required String userId,
+    required TemplateFolder folder,
+  });
 
   Future<TemplateFolder> updateFolder({
     required String userId,

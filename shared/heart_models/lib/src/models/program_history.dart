@@ -12,9 +12,12 @@ class ProgramHistoryOf implements Model {
   final List<(int, Map)> _unreadActions;
   final List<(int, Map)> _unreadBases;
 
-  const new({required this.programId, this.actions = const [], this.bases = const []})
-    : _unreadActions = const [],
-      _unreadBases = const [];
+  const new({
+    required this.programId,
+    this.actions = const [],
+    this.bases = const [],
+  }) : _unreadActions = const [],
+       _unreadBases = const [];
 
   const new _read({
     required this.programId,
@@ -33,7 +36,10 @@ class ProgramHistoryOf implements Model {
       _list(json, 'actions'),
       (each) => ProgramAction.fromJson({...each, 'programId': programId}),
     );
-    final bases = readIndexed(_list(json, 'bases'), (each) => ProgramBase.fromJson({...each, 'programId': programId}));
+    final bases = readIndexed(
+      _list(json, 'bases'),
+      (each) => ProgramBase.fromJson({...each, 'programId': programId}),
+    );
     return ._read(
       programId: programId,
       actions: actions.items,
@@ -58,8 +64,12 @@ class ProgramHistoryOf implements Model {
   Map<String, dynamic> toMap() {
     return {
       'programId': programId,
-      'actions': splice([for (final action in actions) action.toMap()..remove('programId')], _unreadActions),
-      'bases': splice([for (final base in bases) base.toMap()..remove('programId')], _unreadBases),
+      'actions': splice([
+        for (final action in actions) action.toMap()..remove('programId'),
+      ], _unreadActions),
+      'bases': splice([
+        for (final base in bases) base.toMap()..remove('programId'),
+      ], _unreadBases),
     };
   }
 }
@@ -85,7 +95,11 @@ class ProgramHistoryChanges implements Model {
 
   final List<(int, Map)> _unread;
 
-  const new({required this.programs, required this.cursor, required this.hasMore}) : _unread = const [];
+  const new({
+    required this.programs,
+    required this.cursor,
+    required this.hasMore,
+  }) : _unread = const [];
 
   const new _read({
     required this.programs,
@@ -97,7 +111,10 @@ class ProgramHistoryChanges implements Model {
   /// A program this build can't read is set aside in [unread], as it arrived,
   /// and written back in place by [toMap].
   factory fromJson(Map json) {
-    final programs = readIndexed(json['programs'] as List, ProgramHistoryOf.fromJson);
+    final programs = readIndexed(
+      json['programs'] as List,
+      ProgramHistoryOf.fromJson,
+    );
     return ._read(
       programs: programs.items,
       cursor: json['cursor'] as String?,
@@ -115,7 +132,9 @@ class ProgramHistoryChanges implements Model {
   @override
   Map<String, dynamic> toMap() {
     return {
-      'programs': splice([for (final program in programs) program.toMap()], _unread),
+      'programs': splice([
+        for (final program in programs) program.toMap(),
+      ], _unread),
       'cursor': ?cursor,
       'hasMore': hasMore,
     };

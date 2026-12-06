@@ -85,7 +85,11 @@ abstract interface class Template
   /// [WorkoutExercise] objects themselves are shared with the original.
   Template copyWith({required TemplateFolder? folder});
 
-  factory empty({required String id, required int order, TemplateFolder? folder}) {
+  factory empty({
+    required String id,
+    required int order,
+    TemplateFolder? folder,
+  }) {
     return _Template(
       exercises: [],
       id: id,
@@ -123,7 +127,12 @@ abstract interface class Template
     );
   }
 
-  factory fromWorkout(String id, Workout workout, int order, {TemplateFolder? folder}) {
+  factory fromWorkout(
+    String id,
+    Workout workout,
+    int order, {
+    TemplateFolder? folder,
+  }) {
     return _Template(
       exercises: workout.toList(),
       id: id,
@@ -171,7 +180,9 @@ abstract interface class Template
   }
 }
 
-({List<WorkoutExercise> items, List<(int, Map)> unread}) _exercises(Object? value) {
+({List<WorkoutExercise> items, List<(int, Map)> unread}) _exercises(
+  Object? value,
+) {
   return readIndexed(value, (each) => WorkoutExercise.fromJson(each));
 }
 
@@ -300,7 +311,12 @@ class _Template with Iterable<WorkoutExercise>, HasUuid implements Template {
       }
     }
 
-    return Workout.fromExercises(exercises, name: name, templateId: id, programId: programId);
+    return Workout.fromExercises(
+      exercises,
+      name: name,
+      templateId: id,
+      programId: programId,
+    );
   }
 
   @override
@@ -316,7 +332,9 @@ class _Template with Iterable<WorkoutExercise>, HasUuid implements Template {
       'programId': ?programId,
       'joined': ?joined?.toUtc().toIso8601String(),
       'note': ?note,
-      'exercises': splice([for (final exercise in this) exercise.toMap()], _unread),
+      'exercises': splice([
+        for (final exercise in this) exercise.toMap(),
+      ], _unread),
     };
   }
 
@@ -326,11 +344,7 @@ class _Template with Iterable<WorkoutExercise>, HasUuid implements Template {
   /// an app-side migration breaks writes at runtime, not at compile time.
   @override
   Map<String, dynamic> toRow() {
-    return {
-      'id': id,
-      'name': name,
-      'order_in_parent': order,
-    };
+    return {'id': id, 'name': name, 'order_in_parent': order};
   }
 
   @override

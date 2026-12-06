@@ -38,7 +38,9 @@ final class TargetRange implements Model {
   /// build doesn't know is a shape it predates, so it is an [ArgumentError] here
   /// and [SetTarget.fromJson] carries it as it arrived.
   factory fromJson(Map json) {
-    if (json.keys.any((key) => key != 'min' && key != 'max' && key != 'amrap')) {
+    if (json.keys.any(
+      (key) => key != 'min' && key != 'max' && key != 'amrap',
+    )) {
       throw ArgumentError.value(json, 'target', 'unknown range shape');
     }
     final amrap = switch (json['amrap']) {
@@ -47,14 +49,22 @@ final class TargetRange implements Model {
       _ => throw ArgumentError.value(json, 'target', 'unknown range shape'),
     };
     return switch (json) {
-      {'min': final num min, 'max': final num max} => TargetRange(min: min, max: max, amrap: amrap),
+      {'min': final num min, 'max': final num max} => TargetRange(
+        min: min,
+        max: max,
+        amrap: amrap,
+      ),
       {'min': final num min} when json['max'] == null => TargetRange(min: min),
       _ => throw ArgumentError.value(json, 'target', 'unknown range shape'),
     };
   }
 
   @override
-  Map<String, dynamic> toMap() => {'min': min, 'max': ?max, if (amrap && max != null) 'amrap': true};
+  Map<String, dynamic> toMap() => {
+    'min': min,
+    'max': ?max,
+    if (amrap && max != null) 'amrap': true,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -136,8 +146,15 @@ abstract interface class SetTarget implements Model {
     String? of,
     String? ofSlot,
     bool supplemental = false,
-  }) =>
-      _SetTarget(Map.of(ranges), const {}, share: share, rir: rir, of: of, ofSlot: ofSlot, supplemental: supplemental);
+  }) => _SetTarget(
+    Map.of(ranges),
+    const {},
+    share: share,
+    rir: rir,
+    of: of,
+    ofSlot: ofSlot,
+    supplemental: supplemental,
+  );
 
   factory fromJson(Map json) {
     final ranges = <TargetMeasure, TargetRange>{};
@@ -180,7 +197,15 @@ abstract interface class SetTarget implements Model {
         unread['$key'] = value;
       }
     }
-    return _SetTarget(ranges, unread, share: share, rir: rir, of: of, ofSlot: ofSlot, supplemental: supplemental);
+    return _SetTarget(
+      ranges,
+      unread,
+      share: share,
+      rir: rir,
+      of: of,
+      ofSlot: ofSlot,
+      supplemental: supplemental,
+    );
   }
 }
 
@@ -202,7 +227,15 @@ class _SetTarget implements SetTarget {
   @override
   final bool supplemental;
 
-  const new(this.ranges, this._unread, {this.share, this.rir, this.of, this.ofSlot, this.supplemental = false});
+  const new(
+    this.ranges,
+    this._unread, {
+    this.share,
+    this.rir,
+    this.of,
+    this.ofSlot,
+    this.supplemental = false,
+  });
 
   @override
   bool get isEmpty =>

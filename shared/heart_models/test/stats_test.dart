@@ -5,9 +5,21 @@ void main() {
   group('WorkoutAggregation.workoutCount', () {
     test('counts workouts, not weeks', () {
       final agg = WorkoutAggregation.fromRows([
-        {'id': 'w-1', 'name': 'Push', 'start': DateTime(2026, 8, 3, 9).toUtc().toIso8601String()},
-        {'id': 'w-2', 'name': 'Pull', 'start': DateTime(2026, 8, 5, 9).toUtc().toIso8601String()},
-        {'id': 'w-3', 'name': 'Legs', 'start': DateTime(2026, 8, 12, 9).toUtc().toIso8601String()},
+        {
+          'id': 'w-1',
+          'name': 'Push',
+          'start': DateTime(2026, 8, 3, 9).toUtc().toIso8601String(),
+        },
+        {
+          'id': 'w-2',
+          'name': 'Pull',
+          'start': DateTime(2026, 8, 5, 9).toUtc().toIso8601String(),
+        },
+        {
+          'id': 'w-3',
+          'name': 'Legs',
+          'start': DateTime(2026, 8, 12, 9).toUtc().toIso8601String(),
+        },
       ]);
 
       expect(agg.workoutCount, 3);
@@ -20,38 +32,32 @@ void main() {
     });
   });
 
-  group(
-    'WorkoutSummary Tests',
-    () {
-      late String id;
-      late String? name;
+  group('WorkoutSummary Tests', () {
+    late String id;
+    late String? name;
 
-      setUp(() {
-        id = 'test-id-123';
-        name = 'Morning Workout';
-      });
+    setUp(() {
+      id = 'test-id-123';
+      name = 'Morning Workout';
+    });
 
-      test(
-        'WorkoutSummary is initialized with required id and optional name',
-        () {
-          final summary = WorkoutSummary(id: id, name: name);
+    test(
+      'WorkoutSummary is initialized with required id and optional name',
+      () {
+        final summary = WorkoutSummary(id: id, name: name);
 
-          expect(summary.id, equals(id));
-          expect(summary.name, equals(name));
-        },
-      );
+        expect(summary.id, equals(id));
+        expect(summary.name, equals(name));
+      },
+    );
 
-      test(
-        'WorkoutSummary handles null name',
-        () {
-          final summary = WorkoutSummary(id: id, name: null);
+    test('WorkoutSummary handles null name', () {
+      final summary = WorkoutSummary(id: id, name: null);
 
-          expect(summary.id, equals(id));
-          expect(summary.name, isNull);
-        },
-      );
-    },
-  );
+      expect(summary.id, equals(id));
+      expect(summary.name, isNull);
+    });
+  });
 
   group('WorkoutAggregation.fromRows bucketing', () {
     List<WeekSummary> nonEmptyWeeks(WorkoutAggregation agg) => agg.where((week) => week.isNotEmpty).toList();
@@ -69,12 +75,24 @@ void main() {
       final localWeekMonday = DateTime(2026, 8, 3, 12);
 
       final agg = WorkoutAggregation.fromRows([
-        {'id': 'w-sun', 'name': 'Sunday', 'start': localSundayNight.toUtc().toIso8601String()},
-        {'id': 'w-mon', 'name': 'Monday', 'start': localWeekMonday.toUtc().toIso8601String()},
+        {
+          'id': 'w-sun',
+          'name': 'Sunday',
+          'start': localSundayNight.toUtc().toIso8601String(),
+        },
+        {
+          'id': 'w-mon',
+          'name': 'Monday',
+          'start': localWeekMonday.toUtc().toIso8601String(),
+        },
       ]);
 
       final weeks = nonEmptyWeeks(agg);
-      expect(weeks, hasLength(1), reason: 'both sessions fall in one local week');
+      expect(
+        weeks,
+        hasLength(1),
+        reason: 'both sessions fall in one local week',
+      );
       expect(weeks.single, hasLength(2));
     });
 
@@ -99,8 +117,16 @@ void main() {
     final saturday = DateTime(2026, 8, 8, 10);
     final sunday = DateTime(2026, 8, 9, 10);
     final rows = [
-      {'id': 'sat', 'name': 'Saturday', 'start': saturday.toUtc().toIso8601String()},
-      {'id': 'sun', 'name': 'Sunday', 'start': sunday.toUtc().toIso8601String()},
+      {
+        'id': 'sat',
+        'name': 'Saturday',
+        'start': saturday.toUtc().toIso8601String(),
+      },
+      {
+        'id': 'sun',
+        'name': 'Sunday',
+        'start': sunday.toUtc().toIso8601String(),
+      },
     ];
 
     List<WeekSummary> nonEmptyWeeks(WorkoutAggregation agg) => agg.where((week) => week.isNotEmpty).toList();
@@ -110,24 +136,48 @@ void main() {
 
       expect(weeks.single.startDate, DateTime(2026, 8, 3));
       expect(weeks.single.weekId, getMonday(sunday).toIso8601String());
-      expect(WorkoutAggregation.fromRows(rows, firstWeekday: DateTime.monday).map((w) => w.weekId), [
-        for (final week in WorkoutAggregation.fromRows(rows)) week.weekId,
-      ]);
+      expect(
+        WorkoutAggregation.fromRows(
+          rows,
+          firstWeekday: DateTime.monday,
+        ).map((w) => w.weekId),
+        [for (final week in WorkoutAggregation.fromRows(rows)) week.weekId],
+      );
     });
 
     test('fromRows buckets by the day supplied', () {
-      final weeks = nonEmptyWeeks(WorkoutAggregation.fromRows(rows, firstWeekday: DateTime.sunday));
+      final weeks = nonEmptyWeeks(
+        WorkoutAggregation.fromRows(rows, firstWeekday: DateTime.sunday),
+      );
 
-      expect(weeks.map((w) => w.startDate), [DateTime(2026, 8, 2), DateTime(2026, 8, 9)]);
+      expect(weeks.map((w) => w.startDate), [
+        DateTime(2026, 8, 2),
+        DateTime(2026, 8, 9),
+      ]);
       expect(weeks.map((w) => w.single.id), ['sat', 'sun']);
     });
 
     test('every week, filled ones included, starts on that day', () {
-      final later = {'id': 'thu', 'name': 'Thursday', 'start': DateTime(2026, 8, 27, 10).toUtc().toIso8601String()};
-      for (final firstWeekday in [DateTime.sunday, DateTime.saturday, DateTime.wednesday]) {
-        final weeks = WorkoutAggregation.fromRows([...rows, later], firstWeekday: firstWeekday);
+      final later = {
+        'id': 'thu',
+        'name': 'Thursday',
+        'start': DateTime(2026, 8, 27, 10).toUtc().toIso8601String(),
+      };
+      for (final firstWeekday in [
+        DateTime.sunday,
+        DateTime.saturday,
+        DateTime.wednesday,
+      ]) {
+        final weeks = WorkoutAggregation.fromRows([
+          ...rows,
+          later,
+        ], firstWeekday: firstWeekday);
         expect(weeks.length, greaterThan(3), reason: 'weekday $firstWeekday');
-        expect(weeks.every((w) => w.startDate.weekday == firstWeekday), isTrue, reason: 'weekday $firstWeekday');
+        expect(
+          weeks.every((w) => w.startDate.weekday == firstWeekday),
+          isTrue,
+          reason: 'weekday $firstWeekday',
+        );
       }
     });
 
@@ -164,26 +214,59 @@ void main() {
       for (final (i, start) in starts.indexed) {'id': '$i', 'name': '$i', 'start': start.toUtc().toIso8601String()},
     ];
 
-    for (final firstWeekday in [DateTime.monday, DateTime.sunday, DateTime.wednesday]) {
-      test('weeks on weekday $firstWeekday are whole calendar weeks holding every workout', () {
-        final weeks = WorkoutAggregation.fromRows(rows, firstWeekday: firstWeekday).toList();
+    for (final firstWeekday in [
+      DateTime.monday,
+      DateTime.sunday,
+      DateTime.wednesday,
+    ]) {
+      test(
+        'weeks on weekday $firstWeekday are whole calendar weeks holding every workout',
+        () {
+          final weeks = WorkoutAggregation.fromRows(
+            rows,
+            firstWeekday: firstWeekday,
+          ).toList();
 
-        expect(weeks.map((w) => w.weekId).toSet(), hasLength(weeks.length));
-        for (final week in weeks) {
-          expect(week.startDate, DateTime(week.startDate.year, week.startDate.month, week.startDate.day));
-          expect(week.startDate.weekday, firstWeekday, reason: week.weekId);
-        }
-        for (var i = 1; i < weeks.length; i++) {
-          final previous = weeks[i - 1].startDate;
-          expect(weeks[i].startDate, DateTime(previous.year, previous.month, previous.day + 7));
-        }
-        for (final (i, start) in starts.indexed) {
-          final week = weeks.singleWhere((w) => w.any((workout) => workout.id == '$i'));
-          final end = DateTime(week.startDate.year, week.startDate.month, week.startDate.day + 7);
-          expect(!start.isBefore(week.startDate) && start.isBefore(end), isTrue, reason: '$start in ${week.weekId}');
-        }
-        expect(weeks.fold(0, (total, week) => total + week.length), starts.length);
-      });
+          expect(weeks.map((w) => w.weekId).toSet(), hasLength(weeks.length));
+          for (final week in weeks) {
+            expect(
+              week.startDate,
+              DateTime(
+                week.startDate.year,
+                week.startDate.month,
+                week.startDate.day,
+              ),
+            );
+            expect(week.startDate.weekday, firstWeekday, reason: week.weekId);
+          }
+          for (var i = 1; i < weeks.length; i++) {
+            final previous = weeks[i - 1].startDate;
+            expect(
+              weeks[i].startDate,
+              DateTime(previous.year, previous.month, previous.day + 7),
+            );
+          }
+          for (final (i, start) in starts.indexed) {
+            final week = weeks.singleWhere(
+              (w) => w.any((workout) => workout.id == '$i'),
+            );
+            final end = DateTime(
+              week.startDate.year,
+              week.startDate.month,
+              week.startDate.day + 7,
+            );
+            expect(
+              !start.isBefore(week.startDate) && start.isBefore(end),
+              isTrue,
+              reason: '$start in ${week.weekId}',
+            );
+          }
+          expect(
+            weeks.fold(0, (total, week) => total + week.length),
+            starts.length,
+          );
+        },
+      );
     }
   });
 }

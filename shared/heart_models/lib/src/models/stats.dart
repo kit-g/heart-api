@@ -65,10 +65,7 @@ class _WorkoutSummary implements WorkoutSummary {
   @override
   final String? name;
 
-  const new({
-    required this.id,
-    required this.name,
-  });
+  const new({required this.id, required this.name});
 
   @override
   Map<String, dynamic> toMap() {
@@ -82,10 +79,7 @@ class _WeekSummary with Iterable<WorkoutSummary> implements WeekSummary {
   @override
   final Iterable<WorkoutSummary> workouts;
 
-  const new({
-    required this.weekId,
-    required this.workouts,
-  });
+  const new({required this.weekId, required this.workouts});
 
   factory empty({required String weekId}) {
     return _WeekSummary(weekId: weekId, workouts: const []);
@@ -128,22 +122,18 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
     return const _WorkoutAggregation(weeks: []);
   }
 
-  factory fromJson(Map<String, dynamic> json, {int firstWeekday = DateTime.monday}) {
-    final parsed = json.entries.map(
-      (week) {
-        return _WeekSummary(
-          weekId: week.key,
-          workouts: (week.value as Map).entries.map(
-            (summary) {
-              return _WorkoutSummary(
-                id: summary.key,
-                name: summary.value,
-              );
-            },
-          ),
-        );
-      },
-    ).toList()..sort();
+  factory fromJson(
+    Map<String, dynamic> json, {
+    int firstWeekday = DateTime.monday,
+  }) {
+    final parsed = json.entries.map((week) {
+      return _WeekSummary(
+        weekId: week.key,
+        workouts: (week.value as Map).entries.map((summary) {
+          return _WorkoutSummary(id: summary.key, name: summary.value);
+        }),
+      );
+    }).toList()..sort();
 
     // Anchor the trailing window to the local "now" so the current week turns over
     // at local midnight, not at UTC midnight (which shows an empty week early).
@@ -155,7 +145,9 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
 
     // a stored key is a local date, maybe bucketed on another first day; its
     // week start keeps the grid local, like currentWeekStart, and on that day
-    final earliestParsedWeekStart = parsed.first.startDate.weekStart(firstWeekday);
+    final earliestParsedWeekStart = parsed.first.startDate.weekStart(
+      firstWeekday,
+    );
     final limit = currentWeekStart.plusDays(-7 * 7);
     final earliestWeekStart = switch (earliestParsedWeekStart.isAfter(limit)) {
       true => limit,
@@ -168,14 +160,12 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
               currentWeekStart.weeksSince(earliestWeekStart) + 1,
               (index) => earliestWeekStart.plusDays(index * 7),
             )
-            .map(
-              (iteration) {
-                return parsed.firstWhere(
-                  (w) => w.startDate.isAtSameWeekAs(iteration, firstWeekday),
-                  orElse: () => _WeekSummary.empty(weekId: iteration.toIso8601String()),
-                );
-              },
-            )
+            .map((iteration) {
+              return parsed.firstWhere(
+                (w) => w.startDate.isAtSameWeekAs(iteration, firstWeekday),
+                orElse: () => _WeekSummary.empty(weekId: iteration.toIso8601String()),
+              );
+            })
             .toList()
             .reversed
             .toList()
@@ -184,7 +174,10 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
     return _WorkoutAggregation(weeks: completeWeeks);
   }
 
-  factory fromRows(List<Map<String, dynamic>> rows, {int firstWeekday = DateTime.monday}) {
+  factory fromRows(
+    List<Map<String, dynamic>> rows, {
+    int firstWeekday = DateTime.monday,
+  }) {
     final byWeek = <String, List<_WorkoutSummary>>{};
 
     for (final row in rows) {
@@ -193,24 +186,12 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
       // UTC is already Monday in UTC and would file into next week otherwise.
       final String weekId = start.toLocal().weekStart(firstWeekday).toIso8601String();
 
-      byWeek
-          .putIfAbsent(weekId, () => [])
-          .add(
-            _WorkoutSummary(
-              id: row['id'],
-              name: row['name'],
-            ),
-          );
+      byWeek.putIfAbsent(weekId, () => []).add(_WorkoutSummary(id: row['id'], name: row['name']));
     }
 
-    final parsed = byWeek.entries.map(
-      (entry) {
-        return _WeekSummary(
-          weekId: entry.key,
-          workouts: entry.value,
-        );
-      },
-    ).toList()..sort();
+    final parsed = byWeek.entries.map((entry) {
+      return _WeekSummary(weekId: entry.key, workouts: entry.value);
+    }).toList()..sort();
 
     if (parsed.isEmpty) {
       return _WorkoutAggregation.empty();
@@ -219,7 +200,9 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
     // Local "now" anchor + a local earliest, matching fromRows — the keys parsed
     // above were bucketed on the local calendar, so the fill window must be too.
     final currentWeekStart = DateTime.now().weekStart(firstWeekday);
-    final earliestParsedWeekStart = parsed.first.startDate.weekStart(firstWeekday);
+    final earliestParsedWeekStart = parsed.first.startDate.weekStart(
+      firstWeekday,
+    );
     final limit = currentWeekStart.plusDays(-7 * 7);
     final earliestWeekStart = earliestParsedWeekStart.isAfter(limit) ? limit : earliestParsedWeekStart;
 
@@ -243,29 +226,26 @@ class _WorkoutAggregation with Iterable<WeekSummary> implements WorkoutAggregati
   /// generates a bunch of randomly populated week summaries
   factory dummy({int limit = 8}) {
     final currentWeekStart = getMonday(DateTime.timestamp());
-    final earliestWeekStart = currentWeekStart.subtract(Duration(days: 7 * limit - 1));
+    final earliestWeekStart = currentWeekStart.subtract(
+      Duration(days: 7 * limit - 1),
+    );
 
     final weeks =
         Iterable.generate(
             currentWeekStart.difference(earliestWeekStart).inDays ~/ 7 + 1,
             (index) => earliestWeekStart.add(Duration(days: index * 7)),
-          ).map(
-            (iteration) {
-              return _WeekSummary(
-                weekId: iteration.toIso8601String(),
-                workouts: List.generate(
-                  // between 2 and 6
-                  2 + _random.nextInt(5),
-                  (_) {
-                    return _WorkoutSummary(
-                      id: uuidV7(),
-                      name: '',
-                    );
-                  },
-                ),
-              );
-            },
-          ).toList()
+          ).map((iteration) {
+            return _WeekSummary(
+              weekId: iteration.toIso8601String(),
+              workouts: List.generate(
+                // between 2 and 6
+                2 + _random.nextInt(5),
+                (_) {
+                  return _WorkoutSummary(id: uuidV7(), name: '');
+                },
+              ),
+            );
+          }).toList()
           ..sort();
     return _WorkoutAggregation(weeks: weeks);
   }
@@ -298,7 +278,10 @@ extension on DateTime {
   }
 
   bool isAtSameWeekAs(DateTime other, int firstWeekday) {
-    return _isTheSameDay(weekStart(firstWeekday), other.weekStart(firstWeekday));
+    return _isTheSameDay(
+      weekStart(firstWeekday),
+      other.weekStart(firstWeekday),
+    );
   }
 }
 

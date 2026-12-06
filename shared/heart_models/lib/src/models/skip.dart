@@ -21,7 +21,12 @@ abstract interface class Weather implements Model {
 
   bool get isEmpty;
 
-  factory({num? temperature, num? humidity, num? pressure, num? pressureTrend}) {
+  factory({
+    num? temperature,
+    num? humidity,
+    num? pressure,
+    num? pressureTrend,
+  }) {
     return _Weather(temperature, humidity, pressure, pressureTrend, const {});
   }
 
@@ -52,7 +57,13 @@ class _Weather implements Weather {
 
   final Map<String, Object?> _unread;
 
-  const new(this.temperature, this.humidity, this.pressure, this.pressureTrend, this._unread);
+  const new(
+    this.temperature,
+    this.humidity,
+    this.pressure,
+    this.pressureTrend,
+    this._unread,
+  );
 
   @override
   bool get isEmpty => toMap().isEmpty;
@@ -152,7 +163,14 @@ class _TrainingSkip implements TrainingSkip {
   @override
   final String? programId;
 
-  new({this.id, required this.at, this.reason, this.weather, this.templateId, this.programId});
+  new({
+    this.id,
+    required this.at,
+    this.reason,
+    this.weather,
+    this.templateId,
+    this.programId,
+  });
 
   @override
   Map<String, dynamic> toMap() {

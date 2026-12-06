@@ -7,8 +7,7 @@ enum DeviceKind {
   iphone('iphone'),
   ipad('ipad'),
   androidPhone('android_phone'),
-  androidTablet('android_tablet'),
-  ;
+  androidTablet('android_tablet');
 
   final String value;
 
@@ -311,7 +310,12 @@ class _QueuedItem implements QueuedItem {
 }
 
 /// A sealed item on its way to one device, as a device hands several over at once.
-typedef OutgoingItem = ({String id, String recipientDeviceId, String kind, String content});
+typedef OutgoingItem = ({
+  String id,
+  String recipientDeviceId,
+  String kind,
+  String content,
+});
 
 /// What became of one item handed over among several.
 class EnqueuedItem implements Model {
@@ -347,7 +351,11 @@ class EnqueuedItem implements Model {
   }
 
   @override
-  Map<String, dynamic> toMap() => {'id': id, 'queued': queued, 'code': ?refused};
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'queued': queued,
+    'code': ?refused,
+  };
 }
 
 /// What became of each item handed over at once, in the order they were given.

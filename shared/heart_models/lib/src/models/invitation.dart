@@ -137,7 +137,11 @@ class AcceptedInvitation implements Model {
 
   @override
   Map<String, dynamic> toMap() {
-    return {...connection.toMap(), 'programDelivered': ?delivery?.delivered, 'programId': ?delivery?.programId};
+    return {
+      ...connection.toMap(),
+      'programDelivered': ?delivery?.delivered,
+      'programId': ?delivery?.programId,
+    };
   }
 }
 
@@ -173,7 +177,11 @@ class _InvitationPreview implements InvitationPreview {
 
   @override
   Map<String, dynamic> toMap() {
-    return {'inviterName': ?inviterName, 'inviterAvatar': ?inviterAvatar, 'good': good};
+    return {
+      'inviterName': ?inviterName,
+      'inviterAvatar': ?inviterAvatar,
+      'good': good,
+    };
   }
 }
 
@@ -187,7 +195,12 @@ abstract interface class BlockedPerson implements Model {
 
   DateTime get since;
 
-  factory({required String id, String? name, String? avatar, required DateTime since}) = _BlockedPerson.new;
+  factory({
+    required String id,
+    String? name,
+    String? avatar,
+    required DateTime since,
+  }) = _BlockedPerson.new;
 
   factory fromRow(Map row) {
     return BlockedPerson(
@@ -222,6 +235,11 @@ class _BlockedPerson implements BlockedPerson {
 
   @override
   Map<String, dynamic> toMap() {
-    return {'id': id, 'name': ?name, 'avatar': ?avatar, 'since': since.toIso8601String()};
+    return {
+      'id': id,
+      'name': ?name,
+      'avatar': ?avatar,
+      'since': since.toIso8601String(),
+    };
   }
 }

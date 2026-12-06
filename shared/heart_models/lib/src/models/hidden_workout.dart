@@ -10,7 +10,10 @@ abstract interface class HiddenWorkout implements Model {
 
   factory fromRow(Map row) => HiddenWorkout(id: row['id'].toString(), at: row['hidden_at'] as DateTime);
 
-  factory fromJson(Map json) => HiddenWorkout(id: json['id'] as String, at: DateTime.parse(json['at'] as String));
+  factory fromJson(Map json) => HiddenWorkout(
+    id: json['id'] as String,
+    at: DateTime.parse(json['at'] as String),
+  );
 }
 
 class _HiddenWorkout implements HiddenWorkout {

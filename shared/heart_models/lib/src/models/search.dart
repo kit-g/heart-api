@@ -115,7 +115,10 @@ String searchNormalized(String s) {
     final char = String.fromCharCode(rune);
     folded.write(_folds[char] ?? char);
   }
-  return folded.toString().replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '');
+  return folded.toString().replaceAll(
+    RegExp(r'[^\p{L}\p{N}\s]', unicode: true),
+    '',
+  );
 }
 
 /// Single-character accent folds for the library's scripts (Latin, Cyrillic).

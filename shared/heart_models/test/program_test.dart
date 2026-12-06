@@ -44,7 +44,11 @@ void main() {
       expect(rule.misses, ShareOfMax.defaultMisses);
       expect(rule.week(1).last.amrap, isTrue);
       expect(rule.week(2).first.share, 0.7);
-      expect(rule.week(3).first.share, 0.65, reason: 'week 3 of a two-week wave is its first week again');
+      expect(
+        rule.week(3).first.share,
+        0.65,
+        reason: 'week 3 of a two-week wave is its first week again',
+      );
     });
 
     test('rejects an unknown kind and parameters out of range', () {
@@ -65,7 +69,11 @@ void main() {
           ],
         },
       ]) {
-        expect(() => GrowthRule.fromJson(json), throwsArgumentError, reason: '$json');
+        expect(
+          () => GrowthRule.fromJson(json),
+          throwsArgumentError,
+          reason: '$json',
+        );
       }
     });
   });
@@ -129,32 +137,49 @@ void main() {
       });
     });
 
-    test('a rule the user sets replaces an unread one for the same exercise', () {
-      final program = Program.fromJson({
-        'name': 'p',
-        'rules': {
-          'e2': {'kind': 'autoregulated'},
-        },
-      }).copyWith(rules: {'e2': const NoGrowth()});
-      expect(program.toMap()['rules'], {
-        'e2': {'kind': 'none'},
-      });
-    });
+    test(
+      'a rule the user sets replaces an unread one for the same exercise',
+      () {
+        final program = Program.fromJson({
+          'name': 'p',
+          'rules': {
+            'e2': {'kind': 'autoregulated'},
+          },
+        }).copyWith(rules: {'e2': const NoGrowth()});
+        expect(program.toMap()['rules'], {
+          'e2': {'kind': 'none'},
+        });
+      },
+    );
 
     test('leaves out what is not set', () {
-      expect(Program(name: 'Plain').toMap(), {'name': 'Plain', 'rules': {}, 'archived': false, 'sessions': []});
+      expect(Program(name: 'Plain').toMap(), {
+        'name': 'Plain',
+        'rules': {},
+        'archived': false,
+        'sessions': [],
+      });
     });
   });
 
   group('Template', () {
     test('carries its program and note on the wire and the row', () {
-      final template = Template.fromJson(const {'id': 't1', 'order': 0, 'programId': 'p1', 'note': 'heavy day'});
+      final template = Template.fromJson(const {
+        'id': 't1',
+        'order': 0,
+        'programId': 'p1',
+        'note': 'heavy day',
+      });
       expect(template.programId, 'p1');
       expect(template.note, 'heavy day');
       expect(template.toMap(), containsPair('programId', 'p1'));
       expect(template.copyWith(folder: null).programId, 'p1');
 
-      final row = Template.fromRow(const {'id': 't1', 'program_id': 'p1', 'note': 'heavy day'});
+      final row = Template.fromRow(const {
+        'id': 't1',
+        'program_id': 'p1',
+        'note': 'heavy day',
+      });
       expect(row.programId, 'p1');
       expect(row.note, 'heavy day');
     });
@@ -168,7 +193,13 @@ void main() {
 
   group('ProgramAction', () {
     test('round-trips the wire and the row', () {
-      final json = {'id': 'a1', 'programId': 'p1', 'kind': 'replay', 'week': 2, 'at': '2026-10-14T18:00:00.000Z'};
+      final json = {
+        'id': 'a1',
+        'programId': 'p1',
+        'kind': 'replay',
+        'week': 2,
+        'at': '2026-10-14T18:00:00.000Z',
+      };
       expect(ProgramAction.fromJson(json).toMap(), json);
 
       final row = ProgramAction.fromRow({
@@ -218,13 +249,26 @@ void main() {
 
   group('Program.without and joined (heart-api#227)', () {
     test('clears what copyWith cannot', () {
-      final program = Program(name: 'p', note: 'n', perWeek: 3, weeks: 12, constraint: 'avoid_high_axial_load');
+      final program = Program(
+        name: 'p',
+        note: 'n',
+        perWeek: 3,
+        weeks: 12,
+        constraint: 'avoid_high_axial_load',
+      );
       final open = program.without({.perWeek, .weeks});
       expect(open.perWeek, isNull);
       expect(open.weeks, isNull);
       expect(open.note, 'n');
-      expect(program.copyWith(perWeek: null).perWeek, 3, reason: 'copyWith still keeps on null');
-      expect(program.without(ProgramField.values.toSet()).toMap().keys, isNot(contains('note')));
+      expect(
+        program.copyWith(perWeek: null).perWeek,
+        3,
+        reason: 'copyWith still keeps on null',
+      );
+      expect(
+        program.without(ProgramField.values.toSet()).toMap().keys,
+        isNot(contains('note')),
+      );
     });
 
     test('joined round-trips the wire and reads a row', () {
@@ -236,7 +280,10 @@ void main() {
         'joined': {'t1': '2026-10-03T00:00:00.000Z'},
       };
       expect(Program.fromJson(json).toMap(), json);
-      final row = Program.fromRow({'name': 'p', 'joined': '{"t1": "2026-10-03T00:00:00+00:00"}'});
+      final row = Program.fromRow({
+        'name': 'p',
+        'joined': '{"t1": "2026-10-03T00:00:00+00:00"}',
+      });
       expect(row.joined['t1'], DateTime.utc(2026, 10, 3));
     });
   });

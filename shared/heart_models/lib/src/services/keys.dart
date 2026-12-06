@@ -31,7 +31,10 @@ abstract interface class KeyService {
   /// [ownerId]'s devices in use and, when [readerId] is [ownerId], those waiting for a
   /// place, the ones removed lately, the day each was last seen and its kind. Throws unless
   /// [readerId] shares keys with them.
-  Future<CryptoDevices> getDevices({required String readerId, required String ownerId});
+  Future<CryptoDevices> getDevices({
+    required String readerId,
+    required String ownerId,
+  });
 
   /// Stops using a device of the caller's: nothing more is sent to it, and what it
   /// vouched for is vouched for by nobody. [removedBy], a device of the caller's in
@@ -47,7 +50,11 @@ abstract interface class KeyService {
     required String signature,
   });
 
-  Future<void> replaceFallbackKey({required String userId, required String deviceId, required String key});
+  Future<void> replaceFallbackKey({
+    required String userId,
+    required String deviceId,
+    required String key,
+  });
 
   /// Adds single-use keys to a device of the caller's, and answers how many it
   /// holds. Throws if it would hold more than the limit.
@@ -57,12 +64,19 @@ abstract interface class KeyService {
     required Map<String, String> keys,
   });
 
-  Future<int> countOneTimeKeys({required String userId, required String deviceId});
+  Future<int> countOneTimeKeys({
+    required String userId,
+    required String deviceId,
+  });
 
   /// One single-use key from each of [ownerId]'s devices, or only from those of
   /// them [deviceIds] names, none handed out twice. A device with none left answers
   /// its fallback key. A named device that isn't theirs, or is removed, is left out.
-  Future<List<CryptoDevice>> claimKeys({required String claimerId, required String ownerId, List<String>? deviceIds});
+  Future<List<CryptoDevice>> claimKeys({
+    required String claimerId,
+    required String ownerId,
+    List<String>? deviceIds,
+  });
 
   /// Sends a sealed item to one device. `delivered` is `false` if this id had
   /// already arrived. `notify` names the account to wake: the recipient's, when this
@@ -89,10 +103,18 @@ abstract interface class KeyService {
   });
 
   /// What waits for a device of the caller's, oldest first.
-  Future<List<QueuedItem>> getQueue({required String userId, required String deviceId, int limit = 100});
+  Future<List<QueuedItem>> getQueue({
+    required String userId,
+    required String deviceId,
+    int limit = 100,
+  });
 
   /// Drops what a device has safely received.
-  Future<void> confirm({required String userId, required String deviceId, required List<String> ids});
+  Future<void> confirm({
+    required String userId,
+    required String deviceId,
+    required List<String> ids,
+  });
 
   /// The account's key backup, or null when it keeps none.
   Future<KeyBackup?> getKeyBackup({required String userId});
@@ -113,7 +135,10 @@ abstract interface class KeyService {
   /// Removes the account's key backup if it is the one named [revision]. Answers the
   /// revision of another that stands in its place, which is left alone, or null when
   /// the account keeps none now.
-  Future<String?> deleteKeyBackup({required String userId, required String revision});
+  Future<String?> deleteKeyBackup({
+    required String userId,
+    required String revision,
+  });
 
   /// Who to tell when [userId]'s devices change: everyone who shares keys with them.
   Future<List<String>> getKeyPeers({required String userId});

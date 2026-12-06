@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.73.0
+
+A program with fewer sessions than its times a week fills the week (heart-api#521).
+
+- Changed: `ProgramPosition.of` repeats a week's sessions in order up to `Program.perWeek` when
+  there are fewer: one session three times a week is a week of three, two are A, B, A, and every
+  week starts again from the first. The program week moved after each session had been done
+  once, so a one-session, three-a-week program of eight weeks was over after eight workouts.
+  Programs with as many sessions as `perWeek`, or more, or none, are unchanged.
+- `ProgramPosition.remaining` holds a session once for each time still to do this week, and
+  `done` a session once it is done as many times as the week holds it. A mark past that counts
+  for nothing, as a second one always did.
+- Added: `Program.sessionsIn(week)` (extension `ProgramWeeks`), the week's sessions as the fold
+  reads them, filled; `unfilledIn(week)` without the filling, and `fill`. A calendar that lists
+  the weeks ahead should take them from here to match.
+
 ## 2.72.1
 
 - Fixed: `Profile.fromJson` reads the name `toMap` writes (`name`) as well as the server's

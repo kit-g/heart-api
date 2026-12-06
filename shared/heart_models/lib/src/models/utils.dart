@@ -25,5 +25,9 @@ String sanitizeId(DateTime start) => start.toIso8601String().replaceAll('.', '_'
 /// getMonday(DateTime(2025, 1, 14, 9)); // 2025-01-13 00:00:00.000
 /// ```
 DateTime getMonday(DateTime date) {
-  return DateTime(date.year, date.month, date.day - (date.weekday - DateTime.monday));
+  return DateTime(
+    date.year,
+    date.month,
+    date.day - (date.weekday - DateTime.monday),
+  );
 }

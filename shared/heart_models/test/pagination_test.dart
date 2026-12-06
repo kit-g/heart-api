@@ -8,7 +8,10 @@ void main() {
     });
 
     test('round-trips its own wire form', () {
-      const original = OrderedCursor(order: 12, id: '0198a0b1-0000-7000-8000-000000000001');
+      const original = OrderedCursor(
+        order: 12,
+        id: '0198a0b1-0000-7000-8000-000000000001',
+      );
       final parsed = OrderedCursor.tryParse(original.toString())!;
 
       expect(parsed.order, original.order);

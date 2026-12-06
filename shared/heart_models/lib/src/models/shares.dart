@@ -142,7 +142,16 @@ class TemplateSetRequest {
   /// set's sides alone; [SetSides.both] clears a side.
   final SetSides? sides;
 
-  const new({this.id, this.weight, this.reps, this.duration, this.distance, this.setType, this.target, this.sides});
+  const new({
+    this.id,
+    this.weight,
+    this.reps,
+    this.duration,
+    this.distance,
+    this.setType,
+    this.target,
+    this.sides,
+  });
 
   /// Keys match what `_saveTemplate` reads out of the `@exercises` jsonb.
   Map<String, dynamic> toJson() {

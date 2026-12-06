@@ -14,14 +14,25 @@ abstract interface class InvitationService {
   });
 
   /// [inviterId]'s links, newest first, however they ended.
-  Future<Page<Invitation>> getInvitations({required String inviterId, String? cursor, int limit = 30});
+  Future<Page<Invitation>> getInvitations({
+    required String inviterId,
+    String? cursor,
+    int limit = 30,
+  });
 
   /// Withdraws a link. Withdrawing what isn't there or has already been answered
   /// is not an error.
-  Future<void> cancelInvitation({required String inviterId, required String invitationId});
+  Future<void> cancelInvitation({
+    required String inviterId,
+    required String invitationId,
+  });
 
   /// A new secret and a new expiry for a link nobody has accepted.
-  Future<Invitation> renewInvitation({required String inviterId, required String invitationId, required String token});
+  Future<Invitation> renewInvitation({
+    required String inviterId,
+    required String invitationId,
+    required String token,
+  });
 
   /// What a link says to anyone who opens it. `null` if there is no such link.
   Future<InvitationPreview?> previewInvitation({required String token});
@@ -39,13 +50,27 @@ abstract interface class InvitationService {
   });
 
   /// Says no. A person can still change their mind while the link is good.
-  Future<void> declineInvitation({required String userId, required String token, String? email, String? name});
+  Future<void> declineInvitation({
+    required String userId,
+    required String token,
+    String? email,
+    String? name,
+  });
 
   /// Says no and blocks the person who made the link.
-  Future<void> blockInviter({required String userId, required String token, String? email, String? name});
+  Future<void> blockInviter({
+    required String userId,
+    required String token,
+    String? email,
+    String? name,
+  });
 
   /// Who [userId] has blocked.
-  Future<Page<BlockedPerson>> getBlocks({required String userId, String? cursor, int limit = 30});
+  Future<Page<BlockedPerson>> getBlocks({
+    required String userId,
+    String? cursor,
+    int limit = 30,
+  });
 
   /// Lifts [userId]'s block on [blockedId], which ends a row it held at `blocked`.
   Future<void> liftBlock({required String userId, required String blockedId});

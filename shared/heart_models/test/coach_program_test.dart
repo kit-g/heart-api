@@ -25,7 +25,10 @@ void main() {
 
     test('CoachProgram round-trips, with a body and without', () {
       expectRoundTrip(CoachProgram.fromRow(row), CoachProgram.fromJson);
-      expectRoundTrip(CoachProgram.fromRow({...row, 'body': null}), CoachProgram.fromJson);
+      expectRoundTrip(
+        CoachProgram.fromRow({...row, 'body': null}),
+        CoachProgram.fromJson,
+      );
     });
 
     test('CoachProgram reads one program as the API sends it', () {
@@ -44,7 +47,10 @@ void main() {
       'library_version': 1,
     });
 
-    test('CoachProgramHolder round-trips', () => expectRoundTrip(holder, CoachProgramHolder.fromJson));
+    test(
+      'CoachProgramHolder round-trips',
+      () => expectRoundTrip(holder, CoachProgramHolder.fromJson),
+    );
 
     test('CoachProgramHolder says whether the coach gave the name, false when not said', () {
       expect(holder.studentNamedByYou, isFalse);
@@ -57,12 +63,20 @@ void main() {
         'named_by_you': true,
       });
       expect(named.studentNamedByYou, isTrue);
-      expect(CoachProgramHolder.fromJson(wire(named)).studentNamedByYou, isTrue);
+      expect(
+        CoachProgramHolder.fromJson(wire(named)).studentNamedByYou,
+        isTrue,
+      );
     });
 
     test('CoachProgramHolders round-trips and reads as the API sends it', () {
-      expectRoundTrip(CoachProgramHolders([holder]), CoachProgramHolders.fromJson);
-      final read = CoachProgramHolders.fromJson(wire(CoachProgramHolders([holder])));
+      expectRoundTrip(
+        CoachProgramHolders([holder]),
+        CoachProgramHolders.fromJson,
+      );
+      final read = CoachProgramHolders.fromJson(
+        wire(CoachProgramHolders([holder])),
+      );
       expect(read.holders.single.studentName, 'Sam');
       expect(read.holders.single.studentAvatar, isNull);
       expect(read.holders.single.version, 1);
@@ -70,11 +84,19 @@ void main() {
 
     test('ProgramDelivery round-trips', () {
       expectRoundTrip(
-        const ProgramDelivery(connectionId: connection, delivered: true, programId: program),
+        const ProgramDelivery(
+          connectionId: connection,
+          delivered: true,
+          programId: program,
+        ),
         ProgramDelivery.fromJson,
       );
       expectRoundTrip(
-        const ProgramDelivery(connectionId: connection, delivered: false, reason: 'program_limit'),
+        const ProgramDelivery(
+          connectionId: connection,
+          delivered: false,
+          reason: 'program_limit',
+        ),
         ProgramDelivery.fromJson,
       );
     });
@@ -83,8 +105,16 @@ void main() {
     // api/test/routes/coach_library_test.dart: one refused, one arrived
     test('ProgramDeliveries reads a send as the API answers it', () {
       final deliveries = const ProgramDeliveries([
-        ProgramDelivery(connectionId: connection, delivered: false, reason: 'not_coaching'),
-        ProgramDelivery(connectionId: session, delivered: true, programId: program),
+        ProgramDelivery(
+          connectionId: connection,
+          delivered: false,
+          reason: 'not_coaching',
+        ),
+        ProgramDelivery(
+          connectionId: session,
+          delivered: true,
+          programId: program,
+        ),
       ]);
       expectRoundTrip(deliveries, ProgramDeliveries.fromJson);
       final read = ProgramDeliveries.fromJson(wire(deliveries));

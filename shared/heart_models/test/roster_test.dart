@@ -31,15 +31,27 @@ void main() {
     test('ClientSummary round-trips', () {
       expectRoundTrip(ClientSummary.fromRow(row), ClientSummary.fromJson);
       expectRoundTrip(
-        ClientSummary(connectionId: connection, studentId: 's2', status: 'active'),
+        ClientSummary(
+          connectionId: connection,
+          studentId: 's2',
+          status: 'active',
+        ),
         ClientSummary.fromJson,
       );
     });
 
     test("ClientSummary says whether the client shares with the coach's assistant, false when not said", () {
       expect(ClientSummary.fromRow(row).assistant, isTrue);
-      expect(ClientSummary.fromJson(wire(ClientSummary.fromRow(row))).assistant, isTrue);
-      expect(ClientSummary.fromJson({...wire(ClientSummary.fromRow(row))}..remove('assistant')).assistant, isFalse);
+      expect(
+        ClientSummary.fromJson(wire(ClientSummary.fromRow(row))).assistant,
+        isTrue,
+      );
+      expect(
+        ClientSummary.fromJson(
+          {...wire(ClientSummary.fromRow(row))}..remove('assistant'),
+        ).assistant,
+        isFalse,
+      );
     });
 
     test('ClientSummary reads a roster page as the API sends it, a reason it does not know too', () {
@@ -52,7 +64,13 @@ void main() {
             }),
           ),
           // `GET /coach/clients` in api/test/routes/roster_test.dart
-          wire(ClientSummary(connectionId: session, studentId: 's2', status: 'active')),
+          wire(
+            ClientSummary(
+              connectionId: session,
+              studentId: 's2',
+              status: 'active',
+            ),
+          ),
         ],
       };
       final read = readEach(page['clients']!, ClientSummary.fromJson);
@@ -74,7 +92,10 @@ void main() {
       'title': 'Push day',
     }, cursor: 'opaque');
 
-    test('CoachFeedItem round-trips', () => expectRoundTrip(item, CoachFeedItem.fromJson));
+    test(
+      'CoachFeedItem round-trips',
+      () => expectRoundTrip(item, CoachFeedItem.fromJson),
+    );
 
     test('which copies changed, read from a row and round-tripped, and one this build can\'t read left out', () {
       final changed = ClientSummary.fromRow({
@@ -98,8 +119,13 @@ void main() {
           {'programId': 'p3', 'changedAt': '2026-01-04T00:00:00.000Z'},
         ],
       };
-      expect(ClientSummary.fromJson(odd).changedPrograms, [ChangedProgram('p3', DateTime.utc(2026, 1, 4))]);
-      expect(ClientSummary.fromJson({...wire(changed)}..remove('changedPrograms')).changedPrograms, isEmpty);
+      expect(ClientSummary.fromJson(odd).changedPrograms, [
+        ChangedProgram('p3', DateTime.utc(2026, 1, 4)),
+      ]);
+      expect(
+        ClientSummary.fromJson({...wire(changed)}..remove('changedPrograms')).changedPrograms,
+        isEmpty,
+      );
     });
 
     test('a name the coach gave says so, in the roster and the feed, false when not said', () {
@@ -107,7 +133,10 @@ void main() {
       expect(summary.namedByYou, isTrue);
       expectRoundTrip(summary, ClientSummary.fromJson);
       expect(ClientSummary.fromRow(row).namedByYou, isFalse);
-      expect(ClientSummary.fromJson({...wire(summary)}..remove('namedByYou')).namedByYou, isFalse);
+      expect(
+        ClientSummary.fromJson({...wire(summary)}..remove('namedByYou')).namedByYou,
+        isFalse,
+      );
 
       final set = ClientSummary.fromRow({
         ...row,
@@ -120,7 +149,13 @@ void main() {
       final unsaid = {...wire(summary)}
         ..remove('nameSetByYou')
         ..remove('fallbackName');
-      expect((ClientSummary.fromJson(unsaid).nameSetByYou, ClientSummary.fromJson(unsaid).fallbackName), (false, null));
+      expect(
+        (
+          ClientSummary.fromJson(unsaid).nameSetByYou,
+          ClientSummary.fromJson(unsaid).fallbackName,
+        ),
+        (false, null),
+      );
 
       final named = CoachFeedItem.fromRow({
         'kind': 'skip',

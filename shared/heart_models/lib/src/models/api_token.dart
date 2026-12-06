@@ -30,7 +30,11 @@ enum ApiTokenExpiry {
     return switch (v) {
       'year' => year,
       'never' => never,
-      _ => throw ArgumentError.value(v, 'expiry', 'expiry is "year" or "never"'),
+      _ => throw ArgumentError.value(
+        v,
+        'expiry',
+        'expiry is "year" or "never"',
+      ),
     };
   }
 }

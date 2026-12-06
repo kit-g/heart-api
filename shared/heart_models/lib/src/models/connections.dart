@@ -324,7 +324,9 @@ class ConnectionListResponse with Iterable<Connection> implements Model {
   /// A connection this build can't read, such as one in a status it doesn't
   /// know, is left out.
   factory fromJson(Map json) {
-    return ConnectionListResponse(readIndexed(json['connections'], Connection.fromJson).items);
+    return ConnectionListResponse(
+      readIndexed(json['connections'], Connection.fromJson).items,
+    );
   }
 
   @override
@@ -332,9 +334,7 @@ class ConnectionListResponse with Iterable<Connection> implements Model {
 
   @override
   Map<String, dynamic> toMap() {
-    return {
-      'connections': map((c) => c.toMap()).toList(),
-    };
+    return {'connections': map((c) => c.toMap()).toList()};
   }
 }
 
@@ -363,7 +363,10 @@ abstract interface class ConnectionsService {
     required ConnectionDomain domain,
   });
 
-  Future<Iterable<Connection>> getConnections(String userId, {ConnectionRole? roleFilter});
+  Future<Iterable<Connection>> getConnections(
+    String userId, {
+    ConnectionRole? roleFilter,
+  });
 
   /// Throws if the transition is illegal for the current status, or legal but
   /// not [actorId]'s to make — accepting and declining belong to the person who
@@ -385,7 +388,10 @@ abstract interface class ConnectionsService {
 
   /// The connection [connectionId] as [actorId] sees it. Null if there is none, or
   /// [actorId] isn't on it.
-  Future<Connection?> getConnectionById({required String actorId, required String connectionId});
+  Future<Connection?> getConnectionById({
+    required String actorId,
+    required String connectionId,
+  });
 
   /// What the student of a coach connection has opened to their coach. Throws if
   /// [actorId] isn't that student.
@@ -404,7 +410,11 @@ abstract interface class ConnectionsService {
   /// connection ends. Null when the connection isn't [actorId]'s or was never
   /// accepted. Giving one throws unless [actorId] is its coach or its student, the
   /// one naming the other; either side may take one back.
-  Future<Connection?> nameOther({required String actorId, required String connectionId, String? name});
+  Future<Connection?> nameOther({
+    required String actorId,
+    required String connectionId,
+    String? name,
+  });
 
   /// True if there is any active connection between the two users in any
   /// direction or domain, and no block stands between them.

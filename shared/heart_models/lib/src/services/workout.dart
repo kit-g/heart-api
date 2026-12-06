@@ -3,7 +3,10 @@ import '../models/misc.dart';
 import '../models/workout.dart';
 
 abstract interface class GalleryService {
-  Future<ProgressGalleryResponse> getWorkoutGallery({String? cursor, String? userId});
+  Future<ProgressGalleryResponse> getWorkoutGallery({
+    String? cursor,
+    String? userId,
+  });
 }
 
 abstract interface class WorkoutService implements GalleryService {
@@ -35,7 +38,11 @@ abstract interface class WorkoutService implements GalleryService {
 
   Future<Iterable<Workout>?> getWorkoutHistory(String userId);
 
-  Future<void> updateWorkout({required String workoutId, String? name, Iterable<WorkoutImage>? images});
+  Future<void> updateWorkout({
+    required String workoutId,
+    String? name,
+    Iterable<WorkoutImage>? images,
+  });
 
   /// Persists the display order of a workout's exercises. [orderedIds] are
   /// [WorkoutExercise.id]s in the order they should be read back.
@@ -74,7 +81,12 @@ abstract interface class RemoteWorkoutService implements FileUploadService, Gall
   /// Partially updates a workout's [name], [start] and/or [end] via `PATCH`,
   /// returning the server's updated copy. At least one field must be provided,
   /// and [name] must be non-empty when given.
-  Future<Workout> patchWorkout(String workoutId, {DateTime? start, DateTime? end, String? name});
+  Future<Workout> patchWorkout(
+    String workoutId, {
+    DateTime? start,
+    DateTime? end,
+    String? name,
+  });
 
   Future<bool> deleteWorkout(String workoutId);
 

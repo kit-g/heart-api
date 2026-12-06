@@ -312,11 +312,7 @@ class _ExerciseSet implements ExerciseSet {
   @override
   double? distance;
 
-  new({
-    required this.id,
-    required this.exercise,
-    required this.start,
-  });
+  new({required this.id, required this.exercise, required this.start});
 
   @override
   Map<String, dynamic> toMap() {
@@ -452,7 +448,10 @@ class _ExerciseSet implements ExerciseSet {
   @override
   double? get volume {
     return switch (category) {
-      .weightedBodyWeight || .barbell || .dumbbell || .machine => switch ((weight, reps)) {
+      .weightedBodyWeight || .barbell || .dumbbell || .machine => switch ((
+        weight,
+        reps,
+      )) {
         (final double weight, final int reps) => weight * reps * multiplier,
         _ => null,
       },
@@ -509,7 +508,12 @@ class _ExerciseSet implements ExerciseSet {
   }
 
   @override
-  void setMeasurements({double? weight, int? reps, int? duration, double? distance}) {
+  void setMeasurements({
+    double? weight,
+    int? reps,
+    int? duration,
+    double? distance,
+  }) {
     switch (category) {
       case .weightedBodyWeight:
       case .assistedBodyWeight:

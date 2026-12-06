@@ -50,7 +50,12 @@ enum Category implements ExerciseFilter {
   String toString() => value;
 
   bool get _isWeightCategory {
-    return [weightedBodyWeight, machine, dumbbell, barbell].any((each) => each == this);
+    return [
+      weightedBodyWeight,
+      machine,
+      dumbbell,
+      barbell,
+    ].any((each) => each == this);
   }
 
   bool canSwitchTo(Category other) {
@@ -662,9 +667,7 @@ class _Health implements Health {
 
   @override
   Map<String, dynamic> toMap() {
-    return {
-      'activity': ?activity?.value,
-    };
+    return {'activity': ?activity?.value};
   }
 
   @override
@@ -722,19 +725,11 @@ class _MuscleTag implements MuscleTag {
   @override
   final double? share;
 
-  const new({
-    required this.ids,
-    required this.groups,
-    this.share,
-  });
+  const new({required this.ids, required this.groups, this.share});
 
   @override
   Map<String, dynamic> toMap() {
-    return {
-      'ids': ids,
-      'groups': groups,
-      'share': ?share,
-    };
+    return {'ids': ids, 'groups': groups, 'share': ?share};
   }
 
   @override
@@ -833,10 +828,7 @@ class _MuscleTagging implements MuscleTagging {
   @override
   final MuscleTag? secondary;
 
-  const new({
-    required this.primary,
-    required this.secondary,
-  });
+  const new({required this.primary, required this.secondary});
 
   @override
   Map<String, dynamic> toMap() {
@@ -1019,7 +1011,9 @@ abstract interface class Exercise implements Searchable, Model, Comparable<Exerc
   /// Whether every word of [query] is part of a word of the name or slug, the
   /// matcher search used before [match]. A hit here is a hit there.
   @override
-  @Deprecated('Use match: a non-null result is a hit, and SearchMatch.words is this test.')
+  @Deprecated(
+    'Use match: a non-null result is a hit, and SearchMatch.words is this test.',
+  )
   bool contains(String query);
 
   Exercise copyWith({
@@ -1105,7 +1099,11 @@ class _Exercise implements Exercise {
     return _Exercise(
       id: switch (json['id']) {
         final String id => id,
-        _ => throw ArgumentError.value(json, 'json', 'an exercise payload must carry its id'),
+        _ => throw ArgumentError.value(
+          json,
+          'json',
+          'an exercise payload must carry its id',
+        ),
       },
       key: json['key'],
       name: json['name'] ?? json['exercise'],
@@ -1113,16 +1111,32 @@ class _Exercise implements Exercise {
       target: Target.fromString(json['target']),
       asset: switch (json['asset']) {
         // comes from remote
-        Map asset && {'link': String link} => (link: link, width: asset['width'], height: asset['height']),
+        Map asset && {'link': String link} => (
+          link: link,
+          width: asset['width'],
+          height: asset['height'],
+        ),
         // comes from local SQLite
-        String link => (link: link, width: json['assetWidth'], height: json['assetHeight']) as Asset,
+        String link => (
+          link: link,
+          width: json['assetWidth'],
+          height: json['assetHeight'],
+        ) as Asset,
         _ => null,
       },
       thumbnail: switch (json['thumbnail']) {
         // comes from remote
-        Map thumb && {'link': String link} => (link: link, width: thumb['width'], height: thumb['height']),
+        Map thumb && {'link': String link} => (
+          link: link,
+          width: thumb['width'],
+          height: thumb['height'],
+        ),
         // comes from local SQLite
-        String link => (link: link, width: json['thumbnailWidth'], height: json['thumbnailHeight']) as Asset,
+        String link => (
+          link: link,
+          width: json['thumbnailWidth'],
+          height: json['thumbnailHeight'],
+        ) as Asset,
         _ => null,
       },
       instructions: json['instructions'],
@@ -1219,7 +1233,9 @@ class _Exercise implements Exercise {
       ...?key?.split('-'),
     ].map((w) => w.trim());
 
-    return queryWords.every((queryWord) => words.any((word) => word.contains(queryWord)));
+    return queryWords.every(
+      (queryWord) => words.any((word) => word.contains(queryWord)),
+    );
   }
 
   @override
@@ -1245,7 +1261,12 @@ class _Exercise implements Exercise {
       final tier = switch (word) {
         _ when inNames(word) => SearchMatch.words,
         _ when aliasWords.any((each) => each.contains(word)) || standsFor(word) => SearchMatch.vocabulary,
-        _ when word.length >= 4 && [...names, ...aliasWords].any((each) => withinOneEdit(word, each)) =>
+        _
+            when word.length >= 4 &&
+                [
+                  ...names,
+                  ...aliasWords,
+                ].any((each) => withinOneEdit(word, each)) =>
           SearchMatch.typo,
         _ => null,
       };
@@ -1295,7 +1316,9 @@ class _Exercise implements Exercise {
       byDimension.putIfAbsent(filter.dimension, () => []).add(filter);
     }
 
-    return byDimension.values.every((dimension) => dimension.any((filter) => filter.matches(movement)));
+    return byDimension.values.every(
+      (dimension) => dimension.any((filter) => filter.matches(movement)),
+    );
   }
 
   @override
@@ -1369,6 +1392,9 @@ extension on String {
   /// Keeps letters (any script — display names are localized), numbers, and
   /// spaces.
   String normalized() {
-    return toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '');
+    return toLowerCase().replaceAll(
+      RegExp(r'[^\p{L}\p{N}\s]', unicode: true),
+      '',
+    );
   }
 }

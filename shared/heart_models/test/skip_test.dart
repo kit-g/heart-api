@@ -8,7 +8,12 @@ void main() {
         'id': 's1',
         'at': '2026-10-14T07:30:00.000Z',
         'reason': 'tired',
-        'weather': {'temperature': 4.5, 'humidity': 80, 'pressure': 1003, 'pressureTrend': -6},
+        'weather': {
+          'temperature': 4.5,
+          'humidity': 80,
+          'pressure': 1003,
+          'pressureTrend': -6,
+        },
         'templateId': 't1',
         'programId': 'p1',
       };
@@ -28,7 +33,9 @@ void main() {
     });
 
     test('a bare skip is just the moment', () {
-      expect(TrainingSkip(at: DateTime.utc(2026, 10, 14)).toMap(), {'at': '2026-10-14T00:00:00.000Z'});
+      expect(TrainingSkip(at: DateTime.utc(2026, 10, 14)).toMap(), {
+        'at': '2026-10-14T00:00:00.000Z',
+      });
     });
   });
 
@@ -40,7 +47,13 @@ void main() {
 
     test('empty when nothing was measured', () {
       expect(Weather().isEmpty, isTrue);
-      expect(TrainingSkip(at: DateTime.utc(2026), weather: Weather()).toMap().containsKey('weather'), isFalse);
+      expect(
+        TrainingSkip(
+          at: DateTime.utc(2026),
+          weather: Weather(),
+        ).toMap().containsKey('weather'),
+        isFalse,
+      );
     });
   });
 

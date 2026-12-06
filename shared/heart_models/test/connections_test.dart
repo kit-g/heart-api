@@ -7,7 +7,10 @@ void main() {
   group('ConnectionRole', () {
     test('fromString parses correctly', () {
       expect(ConnectionRole.fromString('COACH'), equals(ConnectionRole.coach));
-      expect(ConnectionRole.fromString('student'), equals(ConnectionRole.student));
+      expect(
+        ConnectionRole.fromString('student'),
+        equals(ConnectionRole.student),
+      );
       expect(ConnectionRole.fromString('PeEr'), equals(ConnectionRole.peer));
     });
 
@@ -27,10 +30,22 @@ void main() {
 
   group('ConnectionDomain', () {
     test('fromString parses correctly', () {
-      expect(ConnectionDomain.fromString('fitness'), equals(ConnectionDomain.fitness));
-      expect(ConnectionDomain.fromString('SWIMMING'), equals(ConnectionDomain.swimming));
-      expect(ConnectionDomain.fromString('RuNnInG'), equals(ConnectionDomain.running));
-      expect(ConnectionDomain.fromString('general'), equals(ConnectionDomain.general));
+      expect(
+        ConnectionDomain.fromString('fitness'),
+        equals(ConnectionDomain.fitness),
+      );
+      expect(
+        ConnectionDomain.fromString('SWIMMING'),
+        equals(ConnectionDomain.swimming),
+      );
+      expect(
+        ConnectionDomain.fromString('RuNnInG'),
+        equals(ConnectionDomain.running),
+      );
+      expect(
+        ConnectionDomain.fromString('general'),
+        equals(ConnectionDomain.general),
+      );
     });
 
     test('fromString throws on an unknown domain rather than defaulting', () {
@@ -40,9 +55,18 @@ void main() {
 
   group('ConnectionStatus', () {
     test('fromString parses correctly', () {
-      expect(ConnectionStatus.fromString('pending'), equals(ConnectionStatus.pending));
-      expect(ConnectionStatus.fromString('ACTIVE'), equals(ConnectionStatus.active));
-      expect(ConnectionStatus.fromString('blocked'), equals(ConnectionStatus.blocked));
+      expect(
+        ConnectionStatus.fromString('pending'),
+        equals(ConnectionStatus.pending),
+      );
+      expect(
+        ConnectionStatus.fromString('ACTIVE'),
+        equals(ConnectionStatus.active),
+      );
+      expect(
+        ConnectionStatus.fromString('blocked'),
+        equals(ConnectionStatus.blocked),
+      );
     });
 
     test('fromString throws on an unknown status rather than defaulting', () {
@@ -58,31 +82,68 @@ void main() {
         ConnectionStatus.severed,
         ConnectionStatus.blocked,
       ]) {
-        expect(other.isTheTargetsAlone, isFalse, reason: '${other.name} is either party\'s to make');
+        expect(
+          other.isTheTargetsAlone,
+          isFalse,
+          reason: '${other.name} is either party\'s to make',
+        );
       }
     });
 
     test('canTransitionTo enforces valid state changes', () {
       // Same state transition is blocked
-      expect(ConnectionStatus.active.canTransitionTo(ConnectionStatus.active), isFalse);
+      expect(
+        ConnectionStatus.active.canTransitionTo(ConnectionStatus.active),
+        isFalse,
+      );
 
       // Pending transitions
-      expect(ConnectionStatus.pending.canTransitionTo(ConnectionStatus.active), isTrue);
-      expect(ConnectionStatus.pending.canTransitionTo(ConnectionStatus.declined), isTrue);
-      expect(ConnectionStatus.pending.canTransitionTo(ConnectionStatus.severed), isFalse);
+      expect(
+        ConnectionStatus.pending.canTransitionTo(ConnectionStatus.active),
+        isTrue,
+      );
+      expect(
+        ConnectionStatus.pending.canTransitionTo(ConnectionStatus.declined),
+        isTrue,
+      );
+      expect(
+        ConnectionStatus.pending.canTransitionTo(ConnectionStatus.severed),
+        isFalse,
+      );
 
       // Active transitions
-      expect(ConnectionStatus.active.canTransitionTo(ConnectionStatus.paused), isTrue);
-      expect(ConnectionStatus.active.canTransitionTo(ConnectionStatus.severed), isTrue);
-      expect(ConnectionStatus.active.canTransitionTo(ConnectionStatus.pending), isFalse);
+      expect(
+        ConnectionStatus.active.canTransitionTo(ConnectionStatus.paused),
+        isTrue,
+      );
+      expect(
+        ConnectionStatus.active.canTransitionTo(ConnectionStatus.severed),
+        isTrue,
+      );
+      expect(
+        ConnectionStatus.active.canTransitionTo(ConnectionStatus.pending),
+        isFalse,
+      );
 
       // Paused transitions
-      expect(ConnectionStatus.paused.canTransitionTo(ConnectionStatus.active), isTrue);
-      expect(ConnectionStatus.paused.canTransitionTo(ConnectionStatus.severed), isTrue);
+      expect(
+        ConnectionStatus.paused.canTransitionTo(ConnectionStatus.active),
+        isTrue,
+      );
+      expect(
+        ConnectionStatus.paused.canTransitionTo(ConnectionStatus.severed),
+        isTrue,
+      );
 
       // Blocked transitions
-      expect(ConnectionStatus.blocked.canTransitionTo(ConnectionStatus.severed), isTrue);
-      expect(ConnectionStatus.blocked.canTransitionTo(ConnectionStatus.active), isFalse);
+      expect(
+        ConnectionStatus.blocked.canTransitionTo(ConnectionStatus.severed),
+        isTrue,
+      );
+      expect(
+        ConnectionStatus.blocked.canTransitionTo(ConnectionStatus.active),
+        isFalse,
+      );
     });
   });
 
@@ -175,9 +236,18 @@ void main() {
         'accepted_at': DateTime.utc(2026, 2),
         'shares': ['goals', 'a_later_share'],
       });
-      expect(connection.toMap(), containsPair('connectionId', '01900000-0000-7000-8000-000000000001'));
-      expect(connection.toMap(), containsPair('acceptedAt', '2026-02-01T00:00:00.000Z'));
-      expect(connection.shares, ['goals', 'a_later_share'], reason: 'a share this build does not know is kept');
+      expect(
+        connection.toMap(),
+        containsPair('connectionId', '01900000-0000-7000-8000-000000000001'),
+      );
+      expect(
+        connection.toMap(),
+        containsPair('acceptedAt', '2026-02-01T00:00:00.000Z'),
+      );
+      expect(connection.shares, [
+        'goals',
+        'a_later_share',
+      ], reason: 'a share this build does not know is kept');
     });
 
     test('says whether the reader gave the other person their name, false when not said', () {
@@ -193,7 +263,12 @@ void main() {
       expect(named.namedByYou, isTrue);
       expect(Connection.fromJson(named.toMap()).namedByYou, isTrue);
       expect(Connection.fromRow(row).namedByYou, isFalse);
-      expect(Connection.fromJson(Connection.fromRow(row).toMap()..remove('namedByYou')).namedByYou, isFalse);
+      expect(
+        Connection.fromJson(
+          Connection.fromRow(row).toMap()..remove('namedByYou'),
+        ).namedByYou,
+        isFalse,
+      );
     });
 
     test('says whether the reader set the name, and what taking it back returns to, absent when not said', () {
@@ -206,13 +281,29 @@ void main() {
         'username': 'Sam',
         'named_by_you': true,
       };
-      final set = Connection.fromRow({...row, 'name_set_by_you': true, 'fallback_name': 'Sam from the gym'});
+      final set = Connection.fromRow({
+        ...row,
+        'name_set_by_you': true,
+        'fallback_name': 'Sam from the gym',
+      });
       final read = Connection.fromJson(set.toMap());
-      expect((read.nameSetByYou, read.fallbackName), (true, 'Sam from the gym'));
+      expect(
+        (read.nameSetByYou, read.fallbackName),
+        (true, 'Sam from the gym'),
+      );
 
       final invited = Connection.fromRow(row).toMap();
-      expect(invited.containsKey('nameSetByYou') || invited.containsKey('fallbackName'), isFalse);
-      expect((Connection.fromJson(invited).nameSetByYou, Connection.fromJson(invited).fallbackName), (false, null));
+      expect(
+        invited.containsKey('nameSetByYou') || invited.containsKey('fallbackName'),
+        isFalse,
+      );
+      expect(
+        (
+          Connection.fromJson(invited).nameSetByYou,
+          Connection.fromJson(invited).fallbackName,
+        ),
+        (false, null),
+      );
     });
 
     test('says who the other person is, and reads one that does not', () {
@@ -241,7 +332,10 @@ void main() {
 
     test('ConnectionShare refuses an unknown value', () {
       expect(ConnectionShare.fromString('goals'), ConnectionShare.goals);
-      expect(ConnectionShare.fromString('assistant'), ConnectionShare.assistant);
+      expect(
+        ConnectionShare.fromString('assistant'),
+        ConnectionShare.assistant,
+      );
       expect(() => ConnectionShare.fromString('photos'), throwsArgumentError);
     });
   });
@@ -278,25 +372,31 @@ void main() {
 
     test('a preview says who is asking and whether the link is good', () {
       expect(InvitationPreview(good: false).toMap(), {'good': false});
-      expect(InvitationPreview.fromJson({'inviterName': 'Alex', 'good': true}).inviterName, 'Alex');
+      expect(
+        InvitationPreview.fromJson({'inviterName': 'Alex', 'good': true}).inviterName,
+        'Alex',
+      );
     });
   });
 
   group('keys', () {
-    test('a device round-trips, with a single-use key when it answers a claim', () {
-      final device = CryptoDevice.fromJson({
-        'id': 'd',
-        'userId': 'u',
-        'identityKey': 'i',
-        'signingKey': 's',
-        'fallbackKey': 'f',
-        'createdAt': '2026-01-01T00:00:00.000Z',
-        'oneTimeKeyId': 'k',
-        'oneTimeKey': 'v',
-      });
-      expect(device.toMap()['oneTimeKey'], 'v');
-      expect(device.toMap().containsKey('signature'), isFalse);
-    });
+    test(
+      'a device round-trips, with a single-use key when it answers a claim',
+      () {
+        final device = CryptoDevice.fromJson({
+          'id': 'd',
+          'userId': 'u',
+          'identityKey': 'i',
+          'signingKey': 's',
+          'fallbackKey': 'f',
+          'createdAt': '2026-01-01T00:00:00.000Z',
+          'oneTimeKeyId': 'k',
+          'oneTimeKey': 'v',
+        });
+        expect(device.toMap()['oneTimeKey'], 'v');
+        expect(device.toMap().containsKey('signature'), isFalse);
+      },
+    );
 
     test('a queued item round-trips', () {
       final item = QueuedItem(
@@ -327,7 +427,10 @@ void main() {
 
     test('Connection round-trips, as a list too', () {
       expectRoundTrip(accepted, Connection.fromJson);
-      expectRoundTrip(ConnectionListResponse([accepted]), ConnectionListResponse.fromJson);
+      expectRoundTrip(
+        ConnectionListResponse([accepted]),
+        ConnectionListResponse.fromJson,
+      );
     });
 
     test('Connection reads the API body, a share it does not know too', () {
@@ -337,15 +440,26 @@ void main() {
       });
       expect(
         (read.role, read.domain, read.status),
-        (ConnectionRole.coach, ConnectionDomain.fitness, ConnectionStatus.active),
+        (
+          ConnectionRole.coach,
+          ConnectionDomain.fitness,
+          ConnectionStatus.active,
+        ),
       );
       expect(read.acceptedAt, later);
       expect(read.shares, ['history', 'something_new']);
     });
 
     test('the upper-case words an earlier server wrote still read', () {
-      final read = Connection.fromJson({...wire(accepted), 'role': 'COACH', 'domain': 'FITNESS'});
-      expect((read.role, read.domain), (ConnectionRole.coach, ConnectionDomain.fitness));
+      final read = Connection.fromJson({
+        ...wire(accepted),
+        'role': 'COACH',
+        'domain': 'FITNESS',
+      });
+      expect(
+        (read.role, read.domain),
+        (ConnectionRole.coach, ConnectionDomain.fitness),
+      );
     });
 
     test('a connection in a status this build does not know leaves the rest of the list', () {

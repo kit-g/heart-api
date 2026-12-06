@@ -2,7 +2,12 @@ import 'package:heart_models/heart_models.dart';
 import 'package:heart_models/src/models/search.dart' show searchNormalized, withinOneEdit;
 import 'package:test/test.dart';
 
-Exercise _library(String key, String name, {List<String> aliases = const [], Map? muscles}) {
+Exercise _library(
+  String key,
+  String name, {
+  List<String> aliases = const [],
+  Map? muscles,
+}) {
   return Exercise.fromJson({
     'id': '018f2c9a-0000-7000-8000-${key.hashCode.toRadixString(16).padLeft(12, '0')}',
     'key': key,
@@ -34,9 +39,20 @@ final _glossary = SearchGlossary.fromJson({
 
 void main() {
   final bench = _library('bench-press-barbell', 'Bench Press (Barbell)');
-  final inclineDb = _library('incline-bench-press-dumbbell', 'Incline Bench Press (Dumbbell)');
-  final ohp = _library('overhead-press-barbell', 'Overhead Press (Barbell)', aliases: ['ohp', 'military press']);
-  final rdl = _library('romanian-deadlift-barbell', 'Romanian Deadlift (Barbell)', aliases: ['rdl']);
+  final inclineDb = _library(
+    'incline-bench-press-dumbbell',
+    'Incline Bench Press (Dumbbell)',
+  );
+  final ohp = _library(
+    'overhead-press-barbell',
+    'Overhead Press (Barbell)',
+    aliases: ['ohp', 'military press'],
+  );
+  final rdl = _library(
+    'romanian-deadlift-barbell',
+    'Romanian Deadlift (Barbell)',
+    aliases: ['rdl'],
+  );
   final pulldown = _library(
     'lat-pulldown-cable',
     'Lat Pulldown (Cable)',
@@ -90,8 +106,14 @@ void main() {
     });
 
     test('vocabulary: a word found only through the glossary', () {
-      expect(inclineDb.match('db incline press', glossary: _glossary), SearchMatch.vocabulary);
-      expect(pulldown.match('lats', glossary: _glossary), SearchMatch.vocabulary);
+      expect(
+        inclineDb.match('db incline press', glossary: _glossary),
+        SearchMatch.vocabulary,
+      );
+      expect(
+        pulldown.match('lats', glossary: _glossary),
+        SearchMatch.vocabulary,
+      );
     });
 
     test('typo: one edit on a word of four or more letters', () {
@@ -101,13 +123,29 @@ void main() {
     });
 
     test('the worst word decides the tier', () {
-      expect(inclineDb.match('db incline', glossary: _glossary), SearchMatch.vocabulary);
-      expect(inclineDb.match('db inclnie', glossary: _glossary), SearchMatch.typo);
+      expect(
+        inclineDb.match('db incline', glossary: _glossary),
+        SearchMatch.vocabulary,
+      );
+      expect(
+        inclineDb.match('db inclnie', glossary: _glossary),
+        SearchMatch.typo,
+      );
     });
 
     test('tiers rank best first', () {
-      final ranked = [SearchMatch.typo, SearchMatch.prefix, SearchMatch.vocabulary, SearchMatch.words]..sort();
-      expect(ranked, [SearchMatch.prefix, SearchMatch.words, SearchMatch.vocabulary, SearchMatch.typo]);
+      final ranked = [
+        SearchMatch.typo,
+        SearchMatch.prefix,
+        SearchMatch.vocabulary,
+        SearchMatch.words,
+      ]..sort();
+      expect(ranked, [
+        SearchMatch.prefix,
+        SearchMatch.words,
+        SearchMatch.vocabulary,
+        SearchMatch.typo,
+      ]);
     });
   });
 
@@ -149,11 +187,20 @@ void main() {
     });
 
     test('muscle groups and id prefixes both answer a muscle word', () {
-      expect(legCurl.match('hams', glossary: _glossary), SearchMatch.vocabulary);
+      expect(
+        legCurl.match('hams', glossary: _glossary),
+        SearchMatch.vocabulary,
+      );
     });
 
     test('glossary words are normalized on both sides', () {
-      expect(_library('curl-ez-bar', 'Curl (EZ-Bar)').match('ez', glossary: _glossary), SearchMatch.words);
+      expect(
+        _library(
+          'curl-ez-bar',
+          'Curl (EZ-Bar)',
+        ).match('ez', glossary: _glossary),
+        SearchMatch.words,
+      );
       expect(_glossary['ez'], isNotNull);
     });
 
@@ -164,7 +211,11 @@ void main() {
     });
 
     test('the English slug matches in every locale', () {
-      final es = _library('bench-press-dumbbell', 'Press de banca con mancuernas', aliases: ['press plano']);
+      final es = _library(
+        'bench-press-dumbbell',
+        'Press de banca con mancuernas',
+        aliases: ['press plano'],
+      );
       expect(es.match('bench dumbbell'), SearchMatch.words);
       expect(es.match('db bench', glossary: _glossary), SearchMatch.vocabulary);
       expect(es.match('plano'), SearchMatch.vocabulary);
@@ -177,15 +228,25 @@ void main() {
       expect(Exercise.fromJson(ohp.toMap()).aliases, ['ohp', 'military press']);
     });
 
-    test('absent, empty or malformed reads as none, and none is not written', () {
-      expect(bench.aliases, isEmpty);
-      expect(bench.toMap().containsKey('aliases'), isFalse);
-      final malformed = Exercise.fromJson({...bench.toMap(), 'aliases': 'ohp'});
-      expect(malformed.aliases, isEmpty);
-    });
+    test(
+      'absent, empty or malformed reads as none, and none is not written',
+      () {
+        expect(bench.aliases, isEmpty);
+        expect(bench.toMap().containsKey('aliases'), isFalse);
+        final malformed = Exercise.fromJson({
+          ...bench.toMap(),
+          'aliases': 'ohp',
+        });
+        expect(malformed.aliases, isEmpty);
+      },
+    );
 
     test('user-created exercises have none', () {
-      final custom = Exercise(name: 'My Press', category: .barbell, target: .chest);
+      final custom = Exercise(
+        name: 'My Press',
+        category: .barbell,
+        target: .chest,
+      );
       expect(custom.aliases, isEmpty);
     });
 
@@ -222,7 +283,10 @@ void main() {
 
   group('helpers', () {
     test('searchNormalized folds case, accents and symbols', () {
-      expect(searchNormalized('Développé-Couché (Haltères)'), 'developpecouche halteres');
+      expect(
+        searchNormalized('Développé-Couché (Haltères)'),
+        'developpecouche halteres',
+      );
       expect(searchNormalized('Жим лёжа'), 'жим лежа');
     });
 

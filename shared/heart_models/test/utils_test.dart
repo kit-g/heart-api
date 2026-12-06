@@ -6,7 +6,10 @@ void main() {
     test('Monday should return the same date', () {
       final date = DateTime.parse('2025-01-13'); // A Monday
       final result = getMonday(date);
-      expect(result.isAtSameMomentAs(date), isTrue); // The result should be the same Monday
+      expect(
+        result.isAtSameMomentAs(date),
+        isTrue,
+      ); // The result should be the same Monday
     });
 
     test('Tuesday should return the previous Monday', () {
@@ -58,19 +61,25 @@ void main() {
       expect(result.isAtSameMomentAs(expected), isTrue);
     });
 
-    test('Edge case: December 31st should return the last Monday of the year', () {
-      final date = DateTime.parse('2025-12-31'); // A Wednesday
-      final expected = DateTime.parse('2025-12-29'); // Previous Monday
-      final result = getMonday(date);
-      expect(result.isAtSameMomentAs(expected), isTrue);
-    });
+    test(
+      'Edge case: December 31st should return the last Monday of the year',
+      () {
+        final date = DateTime.parse('2025-12-31'); // A Wednesday
+        final expected = DateTime.parse('2025-12-29'); // Previous Monday
+        final result = getMonday(date);
+        expect(result.isAtSameMomentAs(expected), isTrue);
+      },
+    );
 
-    test('Edge case: Leap year February 29th should return the previous Monday', () {
-      final date = DateTime.parse('2024-02-29'); // Leap year date
-      final expected = DateTime.parse('2024-02-26'); // Previous Monday
-      final result = getMonday(date);
-      expect(result.isAtSameMomentAs(expected), isTrue);
-    });
+    test(
+      'Edge case: Leap year February 29th should return the previous Monday',
+      () {
+        final date = DateTime.parse('2024-02-29'); // Leap year date
+        final expected = DateTime.parse('2024-02-26'); // Previous Monday
+        final result = getMonday(date);
+        expect(result.isAtSameMomentAs(expected), isTrue);
+      },
+    );
 
     test('Edge case: Any date on the weekend (Saturday) should return the last Monday', () {
       final date = DateTime.parse('2025-01-17'); // Saturday
@@ -101,9 +110,11 @@ void main() {
           final monday = getMonday(date);
           expect(monday.weekday, DateTime.monday, reason: '$date');
           expect((monday.hour, monday.minute), (0, 0), reason: '$date');
-          final back = DateTime.utc(date.year, date.month, date.day).difference(
-            DateTime.utc(monday.year, monday.month, monday.day),
-          );
+          final back = DateTime.utc(
+            date.year,
+            date.month,
+            date.day,
+          ).difference(DateTime.utc(monday.year, monday.month, monday.day));
           expect(back.inDays, date.weekday - DateTime.monday, reason: '$date');
         }
       }

@@ -28,7 +28,11 @@ abstract interface class PushService {
   });
 
   /// Goes back to what the rest of the topic does, or to its default.
-  Future<void> clearPushPreference({required String userId, required String topic, String? connectionId});
+  Future<void> clearPushPreference({
+    required String userId,
+    required String topic,
+    String? connectionId,
+  });
 
   Future<PushAudience> getPushAudience({
     required String userId,
@@ -42,5 +46,7 @@ abstract interface class PushService {
 
   /// The digests owed to people for whom it's now [localHour], removed from what
   /// is owed. One person's evening comes from the device they last used.
-  Future<List<({String userId, String topic})>> claimDueDigests({required int localHour});
+  Future<List<({String userId, String topic})>> claimDueDigests({
+    required int localHour,
+  });
 }

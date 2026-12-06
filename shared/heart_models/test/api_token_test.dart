@@ -36,8 +36,16 @@ void main() {
     });
 
     test('omits what is absent', () {
-      final map = ApiToken(id: 'a', name: 'n', hint: 'abcd', createdAt: created).toMap();
-      expect(map.keys, unorderedEquals(['id', 'name', 'hint', 'scopes', 'createdAt']));
+      final map = ApiToken(
+        id: 'a',
+        name: 'n',
+        hint: 'abcd',
+        createdAt: created,
+      ).toMap();
+      expect(
+        map.keys,
+        unorderedEquals(['id', 'name', 'hint', 'scopes', 'createdAt']),
+      );
     });
 
     test('parses a database row', () {
@@ -57,10 +65,21 @@ void main() {
     });
 
     test('is active until revoked or expired', () {
-      final live = ApiToken(id: 'a', name: 'n', hint: 'abcd', createdAt: created);
+      final live = ApiToken(
+        id: 'a',
+        name: 'n',
+        hint: 'abcd',
+        createdAt: created,
+      );
       expect(live.isActive(created), isTrue);
 
-      final revoked = ApiToken(id: 'a', name: 'n', hint: 'abcd', createdAt: created, revokedAt: created);
+      final revoked = ApiToken(
+        id: 'a',
+        name: 'n',
+        hint: 'abcd',
+        createdAt: created,
+        revokedAt: created,
+      );
       expect(revoked.isActive(created), isFalse);
 
       final expiring = ApiToken(
@@ -93,7 +112,10 @@ void main() {
 
   group('enums', () {
     test('purpose parses wire values and rejects others', () {
-      expect(ApiTokenPurpose.fromString('aiAssistant'), ApiTokenPurpose.aiAssistant);
+      expect(
+        ApiTokenPurpose.fromString('aiAssistant'),
+        ApiTokenPurpose.aiAssistant,
+      );
       expect(() => ApiTokenPurpose.fromString('robot'), throwsArgumentError);
     });
 

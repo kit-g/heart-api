@@ -22,12 +22,19 @@ void main() {
     });
 
     test('a reason this build does not know still reads', () {
-      final anomaly = Anomaly.fromJson({...json, 'reason': 'duplicate_session'});
+      final anomaly = Anomaly.fromJson({
+        ...json,
+        'reason': 'duplicate_session',
+      });
       expect(anomaly.reason, 'duplicate_session');
     });
 
     test('a resolution reads with when it was made', () {
-      final anomaly = Anomaly.fromJson({...json, 'status': 'invalid', 'resolvedAt': '2026-10-18T09:00:00.000Z'});
+      final anomaly = Anomaly.fromJson({
+        ...json,
+        'status': 'invalid',
+        'resolvedAt': '2026-10-18T09:00:00.000Z',
+      });
       expect(anomaly.status, AnomalyStatus.invalid);
       expect(anomaly.resolvedAt, DateTime.utc(2026, 10, 18, 9));
     });

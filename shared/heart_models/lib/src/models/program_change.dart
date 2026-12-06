@@ -145,7 +145,9 @@ class ProgramChanges implements Model {
   const new(this.changes);
 
   /// A change this build can't read is left out.
-  factory fromJson(Map json) => ProgramChanges(readIndexed(json['changes'], ProgramChange.fromJson).items);
+  factory fromJson(Map json) => ProgramChanges(
+    readIndexed(json['changes'], ProgramChange.fromJson).items,
+  );
 
   @override
   Map<String, dynamic> toMap() => {
