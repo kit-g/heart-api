@@ -14,6 +14,7 @@ import 'package:mockito/mockito.dart';
 import 'package:relic/relic.dart';
 import 'package:test/test.dart';
 
+import '../helpers/app_harness.dart';
 import '../mocks.mocks.dart';
 import 'db_test_utility.dart';
 
@@ -44,6 +45,10 @@ void main() {
   final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
 
   setUpAll(() async {
+    // The app here is served once and closed in `tearDownAll`; without the
+    // idle one, that close is the isolate's last unsubscribe, still in
+    // flight when the runner collects coverage.
+    await AppHarness.keepReloadSubscribed();
     await h.setupDatabase();
     user = await h.seedProfile();
     clientId = 'https://client.example/${h.uid('meta')}';
