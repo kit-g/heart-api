@@ -109,4 +109,28 @@ void main() {
       );
     },
   );
+
+  group('Profile', () {
+    test('reads the name as the server sends it and as toMap writes it', () {
+      final sent = Profile.fromJson({'id': 'coach-1', 'username': 'Coach', 'avatar': 'a.png'});
+      expect(sent.name, 'Coach');
+
+      final again = Profile.fromJson(sent.toMap());
+      expect(again.id, 'coach-1');
+      expect(again.name, 'Coach');
+      expect(again.avatar, 'a.png');
+    });
+
+    test('a template rebuilt from its own map keeps who assigned it', () {
+      final template = Template.fromJson({
+        'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c6',
+        'name': 'Day A',
+        'order': 0,
+        'exercises': <Object>[],
+        'assignedBy': {'id': 'coach-1', 'username': 'Coach'},
+      });
+      final rebuilt = Template.fromJson(template.toMap());
+      expect(rebuilt.assignedBy?.name, 'Coach');
+    });
+  });
 }

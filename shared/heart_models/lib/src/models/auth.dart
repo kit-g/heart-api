@@ -17,10 +17,13 @@ abstract interface class Profile implements Model {
     String? avatar,
   }) = _Profile.new;
 
+  /// Reads a profile as the server sends it, the name under `username`, and
+  /// as [toMap] writes it, under `name`, so a profile survives
+  /// `fromJson(toMap())`.
   factory fromJson(Map json) {
     return _Profile(
       id: json['id'],
-      name: json['username'],
+      name: json['username'] ?? json['name'],
       avatar: json['avatar'],
     );
   }

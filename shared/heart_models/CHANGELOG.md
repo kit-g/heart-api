@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.72.1
+
+- Fixed: `Profile.fromJson` reads the name `toMap` writes (`name`) as well as the server's
+  (`username`), so a profile rebuilt through `fromJson(toMap())`, such as a template's
+  `assignedBy`, keeps its name (heart-api#531).
+
 ## 2.72.0
 
 How an exercise's weight counts, and which sides a set did (heart-api#445; the app's side is
