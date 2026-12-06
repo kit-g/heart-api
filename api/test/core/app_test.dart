@@ -11,6 +11,7 @@ import 'package:mockito/mockito.dart';
 import 'package:relic/relic.dart';
 import 'package:test/test.dart';
 
+import '../helpers/app_harness.dart';
 import '../mocks.mocks.dart';
 
 /// End-to-end tests that drive real HTTP requests through the fully-wired app
@@ -32,6 +33,10 @@ void main() {
     if (token == 'good') return User(id: 'u1', displayName: 'Sam');
     throw AuthenticationError();
   }
+
+  // This file starts and stops an app per test, and one test stops its app to
+  // start another: the pattern the guard is for.
+  setUpAll(AppHarness.keepReloadSubscribed);
 
   setUp(() async {
     db = MockDatabase();

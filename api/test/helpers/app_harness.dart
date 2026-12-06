@@ -51,6 +51,11 @@ class AppHarness {
   /// above zero: no harness start ever re-subscribes.
   static final _keepAlive = RelicApp().serve(port: 0);
 
+  /// The same guard for a test that serves an app of its own, not a harness:
+  /// call it in `setUpAll`. Each test file is an isolate with a subscription
+  /// of its own, so a file that never starts a harness has no idle app.
+  static Future<void> keepReloadSubscribed() => _keepAlive;
+
   /// A valid, correctly-signed Firebase token whose `sign_in_provider` is
   /// `anonymous` — exercises the 403 path without touching the network.
   static const anonymousToken = 'anonymous';
