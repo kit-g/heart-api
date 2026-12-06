@@ -111,14 +111,23 @@ void main() {
   );
 
   group('Profile', () {
-    test('reads the name as the server sends it and as toMap writes it', () {
-      final sent = Profile.fromJson({'id': 'coach-1', 'username': 'Coach', 'avatar': 'a.png'});
+    test('reads the name as the server sends it, as earlier builds stored it, and from a user', () {
+      final sent = Profile.fromJson({'id': 'coach-1', 'name': 'Coach', 'avatar': 'a.png'});
       expect(sent.name, 'Coach');
+      expect(Profile.fromJson({'id': 'coach-1', 'username': 'Stored'}).name, 'Stored');
+      expect(Profile.fromJson({'id': 'coach-1', 'name': 'Coach', 'username': 'Stored'}).name, 'Coach');
+      expect(Profile.fromJson(User(id: 'u1', displayName: 'Dana').toMap()).name, 'Dana');
 
       final again = Profile.fromJson(sent.toMap());
       expect(again.id, 'coach-1');
       expect(again.name, 'Coach');
       expect(again.avatar, 'a.png');
+    });
+
+    test('writes the name where earlier builds read it too', () {
+      final map = Profile(id: 'coach-1', name: 'Coach').toMap();
+      expect(map['name'], 'Coach');
+      expect(map['username'], 'Coach');
     });
 
     test('a template rebuilt from its own map keeps who assigned it', () {

@@ -2,9 +2,14 @@
 
 ## 2.72.1
 
-- Fixed: `Profile.fromJson` reads the name `toMap` writes (`name`) as well as the server's
-  (`username`), so a profile rebuilt through `fromJson(toMap())`, such as a template's
-  `assignedBy`, keeps its name (heart-api#531).
+- Fixed: a profile's name reads back. `Profile.toMap` writes it under `name`, which is how the
+  server sends every profile it nests (a template's `assignedBy`, a share's `assignedTo`), and
+  `Profile.fromJson` read only `username`. So the name came back null from the server, and from
+  `fromJson(toMap())` (heart-api#531). `fromJson` now reads `name`, else `username`, else a
+  `User`'s `displayName`.
+- Added: `Profile.toMap` also writes the name under `username`, the key earlier builds read, so
+  the server's answers carry it to builds already installed. The app's store can stop writing
+  `username` by hand once it reads through 2.72.1.
 
 ## 2.72.0
 

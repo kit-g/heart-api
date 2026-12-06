@@ -17,13 +17,13 @@ abstract interface class Profile implements Model {
     String? avatar,
   }) = _Profile.new;
 
-  /// Reads a profile as the server sends it, the name under `username`, and
-  /// as [toMap] writes it, under `name`, so a profile survives
-  /// `fromJson(toMap())`.
+  /// Reads a profile as [toMap] writes it and the server sends it, the name
+  /// under `name`; else under `username`, the key builds before 2.72.1 read,
+  /// which the app's own store also writes; else a [User]'s `displayName`.
   factory fromJson(Map json) {
     return _Profile(
       id: json['id'],
-      name: json['username'] ?? json['name'],
+      name: json['name'] ?? json['username'] ?? json['displayName'],
       avatar: json['avatar'],
     );
   }
@@ -210,6 +210,8 @@ class _Profile implements Profile {
     return {
       'id': id,
       'name': name,
+      // what builds before 2.72.1 read the name from
+      'username': name,
       'avatar': avatar,
     };
   }
