@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:heart/core/handler.dart';
+import 'package:heart/core/request.dart';
 import 'package:heart/core/response.dart';
 import 'package:heart/globals/config.dart';
 import 'package:heart/globals/globals.dart';
@@ -85,7 +86,7 @@ Future<TokenCheck> checkToken(
   List<AuthenticationParameter> challenge = const [],
   DateTime Function()? clock,
 }) async {
-  final secret = switch (request.headers.authorization) {
+  final secret = switch (request.credentials) {
     BearerAuthorizationHeader(:final token) when TokenSecret.looksValid(token) => token,
     _ => null,
   };
@@ -106,10 +107,21 @@ Future<TokenCheck> checkToken(
   }
 
   if (use == null) {
+    // The same `code` either way. A header that did not parse is told how to
+    // send one, which gives nothing away about any token, and is counted in
+    // the log without its value.
+    final unreadable = request.credentialsUnreadable;
+    if (unreadable) _logger.warning('Authorization header did not parse');
     return TokenRefused(
       JsonResponse(
         401,
-        body: const Unauthorized(code: 'invalid_token', reason: 'missing, unknown, revoked or expired token'),
+        body: Unauthorized(
+          code: 'invalid_token',
+          reason: switch (unreadable) {
+            true => 'send the token as `Authorization: Bearer <token>`',
+            false => 'missing, unknown, revoked or expired token',
+          },
+        ),
         headers: .build((headers) => headers.bearerChallenge = challenge),
       ),
     );
@@ -164,7 +176,7 @@ void logApiUsage(
       },
       'client': client ?? use?.clientId,
       'purpose': use?.purpose?.name,
-      'uaFamily': _userAgentFamily(request.headers.userAgent),
+      'uaFamily': _userAgentFamily(request.headers.tryGet(Headers.userAgent)),
       'account': switch (use) {
         final TokenUse use => _pseudonym(use.userId),
         null => null,
