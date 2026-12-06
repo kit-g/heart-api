@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.73.0
+
+The app can follow its own workouts as a change feed (heart-api#542, for heart-of-yours#801).
+
+- Added: `WorkoutChangesPage`: `workouts` created or changed since a cursor, whole as they stand
+  now, `deleted` as `DeletedWorkout` (`id`, `deletedAt`), `cursor` to pass back as `since`, and
+  `hasMore`. Read with `fromJson` from `GET /workouts/changes`.
+- Added: `RemoteWorkoutService.getWorkoutChanges({since, limit})`. To implement: `GET
+  /workouts/changes?since=&limit=` with the app's own session. Without `since` the feed starts from
+  the beginning; `400 stale_cursor` means start again without one.
+
 ## 2.72.1
 
 - Fixed: a profile's name reads back. `Profile.toMap` writes it under `name`, which is how the

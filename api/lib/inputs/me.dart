@@ -25,6 +25,9 @@ class ChangesQuery {
 
   const new _({required this.since, required this.limit});
 
+  /// The same query on the app's own route, `GET /workouts/changes`.
+  static ChangesQuery fromRequest(Request req) => read(Query.of(req));
+
   static ChangesQuery read(Query q) {
     return ChangesQuery._(
       since: switch (q.stringOrNull(

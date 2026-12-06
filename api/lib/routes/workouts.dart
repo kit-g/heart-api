@@ -35,6 +35,26 @@ Future<Paginated<Workout>> getTargetUserWorkoutsFor(Request request, String targ
   return Paginated<Workout>.from(workouts, itemsKey: 'workouts', cursorOf: (w) => w.id);
 }
 
+/// `GET /workouts/changes`: the user's own workouts created, changed or
+/// deleted since a cursor, oldest change first. The feed `/me/workouts/changes`
+/// answers for tokens, in the app's own workout shape.
+Future<WorkoutChangesPage> getWorkoutChanges(Request request) async {
+  final query = ChangesQuery.fromRequest(request);
+  final changes = await request.workoutsService.getWorkoutChanges(
+    userId: request.userId,
+    since: query.since,
+    limit: query.limit,
+    imageUrl: request.config.cdnAssetUrl,
+    locale: request.contentLocale,
+  );
+  return WorkoutChangesPage(
+    workouts: changes.upserted,
+    deleted: changes.deleted,
+    cursor: changes.cursor?.toString(),
+    hasMore: changes.hasMore,
+  );
+}
+
 Future<Paginated<HiddenWorkout>> getHiddenWorkouts(Request request) async {
   final query = PageQuery.fromRequest(request);
   final page = await request.workoutsService.getHiddenWorkouts(
