@@ -47,7 +47,7 @@ final class ProgramMark implements Model {
 /// A program with fewer sessions than [Program.perWeek] fills the week by
 /// going round them in turn, and the turn carries over: two sessions three
 /// times a week are A, B, A, then B, A, B; one is A, A, A. A week of tests is
-/// never filled, nor one opened before [fillsFrom].
+/// never filled, nor one opened before the rule came (2026-12-15).
 /// The calendar week only counts: [thisWeek] against [Program.perWeek].
 abstract interface class ProgramPosition implements Model {
   /// The program week, from 1.
@@ -104,9 +104,12 @@ abstract interface class ProgramPosition implements Model {
   ///   past week. Before any mark, or when none had joined (a clock behind),
   ///   all of them.
   /// - A cycle with fewer sessions than [Program.perWeek] is filled by going
-  ///   round them, from where the last filled cycle stopped. Not a cycle of
-  ///   test sessions, and not one opened before [fillsFrom], which counts as
-  ///   it always did.
+  ///   round them, from where the last filled cycle stopped, and from the
+  ///   first again in a new phase. Only the sessions joined by then count, so
+  ///   one added later changes no week behind it. Not a cycle of test
+  ///   sessions, and not one opened before the rule came (2026-12-15), which
+  ///   counts as it always did.
+  /// - `repeat` back a week runs it again from where its turn stood.
   /// - A mark completes one of its session's places in the open cycle; one
   ///   more than the cycle holds counts for nothing. A mark naming no current
   ///   session moves nothing.
@@ -136,18 +139,31 @@ abstract interface class ProgramPosition implements Model {
       return {...(phase.isEmpty ? program.sessions : phase)}.toList();
     }
 
-    // [sessions] gone round from [turn] up to perWeek, when week [at] has
-    // fewer sessions than that and isn't a week of tests; else as they are
-    List<String> fill(List<String> sessions, {required int at, required int turn}) {
+    DateTime? created(String id) => program.joined[id] ?? DateTime.tryParse(id) ?? timestampOfUuidV7(id);
+
+    // whether week [at], opened at [opened], is filled as it stands at
+    // [moment]: it opened after the rule came, fewer of its sessions had
+    // joined by [moment] than perWeek, and none is a test. Counting only what
+    // had joined keeps a session added later from changing a week behind it,
+    // and lets one swapped in mid-week stop the padding from then on
+    bool fills(int at, {required DateTime opened, required DateTime moment}) {
       final per = program.perWeek;
-      final all = sessionsOf(at);
-      if (per == null || sessions.isEmpty || all.length >= per || all.any(program.tests.containsKey)) {
-        return sessions;
-      }
-      return [for (var i = 0; i < per; i++) sessions[(turn + i) % sessions.length]];
+      if (per == null || opened.isBefore(_fillsFrom)) return false;
+      final sessions = sessionsOf(at);
+      if (sessions.any(program.tests.containsKey)) return false;
+      final joined = [
+        for (final id in sessions)
+          if (created(id) case final c when c == null || !c.isAfter(moment)) id,
+      ];
+      return joined.length < per;
     }
 
-    DateTime? created(String id) => program.joined[id] ?? DateTime.tryParse(id) ?? timestampOfUuidV7(id);
+    // [sessions] gone round from [turn] up to perWeek
+    List<String> fill(List<String> sessions, int turn) {
+      final per = program.perWeek;
+      if (per == null || sessions.isEmpty) return sessions;
+      return [for (var i = 0; i < per; i++) sessions[(turn + i) % sessions.length]];
+    }
 
     final events = <(DateTime, Object)>[
       for (final mark in marks) (mark.at, mark),
@@ -157,16 +173,24 @@ abstract interface class ProgramPosition implements Model {
     var week = 1;
     var paused = false;
     var lighterNow = false;
-    // where the turn round a filled week's sessions stands
+    // where the turn round a filled week's sessions stands, and where it stood
+    // when the open cycle opened and the one before it, for a repeat
     var turn = 0;
-    // the open cycle, each session as many times as it holds it
-    List<String>? cycle;
-    var cycleFilled = false;
+    var turnAtOpen = 0;
+    var turnBefore = 0;
+    // the open cycle's sessions, each once, fixed by its first mark, and when
+    List<String>? base;
+    DateTime? openedAt;
     final had = <String, int>{};
 
-    void open(int at) {
+    void open(int at, {int? from}) {
+      // a new phase starts its own turn
+      final next = program.phaseOf(at) == program.phaseOf(week) ? (from ?? turn) : 0;
+      turnBefore = turnAtOpen;
       week = at;
-      cycle = null;
+      turn = turnAtOpen = next;
+      base = null;
+      openedAt = null;
       lighterNow = false;
       had.clear();
     }
@@ -177,7 +201,7 @@ abstract interface class ProgramPosition implements Model {
       switch (event) {
         case ProgramMark mark:
           if (mark.isWorkout) paused = false;
-          if (cycle == null) {
+          if (base == null) {
             final sessions = sessionsOf(week);
             final existing = [
               for (final id in sessions)
@@ -185,21 +209,25 @@ abstract interface class ProgramPosition implements Model {
             ];
             // none older than the mark is a clock that ran behind, not a cycle
             // that needs nothing: it would never complete
-            final base = existing.isEmpty ? sessions : existing;
-            final made = at.isBefore(fillsFrom) ? base : fill(base, at: week, turn: turn);
-            cycle = made;
-            cycleFilled = made.length > base.length;
+            base = existing.isEmpty ? sessions : existing;
+            openedAt = at;
           }
-          final current = cycle!;
-          if (mark.templateId case final String id when (had[id] ?? 0) < need(current, id)) {
+          final filled = fills(week, opened: openedAt!, moment: at);
+          final cycle = filled ? fill(base!, turn) : base!;
+          if (mark.templateId case final String id when (had[id] ?? 0) < need(cycle, id)) {
             had[id] = (had[id] ?? 0) + 1;
           }
-          if (current.isNotEmpty && current.every((id) => (had[id] ?? 0) >= need(current, id))) {
-            if (cycleFilled) turn += current.length;
+          if (cycle.isNotEmpty && cycle.every((id) => (had[id] ?? 0) >= need(cycle, id))) {
+            if (filled) turn += cycle.length;
             open(week + 1);
           }
         case ProgramAction(kind: .repeat):
-          open(cycle == null && had.isEmpty && week > 1 ? week - 1 : week);
+          // back a week runs the one just finished again, from where its turn stood
+          final back = base == null && had.isEmpty && week > 1;
+          final again = back ? week - 1 : week;
+          final from = back ? turnBefore : turnAtOpen;
+          week = again;
+          open(again, from: from);
         case ProgramAction(kind: .replay, week: final int to):
           open(to);
         case ProgramAction(kind: .pause):
@@ -213,10 +241,16 @@ abstract interface class ProgramPosition implements Model {
       }
     }
 
-    final current = switch (cycle) {
-      final List<String> held => held,
-      null when now.isBefore(fillsFrom) => sessionsOf(week),
-      null => fill(sessionsOf(week), at: week, turn: turn),
+    final finished = switch (program.weeks) {
+      final int weeks => week > weeks,
+      null => false,
+    };
+    final openSessions = base ?? sessionsOf(week);
+    final filledNow = fills(week, opened: openedAt ?? now, moment: now);
+    final current = switch (finished) {
+      true => const <String>[],
+      false when filledNow => fill(openSessions, turn),
+      false => openSessions,
     };
     final counted = <String, int>{};
     final remaining = <String>[];
@@ -232,24 +266,28 @@ abstract interface class ProgramPosition implements Model {
       for (final id in current.toSet())
         if ((had[id] ?? 0) >= need(current, id)) id,
     };
-    final finished = switch (program.weeks) {
-      final int weeks => week > weeks,
-      null => false,
-    };
 
     // the weeks ahead, as the turn will stand once each before is done
     final opened = week;
-    final filled = cycle == null ? current.length > sessionsOf(week).length : cycleFilled;
     List<String> sessionsIn(int at) {
-      if (at < opened) return const [];
-      if (at == opened) return current;
-      var next = turn + (filled ? current.length : 0);
-      for (var between = opened + 1; between < at; between++) {
-        final sessions = sessionsOf(between);
-        final ahead = fill(sessions, at: between, turn: next);
-        if (ahead.length > sessions.length) next += ahead.length;
+      final beyond = switch (program.weeks) {
+        final int weeks => at > weeks,
+        null => false,
+      };
+      if (at < opened || beyond) return const [];
+      if (at == opened) return List.unmodifiable(current);
+      var next = turn + (filledNow ? current.length : 0);
+      var phase = program.phaseOf(opened);
+      for (var between = opened + 1; between <= at; between++) {
+        if (program.phaseOf(between) != phase) {
+          phase = program.phaseOf(between);
+          next = 0;
+        }
+        if (between == at) break;
+        if (fills(between, opened: now, moment: now)) next += program.perWeek!;
       }
-      return fill(sessionsOf(at), at: at, turn: next);
+      final ahead = sessionsOf(at);
+      return List.unmodifiable(fills(at, opened: now, moment: now) ? fill(ahead, next) : ahead);
     }
 
     final start = _weekStart(now, firstWeekday);
@@ -264,7 +302,7 @@ abstract interface class ProgramPosition implements Model {
       done: done,
       sessionsOf: sessionsIn,
       remaining: remaining,
-      next: finished ? null : remaining.firstOrNull,
+      next: remaining.firstOrNull,
       paused: paused,
       phase: program.phaseOf(week),
       lighter: lighterNow || (program.deload?.lightens(week) ?? false),
@@ -312,7 +350,8 @@ Map<String, int> currentStages(Iterable<ProgramAction> actions) {
 /// From when a program week with fewer sessions than [Program.perWeek] is
 /// filled (heart-api#521): a cycle opened before it counts as it always did,
 /// one session done once each, so nobody's week moved back when the rule came.
-final fillsFrom = DateTime.utc(2026, 12, 8);
+/// The day the release that carries it goes out, or after.
+final _fillsFrom = DateTime.utc(2026, 12, 15);
 
 class _ProgramPosition implements ProgramPosition {
   @override

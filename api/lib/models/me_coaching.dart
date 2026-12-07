@@ -130,7 +130,12 @@ class MeClientProgram implements Model {
       'position': position.toMap(),
       'sessions': [
         for (final session in sessions)
-          MeClientSession(session, done: position.done.contains(session.id), coachId: coachId).toMap(),
+          MeClientSession(
+            session,
+            done: position.done.contains(session.id),
+            left: position.remaining.where((id) => id == session.id).length,
+            coachId: coachId,
+          ).toMap(),
       ],
     };
   }
@@ -141,16 +146,21 @@ class MeClientSession implements Model {
   final Template session;
   final bool done;
 
+  /// How many times the open cycle still holds it: more than once in a program
+  /// with fewer sessions than times a week.
+  final int left;
+
   /// The user, who coaches.
   final String coachId;
 
-  const new(this.session, {required this.done, required this.coachId});
+  const new(this.session, {required this.done, required this.left, required this.coachId});
 
   @override
   Map<String, dynamic> toMap() {
     return {
       ...session.toMap(),
       'done': done,
+      'left': left,
       if (session.assignedBy?.id == coachId) 'sentByYou': true,
     };
   }

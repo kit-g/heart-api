@@ -270,7 +270,8 @@ final EndpointTable meRoutes = {
     summary: 'One program you sent a client, as they hold it now',
     description:
         'One program you sent a client, as they hold it now: its sessions in order, as `/me/templates` gives a '
-        'template, with which are `done` in the open cycle and `sentByYou` on one you sent or wrote into; and '
+        'template, with which are `done` in the open cycle, how many times each is `left` in it (a program '
+        'with fewer sessions than times a week goes round them), and `sentByYou` on one you sent or wrote into; and '
         'where they stand (`position`): the program week, the next session, whether it is paused or finished, '
         'and workouts this week. Worked out from what you can read as their coach, so a workout they hid leaves '
         'its session undone here.',

@@ -6,13 +6,14 @@ A program with fewer sessions than its times a week fills the week (heart-api#52
 
 - Changed: `ProgramPosition.of` fills a cycle with fewer sessions than `Program.perWeek` by going
   round them in turn, and the turn carries over: one session three times a week is a cycle of
-  three, two are A, B, A, then B, A, B. Not a week of tests, and not a cycle opened before
-  `fillsFrom`, which counts as before. Programs with as many sessions as `perWeek`, or more, or
+  three, two are A, B, A, then B, A, B, and a new phase starts its own turn. Only sessions joined by
+  then count, so one added later changes no week behind it. Not a week of tests, and not a cycle
+  opened before 2026-12-15, which counts as before. A finished program has nothing `remaining`. Programs with as many sessions as `perWeek`, or more, or
   none, are unchanged.
 - `remaining` holds a session once for each time still to do; `done` a session done as often as
   the cycle holds it.
 - Added: `ProgramPosition.sessionsIn(week)`, what a week holds, the open one or one ahead, for a
-  calendar of the weeks to come. `fillsFrom`, the cutoff.
+  calendar of the weeks to come; empty for one behind or past the program's end.
 
 ## 2.73.0
 

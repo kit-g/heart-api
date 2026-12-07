@@ -739,7 +739,10 @@ abstract interface class Program implements Model {
   /// The library program this one was copied from, when it was.
   String? get source;
 
-  /// The weekly target, in sessions. Offered, never enforced.
+  /// The weekly target, in sessions. Never enforced on the calendar, but a
+  /// program with fewer sessions than this goes round them to fill a program
+  /// week ([ProgramPosition.of]), so it sets how many workouts such a week
+  /// takes, and editing it changes the filled weeks behind.
   int? get perWeek;
 
   /// Preferred ISO weekdays (1 Monday … 7 Sunday): a hint for reminders and for

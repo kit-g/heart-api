@@ -51,6 +51,7 @@ void main() {
   });
 
   group('fewer sessions than times a week (heart-api#521)', () {
+    final e = _v7(DateTime.utc(2026, 10, 1, 0, 0, 3));
     // after the rule came: the cutoff is in the past for these
     final later = DateTime.utc(2027, 1, 4); // a Monday
     ProgramMark did(String id, int day) => ProgramMark(
@@ -150,6 +151,77 @@ void main() {
       expect(foldOf(full, [did(a, 0)]).remaining, [b, c]);
       // the new session joined after the week opened: the week holds A and B, and isn't padded
       expect(foldOf(swapped, [did(a, 0)]).remaining, [b]);
+    });
+
+    test('a session added later changes no week behind it', () {
+      // two weeks of A, B rotation, then C joins on day 14
+      final c2 = _v7(later.add(const Duration(days: 14)));
+      final marks = [did(a, 0), did(b, 2), did(a, 4), did(b, 7), did(a, 9), did(b, 11)];
+      final before = foldOf(Program(name: 'p', sessions: [a, b], perWeek: 3, weeks: 3), marks);
+      final after = foldOf(Program(name: 'p', sessions: [a, b, c2], perWeek: 3, weeks: 3), marks);
+      expect(before.week, 3);
+      expect(after.week, 3, reason: 'the weeks that went round A and B stay as they were');
+      expect(after.finished, isFalse);
+      expect(after.remaining, [a, b, c2], reason: 'the week after it joined holds all three');
+    });
+
+    test('repeating the week just finished runs it again from where its turn stood', () {
+      final two = Program(name: 'p', sessions: [a, b], perWeek: 3);
+      final repeated = ProgramPosition.of(
+        two,
+        marks: [did(a, 0), did(b, 2), did(a, 4)],
+        actions: [ProgramAction(kind: .repeat, at: later.add(const Duration(days: 5)))],
+        now: later.add(const Duration(days: 40)),
+      );
+      expect(repeated.week, 1);
+      expect(repeated.remaining, [a, b, a]);
+    });
+
+    test('a new phase starts its own turn', () {
+      final phased = Program(
+        name: 'p',
+        sessions: [a, b, c, e],
+        perWeek: 3,
+        phases: [
+          ProgramPhase(sessions: [a, b], cycles: 1),
+          ProgramPhase(sessions: [c, e]),
+        ],
+      );
+      final second = foldOf(phased, [did(a, 0), did(b, 2), did(a, 4)]);
+      expect(second.week, 2);
+      expect(second.remaining, [c, e, c]);
+      expect(second.next, c);
+    });
+
+    test('a finished program has nothing left, and no weeks past its end', () {
+      final one = Program(name: 'p', sessions: [a], perWeek: 2, weeks: 1);
+      final finished = foldOf(one, [did(a, 0), did(a, 2)]);
+      expect(finished.finished, isTrue);
+      expect(finished.remaining, isEmpty);
+      expect(finished.next, isNull);
+      expect(finished.sessionsIn(2), isEmpty);
+    });
+
+    test('a week opened before the rule came stays as it was, whenever its sessions are done', () {
+      final one = Program(name: 'p', sessions: [a], perWeek: 3);
+      // opened in October, done after the rule: one workout still closes it
+      final across = foldOf(one, [skipped(a, 30)]);
+      expect(across.week, 2);
+      final straddle = ProgramPosition.of(
+        Program(name: 'p', sessions: [a, b], perWeek: 3),
+        marks: [done(a, 30), did(b, 0)],
+        actions: const [],
+        now: later.add(const Duration(days: 1)),
+      );
+      expect(straddle.week, 2, reason: 'the week that opened on Oct 30 needed A and B, as it always did');
+    });
+
+    test('the weeks ahead are as many as the program has', () {
+      final two = Program(name: 'p', sessions: [a, b], perWeek: 3, weeks: 2);
+      final position = foldOf(two, []);
+      expect(position.sessionsIn(2), [b, a, b]);
+      expect(position.sessionsIn(3), isEmpty);
+      expect(() => (position.sessionsIn(1) as List).add(a), throwsUnsupportedError);
     });
 
     test('as many sessions as times a week, or more, or no target, run as they always have', () {
