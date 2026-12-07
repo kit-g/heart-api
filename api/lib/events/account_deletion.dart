@@ -105,23 +105,18 @@ Future<void> sweepOverdueDeletions(Request request) async {
 ///   try that stopped before the last step, so only the last step is sent.
 /// - One whose deletion was called off since the sweep is left alone; the
 ///   delete itself checks again, for one called off while this runs.
-/// - A failure is logged and kept here. These events arrive several to a
-///   batch, and one thrown would send the whole batch round again, the other
-///   accounts and whatever else shares it. Tomorrow's sweep is the retry.
+/// - A failure goes up: the record is delivered again on its own, and past its
+///   tries the next day's sweep finds the account still overdue.
 Future<void> overdueAccountDeletion(Request request, String userId) async {
-  try {
-    final profile = await request.profileService.getProfile(userId);
-    if (profile == null) {
-      await request.events.publish(
-        queueUrl: request.config.firebaseEventsQueueUrl,
-        message: {'type': 'account.delete', 'uid': userId},
-      );
-      return;
-    }
-    final due = profile.scheduledForDeletionAt;
-    if (due == null || !due.isBefore(DateTime.timestamp().subtract(_overdueGrace))) return;
-    await accountDeletion(request, userId, onlyIfOverdue: true);
-  } catch (e, st) {
-    _logger.severe('the overdue deletion of $userId failed again and waits for the next sweep', e, st);
+  final profile = await request.profileService.getProfile(userId);
+  if (profile == null) {
+    await request.events.publish(
+      queueUrl: request.config.firebaseEventsQueueUrl,
+      message: {'type': 'account.delete', 'uid': userId},
+    );
+    return;
   }
+  final due = profile.scheduledForDeletionAt;
+  if (due == null || !due.isBefore(DateTime.timestamp().subtract(_overdueGrace))) return;
+  await accountDeletion(request, userId, onlyIfOverdue: true);
 }

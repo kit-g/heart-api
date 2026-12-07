@@ -120,16 +120,44 @@ void main() {
     });
 
     test('a 5xx the service raises is transient too', () async {
-      fails('squat', const NotImplemented(reason: 'not yet'));
+      fails('squat', StateError('pool exhausted'));
       final answer = await sendRecords([
         {'messageId': 'm1', 'body': assetRecord('squat')},
       ]);
       expect(retried(answer.body), ['m1']);
     });
 
+    test('the hourly digest runs both jobs on their own, and asks again only for the one that failed', () async {
+      when(app.db.claimDueDigests(localHour: anyNamed('localHour'))).thenThrow(StateError('pool exhausted'));
+      when(
+        app.db.getOverdueDeletions(grace: anyNamed('grace'), limit: anyNamed('limit')),
+      ).thenAnswer((_) async => const []);
+
+      // sent at nine UTC, whenever it is handled
+      final sent = DateTime.utc(2026, 12, 6, 9, 50).millisecondsSinceEpoch.toString();
+      final answer = await sendRecords([
+        {
+          'messageId': 'm1',
+          'body': jsonEncode({'type': 'push.digest'}),
+          'attributes': {'SentTimestamp': sent},
+        },
+      ]);
+      expect(retried(answer.body), ['m1']);
+      verify(app.db.getOverdueDeletions(grace: anyNamed('grace'), limit: anyNamed('limit'))).called(1);
+    });
+
+    test('a record that fails for a moment with nothing to name it by is parked, not lost', () async {
+      fails('squat', StateError('pool exhausted'));
+      final answer = await sendRecords([
+        {'body': assetRecord('squat')},
+      ]);
+      expect(retried(answer.body), isEmpty);
+    });
+
     test('a permanent failure is done with: a 4xx, a shape it cannot read, a body that is not JSON', () async {
       fails('squat', const NotFound(type: 'Exercise', id: 'squat'));
       fails('bench', TypeError());
+      // a 501 can never succeed either
 
       final answer = await sendRecords([
         {'messageId': 'm1', 'body': assetRecord('squat')},

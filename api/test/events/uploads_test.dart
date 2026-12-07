@@ -5,6 +5,7 @@ import 'package:heart/middleware/s3.dart';
 import 'package:heart/storage/keys.dart';
 import 'package:heart_models/heart_models.dart';
 import 'package:aws_common/aws_common.dart';
+import 'package:heart/models/errors.dart';
 import 'package:mockito/mockito.dart';
 import 'package:relic_core/relic_core.dart';
 import 'package:test/test.dart';
@@ -87,7 +88,7 @@ void main() {
       await expectLater(imageUpload(request, bucket, uploadKey, onError: onError), throwsA(isA<AWSHttpException>()));
     });
 
-    test('copies upload to workouts/<hash>/<imageId>.<ext>, deletes upload, records image', () async {
+    test('copies upload to workouts/<hash>/<imageId>.<ext>, records image, then deletes upload', () async {
       when(
         imageStorage.getObjectTagging(bucket, uploadKey),
       ).thenAnswer(
@@ -105,13 +106,14 @@ void main() {
           fromKey: uploadKey,
           toKey: argThat(matches(r'^workouts/[a-f0-9]{16}/img1\.jpg$'), named: 'toKey'),
         ),
-        imageStorage.deleteObject(key: uploadKey),
         imageDb.recordImage(
           userId: 'u1',
           workoutId: 'w1',
           key: argThat(matches(r'^workouts/[a-f0-9]{16}/img1\.jpg$'), named: 'key'),
           imageUrl: anyNamed('imageUrl'),
         ),
+        // last: until the row lands, a delivery again can do it all again
+        imageStorage.deleteObject(key: uploadKey),
       ]);
       expect(errors, isEmpty);
     });
@@ -167,7 +169,7 @@ void main() {
     const bucket = 'content-bucket';
     const uploadKey = 'uploads/avatar-u1';
 
-    test('copies to avatars/<userId>, deletes upload, updates avatar URL', () async {
+    test('copies to avatars/<userId>, updates avatar URL, then deletes upload', () async {
       when(imageStorage.getObjectTagging(bucket, uploadKey)).thenAnswer(
         (_) async => {
           'kind': 'avatar',
@@ -179,11 +181,11 @@ void main() {
 
       verifyInOrder([
         imageStorage.copyObject(fromKey: uploadKey, toKey: 'avatars/u1'),
-        imageStorage.deleteObject(key: uploadKey),
         profileService.updateAvatarUrl(
           userId: 'u1',
           avatarUrl: 'https://cdn.example/avatars/u1',
         ),
+        imageStorage.deleteObject(key: uploadKey),
       ]);
       expect(errors, isEmpty);
     });
@@ -237,7 +239,7 @@ void main() {
       );
     }
 
-    setUp(() {
+    void recordFails(Object error) {
       tagAsWorkoutImage();
       when(
         imageDb.recordImage(
@@ -246,26 +248,29 @@ void main() {
           key: anyNamed('key'),
           imageUrl: anyNamed('imageUrl'),
         ),
-      ).thenThrow(StateError('workout_images_workout_id_fkey'));
-    });
+      ).thenThrow(error);
+    }
 
-    test('removes the copied object rather than leaving it unreferenced', () async {
-      final destKey = workoutImageKey(userId: 'u1', workoutId: 'w1', imageId: 'i1', ext: 'jpg');
+    final destKey = workoutImageKey(userId: 'u1', workoutId: 'w1', imageId: 'i1', ext: 'jpg');
 
-      // done with: the upload is gone, so no later delivery could record it
-      await imageUpload(request, bucket, uploadKey, onError: onError);
+    test("a moment's trouble leaves the copy and the upload, and goes up to be tried again", () async {
+      recordFails(StateError('connection pool exhausted'));
+
+      await expectLater(imageUpload(request, bucket, uploadKey, onError: onError), throwsA(isA<StateError>()));
 
       verify(imageStorage.copyObject(fromKey: uploadKey, toKey: destKey)).called(1);
-      verify(imageStorage.deleteObject(key: destKey)).called(1);
+      verifyNever(imageStorage.deleteObject(key: anyNamed('key')));
+      expect(errors, isEmpty);
     });
 
-    test('reports through onError, its only trace, and is done with', () async {
-      // the copy already deleted the upload: delivering the record again would
-      // find nothing, so the DLQ write is all that is left of it
+    test('a failure for good removes the copy no row will point to, and reports it', () async {
+      recordFails(const NotFound(type: 'Workout', id: 'w1'));
+
       await imageUpload(request, bucket, uploadKey, onError: onError);
 
-      expect(errors, hasLength(1));
-      expect(errors.first, isA<StateError>());
+      verify(imageStorage.deleteObject(key: destKey)).called(1);
+      verifyNever(imageStorage.deleteObject(key: uploadKey));
+      expect(errors.single, isA<NotFound>());
     });
   });
 }

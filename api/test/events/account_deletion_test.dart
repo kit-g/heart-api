@@ -282,14 +282,13 @@ void main() {
       ).called(1);
     });
 
-    test('a failure stays here, so the rest of its batch is not sent round again', () async {
+    test('a failure goes up, so the record is delivered again', () async {
       when(
         profileService.getProfile('u1'),
       ).thenAnswer((_) async => profile(due: DateTime.timestamp().subtract(const Duration(days: 2))));
       when(profileService.deleteOverdueAccount(userId: 'u1')).thenThrow(StateError('the database timed out'));
 
-      await overdueAccountDeletion(request, 'u1');
-
+      await expectLater(overdueAccountDeletion(request, 'u1'), throwsA(isA<StateError>()));
       verifyNever(publisher.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')));
     });
   });

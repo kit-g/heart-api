@@ -2,6 +2,7 @@
 library;
 
 import 'package:heart/models/errors.dart';
+import 'package:postgres/postgres.dart' show ServerException;
 import 'package:test/test.dart';
 
 import 'db_test_utility.dart';
@@ -45,6 +46,21 @@ void main() {
       expect(image.workoutId, workoutId);
       expect(image.id, isNotEmpty);
       expect(image.link, imageUrl(key));
+    });
+
+    test('a second row for the same key is refused by the constraint the upload handler knows', () async {
+      final workoutId = await h.seedWorkout(userId: userId);
+      final key = uniqueKey();
+      await recordImage(userId, workoutId, key);
+      // two deliveries of one upload at the same time: the handler takes this as done
+      await expectLater(
+        recordImage(userId, workoutId, key),
+        throwsA(
+          isA<ServerException>()
+              .having((e) => e.code, 'code', '23505')
+              .having((e) => e.constraintName, 'constraintName', 'workout_images_key_key'),
+        ),
+      );
     });
   });
 
