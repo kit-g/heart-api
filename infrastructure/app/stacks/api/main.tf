@@ -186,8 +186,11 @@ resource "aws_sqs_queue" "events_dlq" {
 }
 
 resource "aws_sqs_queue" "events" {
-  name                       = "${var.name_prefix}-events"
-  visibility_timeout_seconds = 300
+  name = "${var.name_prefix}-events"
+  # six times the function's timeout, AWS's guidance for a Lambda source, so
+  # throttled batches are retried before a message comes back and spends one
+  # of its receives
+  visibility_timeout_seconds = 720
   message_retention_seconds  = 86400
 
   redrive_policy = jsonencode({
@@ -201,6 +204,8 @@ resource "aws_lambda_event_source_mapping" "sqs_trigger" {
   function_name    = aws_lambda_function.api.arn
   batch_size       = 10
   enabled          = var.events_enabled
+  # the function names the records to deliver again; the rest are done with
+  function_response_types = ["ReportBatchItemFailures"]
 }
 
 resource "aws_cloudwatch_event_rule" "s3_image_uploads" {

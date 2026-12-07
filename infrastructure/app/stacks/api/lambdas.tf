@@ -6,27 +6,22 @@ locals {
     ALLOWED_ORIGINS              = join(",", var.allowed_origins)
     # OAuth is on only where both are known: the issuer, and the API's public
     # address, which the issuer's metadata names as its endpoints.
-    API_PUBLIC_URL          = var.custom_domain == null ? "" : "https://${var.custom_domain.name}/v1"
-    APPLE_CLIENT_IDS        = join(",", var.apple_sign_in.client_ids)
-    APPLE_KEY_ID            = var.apple_sign_in.key_id
-    APPLE_PRIVATE_KEY       = var.apple_sign_in.private_key
-    APPLE_TEAM_ID           = var.apple_sign_in.team_id
-    AWS_LAMBDA_EXEC_WRAPPER = "/opt/bootstrap"
-    # The adapter answers Lambda with whatever the app answered, so an event
-    # the app failed on was a successful invocation and SQS deleted it. 599 is
-    # what /events answers for a record worth retrying, and no route answers it
-    # otherwise: an ordinary 500 stays a 500 for the app (heart-api#540).
-    AWS_LWA_ERROR_STATUS_CODES = "599"
-    AWS_LWA_PORT               = 8080
-    AWS_LWA_REMOVE_BASE_PATH   = "/v1"
-    CONTENT_BUCKET             = var.content_bucket.bucket
-    ENV                        = var.environment
-    EVENTS_QUEUE_ARN           = aws_sqs_queue.events.arn
-    EVENTS_QUEUE_URL           = aws_sqs_queue.events.url
-    EVENTS_DLQ                 = aws_sqs_queue.events_dlq.url
-    FIREBASE_EVENTS_QUEUE_URL  = var.firebase_events_queue.url
-    FIREBASE_PROJECT_ID        = var.firebase_project_id
-    LOG_LEVEL                  = "ALL"
+    API_PUBLIC_URL            = var.custom_domain == null ? "" : "https://${var.custom_domain.name}/v1"
+    APPLE_CLIENT_IDS          = join(",", var.apple_sign_in.client_ids)
+    APPLE_KEY_ID              = var.apple_sign_in.key_id
+    APPLE_PRIVATE_KEY         = var.apple_sign_in.private_key
+    APPLE_TEAM_ID             = var.apple_sign_in.team_id
+    AWS_LAMBDA_EXEC_WRAPPER   = "/opt/bootstrap"
+    AWS_LWA_PORT              = 8080
+    AWS_LWA_REMOVE_BASE_PATH  = "/v1"
+    CONTENT_BUCKET            = var.content_bucket.bucket
+    ENV                       = var.environment
+    EVENTS_QUEUE_ARN          = aws_sqs_queue.events.arn
+    EVENTS_QUEUE_URL          = aws_sqs_queue.events.url
+    EVENTS_DLQ                = aws_sqs_queue.events_dlq.url
+    FIREBASE_EVENTS_QUEUE_URL = var.firebase_events_queue.url
+    FIREBASE_PROJECT_ID       = var.firebase_project_id
+    LOG_LEVEL                 = "ALL"
     # the MCP host's address, once it has a domain; until then OAuth names the
     # API's own /mcp
     MCP_RESOURCE         = var.mcp_domain == null ? "" : "https://${var.mcp_domain.name}"

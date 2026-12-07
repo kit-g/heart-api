@@ -38,10 +38,10 @@ locals {
     }
 
     # A stalled queue, not a retrying one. A record that fails three times takes
-    # roughly 15 minutes to exhaust `maxReceiveCount` against a 300s visibility
-    # timeout, and lands in the DLQ — which the alarm above already reports. 30
-    # minutes means nothing is draining the queue at all: the event source
-    # mapping disabled, or invocations throttled.
+    # roughly 36 minutes to exhaust `maxReceiveCount` against a 720s visibility
+    # timeout, and lands in the DLQ — which the alarm above already reports. An
+    # hour means nothing is draining the queue at all: the event source mapping
+    # disabled, or invocations throttled.
     events_queue_stalled = {
       description = "Nothing is draining the events queue."
       namespace   = "AWS/SQS"
@@ -50,12 +50,12 @@ locals {
       statistic   = "Maximum"
       period      = 300
       operator    = "GreaterThanThreshold"
-      threshold   = 1800
+      threshold   = 3600
     }
 
-    # An invocation that failed outright. Worth one alarm on its own because the
-    # event path now reports transient failures this way, on purpose, so that
-    # SQS redelivers — the metric carries meaning it did not carry before.
+    # An invocation that failed outright: the runtime, a timeout, a crash. A
+    # record that fails is named in the answer and delivered again instead, and
+    # its SEVERE log line is what reports it.
     lambda_errors = {
       description = "The API function failed an invocation."
       namespace   = "AWS/Lambda"
