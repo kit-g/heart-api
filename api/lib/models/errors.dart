@@ -171,6 +171,30 @@ class UnsupportedMediaType implements ApiException {
   String toString() => '$runtimeType: $reason';
 }
 
+/// `/events` failed on a record that may go through another time: the one
+/// answer the Lambda adapter turns into a failed invocation
+/// (`AWS_LWA_ERROR_STATUS_CODES`), so SQS delivers the message again and, past
+/// its tries, parks it in the dead-letter queue. No other route answers it.
+class RetryEvent implements ApiException {
+  final String reason;
+
+  const new({required this.reason});
+
+  static const status = 599;
+
+  @override
+  int get statusCode => status;
+
+  @override
+  String get code => 'retry_event';
+
+  @override
+  Map<String, dynamic> toMap() => {'error': 'retry', 'code': code, 'reason': reason};
+
+  @override
+  String toString() => '$runtimeType: $reason';
+}
+
 class NotImplemented implements ApiException {
   final String reason;
   @override

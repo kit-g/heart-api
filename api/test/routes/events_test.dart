@@ -69,10 +69,8 @@ void main() {
   /// The endpoint's contract with SQS, both directions.
   ///
   /// `204` meaning "processed" was always true and always tested. The converse
-  /// was neither: a non-2xx is still a normal Lambda result, so the adapter
-  /// reported success and the message was deleted — a permanent failure left no
-  /// retry and no DLQ entry. Only an exception escaping the handler fails the
-  /// invocation, so that is what these two pin down.
+  /// is that every other answer is a normal Lambda result too, deleted the same,
+  /// except the 599 the adapter is told to fail on (heart-api#540).
   group('SQS outcome semantics', () {
     String assetRecord() => jsonEncode({
       'type': 'exercise.asset.processed',
@@ -96,13 +94,22 @@ void main() {
       when(app.config.cdnAssetUrl(any)).thenReturn('https://cdn.example/asset');
     });
 
-    test('a transient failure escapes the handler, so the invocation fails and SQS can redeliver', () async {
+    test('a transient failure answers 599, the status that fails the invocation, so SQS redelivers', () async {
       when(
         app.db.setExerciseMedia(key: anyNamed('key'), asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
       ).thenThrow(StateError('connection pool exhausted'));
 
-      // Not a 204: the handler must not report this message as processed.
-      expect((await sendAsset()).status, isNot(204));
+      final answer = await sendAsset();
+      expect(answer.status, RetryEvent.status);
+      expect(answer.body, isNot(contains('pool')), reason: "the error's own words stay in the log");
+    });
+
+    test('a 5xx the service raises is transient too', () async {
+      when(
+        app.db.setExerciseMedia(key: anyNamed('key'), asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
+      ).thenThrow(const NotImplemented(reason: 'not yet'));
+
+      expect((await sendAsset()).status, RetryEvent.status);
     });
 
     test('a permanent 4xx is absorbed, because redelivering it cannot change the outcome', () async {

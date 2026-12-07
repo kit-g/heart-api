@@ -59,22 +59,30 @@ Future<NoContent> handler(Request request) async {
   /// A 4xx `ApiException` is permanent — a malformed event, a row whose foreign
   /// key will never resolve, an id that does not exist. Retrying cannot change
   /// the outcome, so the message is allowed to go, with the DLQ write as the
-  /// record of it. Anything else (a pool timeout, an S3 5xx) is transient and
-  /// rethrown, which fails the invocation so SQS redelivers.
+  /// record of it. Anything else (a pool timeout, an S3 5xx) is transient: it
+  /// ends the request with [RetryEvent], the one status the adapter turns into
+  /// a failed invocation (`AWS_LWA_ERROR_STATUS_CODES`), so SQS redelivers and,
+  /// past its tries, parks the message in the dead-letter queue.
   ///
   /// Caveat worth knowing: rethrowing fails the *batch*, and the mapping reads
   /// up to 10 records at a time, so records already handled in the same batch
-  /// are redelivered too. In practice these events arrive one at a time, and
+  /// are redelivered too, and those after it in the batch wait for that. In practice these events arrive one at a time, and
   /// every handler is idempotent or writes behind a unique key, except a push,
   /// which then goes again: a repeated push is the lesser loss. Moving to
   /// `ReportBatchItemFailures` is the real fix if batches ever fill up.
   Future<void> runRecord(Future<void> Function() handle) async {
+    Never retry(Object e, StackTrace st) {
+      _logger.severe('an event record failed and goes back to the queue', e, st);
+      // the reason stays generic: the error's own text can quote what the record held
+      throw const RetryEvent(reason: 'the record failed and is delivered again');
+    }
+
     try {
       await handle();
     } on ApiException catch (e, st) {
       // A 5xx ApiException is as transient as an uncaught one; only the 4xx
       // family is the caller's mistake and therefore permanent.
-      if (e.statusCode < 400 || e.statusCode >= 500) rethrow;
+      if (e.statusCode < 400 || e.statusCode >= 500) retry(e, st);
       _logger.warning('permanent failure on an event record; not retrying', e, st);
       try {
         await onError(e, st);
@@ -84,6 +92,8 @@ Future<NoContent> handler(Request request) async {
         // ("permanent, stop") and leave the louder trace in the log.
         _logger.severe('could not write the DLQ record for $e', dlqFailure, dlqSt);
       }
+    } catch (e, st) {
+      retry(e, st);
     }
   }
 
@@ -149,12 +159,12 @@ Future<NoContent> handler(Request request) async {
   // A 204 tells the Lambda Web Adapter the SQS message was processed, and the
   // mapping deletes it.
   //
-  // The converse is *not* true, which is the trap this endpoint sat in for a
-  // while: a non-2xx is still a normal Lambda result, so the adapter reports
-  // success, `Errors` stays at zero and the message is deleted just the same —
-  // a permanent failure left no retry, no DLQ entry and nothing to alert on.
-  // Only an exception escaping this handler fails the invocation. That is why
-  // `runRecord` above rethrows what is worth retrying and DLQs what is not,
-  // rather than leaning on the status code to carry that meaning.
+  // The converse is *not* true: any other answer is a normal Lambda result
+  // too, so the adapter reports success, `Errors` stays at zero and the message
+  // is deleted just the same. An exception escaping this handler is no
+  // different, since the handler wrapper answers it with a 500. The one
+  // exception is `RetryEvent`'s 599, which `AWS_LWA_ERROR_STATUS_CODES` names
+  // (heart-api#540): `runRecord` above answers it for what is worth retrying
+  // and writes the DLQ itself for what is not.
   throw const NoContent();
 }
