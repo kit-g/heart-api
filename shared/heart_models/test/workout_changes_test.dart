@@ -32,4 +32,38 @@ void main() {
       isFalse,
     );
   });
+
+  test("a workout this build can't read is set aside, and the rest of the page still reads", () {
+    final page = WorkoutChangesPage.fromJson({
+      'workouts': [
+        {'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c6', 'name': 'Push', 'start': '2026-12-01T18:00:00.000Z'},
+        {'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c8', 'start': 'not a time'},
+      ],
+      'deleted': [
+        {'id': 'w-2', 'deletedAt': null},
+        {'id': 'w-3', 'deletedAt': 'garbled'},
+        {'deletedAt': '2026-12-01T00:00:00.000Z'},
+      ],
+      'cursor': 42,
+      'hasMore': true,
+    });
+    expect(page.workouts.single.name, 'Push');
+    expect(page.unread.single['id'], '0198c1a2-b3c4-7d5e-8f60-718293a4b5c8');
+    expect(page.deleted.map((gone) => gone.id), ['w-2', 'w-3'], reason: 'a deletion is its id');
+    expect(page.cursor, isNull);
+    expect((page.toMap()['workouts'] as List).last, {
+      'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c8',
+      'start': 'not a time',
+    });
+  });
+
+  test('a stored workout without a name reads', () {
+    final workout = Workout.fromRow({
+      'id': '0198c1a2-b3c4-7d5e-8f60-718293a4b5c6',
+      'name': null,
+      'started_at': DateTime.utc(2026, 12, 1),
+      'exercises': <Object>[],
+    }, imageUrl: (key) => key);
+    expect(workout.name, isNull);
+  });
 }

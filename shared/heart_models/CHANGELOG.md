@@ -4,12 +4,13 @@
 
 The app can follow its own workouts as a change feed (heart-api#542, for heart-of-yours#801).
 
-- Added: `WorkoutChangesPage`: `workouts` created or changed since a cursor, whole as they stand
-  now, `deleted` as `DeletedWorkout` (`id`, `deletedAt`), `cursor` to pass back as `since`, and
-  `hasMore`. Read with `fromJson` from `GET /workouts/changes`.
-- Added: `RemoteWorkoutService.getWorkoutChanges({since, limit})`. To implement: `GET
-  /workouts/changes?since=&limit=` with the app's own session. Without `since` the feed starts from
-  the beginning; `400 stale_cursor` means start again without one.
+- Added: `WorkoutChangesPage`: `workouts`, `unread` (the workouts this build could not read, raw),
+  `deleted` as `DeletedWorkout` (`id`, `deletedAt`), `cursor` and `hasMore`. `fromJson` reads the
+  workouts one by one, so one it can't read is set aside rather than failing the page.
+- Added: `RemoteWorkoutService.getWorkoutChanges({since, limit})`, for `GET /workouts/changes`. An
+  implementer of the interface adds it.
+- Fixed: `Workout.fromRow` reads a workout without a name, which an import can store, instead of
+  throwing.
 
 ## 2.72.1
 

@@ -268,7 +268,7 @@ abstract interface class Workout with Iterable<WorkoutExercise>, HasUuid impleme
     final exercises = _exercises(row['exercises']);
     return _Workout._(
       id: row['id'],
-      name: row['name'] as String,
+      name: row['name'] as String?,
       start: switch (row['started_at']) {
         DateTime dt => dt,
         String s when s.isNotEmpty => DateTime.parse(s),
