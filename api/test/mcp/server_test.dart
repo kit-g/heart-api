@@ -827,6 +827,7 @@ void main() {
 
       final detail = (await call('get_program', {'programId': programId}))['structuredContent'] as Map;
       expect((detail['sessions'] as List).single, containsPair('name', 'A'));
+      expect((detail['sessions'] as List).single, containsPair('left', 1), reason: 'once in the week, not done');
       expect(detail['exercises'], [
         {
           'name': 'Bench Press',
