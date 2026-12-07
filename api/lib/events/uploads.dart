@@ -28,10 +28,9 @@ Future<void> imageUpload(
   /// the destination key carries a per-upload uuid. The copy also already
   /// deleted the source, so there is nothing to retry from.
   ///
-  /// Reporting through [onError] matters as much as the cleanup: the SQS
-  /// message is gone either way (the event source mapping deletes it when the
-  /// invocation returns, whatever HTTP status the handler produced), so without
-  /// the DLQ write a permanent failure leaves no trace at all.
+  /// So a failure here is permanent whatever caused it: delivering the record
+  /// again would find no upload. The DLQ write through [onError] is its only
+  /// trace, and the record is done with.
   Future<void> recordOrUndo(String destinationKey, Future<void> Function() record) async {
     try {
       await record();
@@ -39,11 +38,21 @@ Future<void> imageUpload(
       await request.imageStorageService.deleteObject(key: destinationKey);
       _logger.severe('recording $destinationKey failed; the copy was removed', e, st);
       await onError(e, st);
-      rethrow;
     }
   }
 
-  final tags = await request.imageStorageService.getObjectTagging(bucket, uploadKey);
+  final Map<String, String> tags;
+  try {
+    tags = await request.imageStorageService.getObjectTagging(bucket, uploadKey);
+  } on AWSHttpException catch (e) {
+    // the upload is gone: an earlier delivery of this record copied it and
+    // deleted it, and nothing is left to do
+    if ('${e.underlyingException}'.contains('AWS API Error: 404')) {
+      _logger.info('upload $uploadKey is gone; an earlier delivery handled it');
+      return;
+    }
+    rethrow;
+  }
 
   try {
     switch (tags) {

@@ -4,6 +4,7 @@ import 'package:heart/middleware/database.dart';
 import 'package:heart/middleware/s3.dart';
 import 'package:heart/storage/keys.dart';
 import 'package:heart_models/heart_models.dart';
+import 'package:aws_common/aws_common.dart';
 import 'package:mockito/mockito.dart';
 import 'package:relic_core/relic_core.dart';
 import 'package:test/test.dart';
@@ -65,6 +66,26 @@ void main() {
   group('imageUpload — workout image branch', () {
     const bucket = 'content-bucket';
     const uploadKey = 'uploads/abc123.jpg';
+
+    AWSHttpException answered(int status) => AWSHttpException(
+      AWSHttpRequest(method: AWSHttpMethod.get, uri: Uri.parse('https://$bucket.s3.amazonaws.com/$uploadKey')),
+      'AWS API Error: $status\nBody: <Error/>',
+    );
+
+    test('an upload already gone was handled by an earlier delivery: nothing to do', () async {
+      when(imageStorage.getObjectTagging(bucket, uploadKey)).thenThrow(answered(404));
+
+      await imageUpload(request, bucket, uploadKey, onError: onError);
+
+      verifyNever(imageStorage.copyObject(fromKey: anyNamed('fromKey'), toKey: anyNamed('toKey')));
+      expect(errors, isEmpty);
+    });
+
+    test('any other failure to read the tags goes up, to be tried again', () async {
+      when(imageStorage.getObjectTagging(bucket, uploadKey)).thenThrow(answered(503));
+
+      await expectLater(imageUpload(request, bucket, uploadKey, onError: onError), throwsA(isA<AWSHttpException>()));
+    });
 
     test('copies upload to workouts/<hash>/<imageId>.<ext>, deletes upload, records image', () async {
       when(
@@ -231,23 +252,17 @@ void main() {
     test('removes the copied object rather than leaving it unreferenced', () async {
       final destKey = workoutImageKey(userId: 'u1', workoutId: 'w1', imageId: 'i1', ext: 'jpg');
 
-      await expectLater(
-        imageUpload(request, bucket, uploadKey, onError: onError),
-        throwsA(isA<StateError>()),
-      );
+      // done with: the upload is gone, so no later delivery could record it
+      await imageUpload(request, bucket, uploadKey, onError: onError);
 
       verify(imageStorage.copyObject(fromKey: uploadKey, toKey: destKey)).called(1);
       verify(imageStorage.deleteObject(key: destKey)).called(1);
     });
 
-    test('reports through onError, because the SQS message is gone either way', () async {
-      // The event source mapping deletes the message once the invocation
-      // returns, whatever status the handler produced — without the DLQ write a
-      // permanent failure leaves no trace at all.
-      await expectLater(
-        imageUpload(request, bucket, uploadKey, onError: onError),
-        throwsA(isA<StateError>()),
-      );
+    test('reports through onError, its only trace, and is done with', () async {
+      // the copy already deleted the upload: delivering the record again would
+      // find nothing, so the DLQ write is all that is left of it
+      await imageUpload(request, bucket, uploadKey, onError: onError);
 
       expect(errors, hasLength(1));
       expect(errors.first, isA<StateError>());

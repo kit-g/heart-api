@@ -29,7 +29,7 @@ void main() {
     expect((await app.send('POST', '/events', body: {'not': 'an event'})).status, 500);
   });
 
-  test('dispatches an exercise.asset.processed record onto the exercise service (204)', () async {
+  test('dispatches an exercise.asset.processed record onto the exercise service, and has nothing to retry', () async {
     when(app.config.allowNonHttpEvents).thenReturn(true);
     when(app.config.cdnAssetUrl(any)).thenReturn('https://cdn.example/asset');
     when(
@@ -56,7 +56,8 @@ void main() {
         ],
       },
     );
-    expect(res.status, 204);
+    expect(res.status, 200);
+    expect((jsonDecode(res.body) as Map)['batchItemFailures'], isEmpty);
     verify(
       app.db.setExerciseMedia(
         key: 'squat',
@@ -66,61 +67,78 @@ void main() {
     ).called(1);
   });
 
-  /// The endpoint's contract with SQS, both directions.
-  ///
-  /// `204` meaning "processed" was always true and always tested. The converse
-  /// is that every other answer is a normal Lambda result too, deleted the same,
-  /// except the 599 the adapter is told to fail on (heart-api#540).
+  /// The endpoint's contract with SQS (heart-api#540). The adapter hands SQS
+  /// whatever this answers as a successful invocation, so a record to deliver
+  /// again is named in the answer (`ReportBatchItemFailures`), and every other
+  /// record of the batch is done with.
   group('SQS outcome semantics', () {
-    String assetRecord() => jsonEncode({
+    String assetRecord(String key) => jsonEncode({
       'type': 'exercise.asset.processed',
-      'key': 'squat',
-      'asset': {'key': 'exercises/squat/asset.gif', 'width': 200, 'height': 150},
-      'thumbnail': {'key': 'exercises/squat/thumb.gif', 'width': 100, 'height': 75},
+      'key': key,
+      'asset': {'key': 'exercises/$key/asset.gif', 'width': 200, 'height': 150},
+      'thumbnail': {'key': 'exercises/$key/thumb.gif', 'width': 100, 'height': 75},
     });
 
-    Future<({int status, String body, Map<String, String> headers})> sendAsset() => app.send(
-      'POST',
-      '/events',
-      body: {
-        'Records': [
-          {'body': assetRecord()},
-        ],
-      },
-    );
+    Future<({int status, String body, Map<String, String> headers})> sendRecords(List<Map<String, Object>> records) {
+      return app.send('POST', '/events', body: {'Records': records});
+    }
+
+    List<Object?> retried(String body) {
+      return [
+        for (final failure in (jsonDecode(body) as Map)['batchItemFailures'] as List)
+          (failure as Map)['itemIdentifier'],
+      ];
+    }
+
+    void fails(String key, Object error) {
+      when(
+        app.db.setExerciseMedia(key: key, asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
+      ).thenThrow(error);
+    }
 
     setUp(() {
       when(app.config.allowNonHttpEvents).thenReturn(true);
       when(app.config.cdnAssetUrl(any)).thenReturn('https://cdn.example/asset');
-    });
-
-    test('a transient failure answers 599, the status that fails the invocation, so SQS redelivers', () async {
       when(
         app.db.setExerciseMedia(key: anyNamed('key'), asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
-      ).thenThrow(StateError('connection pool exhausted'));
+      ).thenAnswer((_) async {});
+    });
 
-      final answer = await sendAsset();
-      expect(answer.status, RetryEvent.status);
-      expect(answer.body, isNot(contains('pool')), reason: "the error's own words stay in the log");
+    test('a transient failure names its record alone, and the rest of the batch is done with', () async {
+      fails('bench', StateError('connection pool exhausted'));
+
+      final answer = await sendRecords([
+        {'messageId': 'm1', 'body': assetRecord('squat')},
+        {'messageId': 'm2', 'body': assetRecord('bench')},
+        {'messageId': 'm3', 'body': assetRecord('deadlift')},
+      ]);
+      expect(answer.status, 200);
+      expect(retried(answer.body), ['m2']);
+      verify(
+        app.db.setExerciseMedia(key: 'deadlift', asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
+      ).called(1);
     });
 
     test('a 5xx the service raises is transient too', () async {
-      when(
-        app.db.setExerciseMedia(key: anyNamed('key'), asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
-      ).thenThrow(const NotImplemented(reason: 'not yet'));
-
-      expect((await sendAsset()).status, RetryEvent.status);
+      fails('squat', const NotImplemented(reason: 'not yet'));
+      final answer = await sendRecords([
+        {'messageId': 'm1', 'body': assetRecord('squat')},
+      ]);
+      expect(retried(answer.body), ['m1']);
     });
 
-    test('a permanent 4xx is absorbed, because redelivering it cannot change the outcome', () async {
-      when(
-        app.db.setExerciseMedia(key: anyNamed('key'), asset: anyNamed('asset'), thumbnail: anyNamed('thumbnail')),
-      ).thenThrow(const NotFound(type: 'Exercise', id: 'squat'));
+    test('a permanent failure is done with: a 4xx, a shape it cannot read, a body that is not JSON', () async {
+      fails('squat', const NotFound(type: 'Exercise', id: 'squat'));
+      fails('bench', TypeError());
 
-      // 204, so the message is consumed rather than retried three times for
-      // nothing. The DLQ write is what records it; that path builds its own SQS
-      // client and is out of scope here, as noted above.
-      expect((await sendAsset()).status, 204);
+      final answer = await sendRecords([
+        {'messageId': 'm1', 'body': assetRecord('squat')},
+        {'messageId': 'm2', 'body': assetRecord('bench')},
+        {'messageId': 'm3', 'body': 'not json'},
+        {'messageId': 'm4'},
+      ]);
+      expect(answer.status, 200);
+      expect(retried(answer.body), isEmpty);
     });
   });
 }
