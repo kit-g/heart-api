@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- `AwsAnswer` on `AWSHttpException`: `status`, `errorCode` (from an XML or JSON error body) and
+  `transient`, whether the request could go through another time.
+
 ## 1.1.0
 
 - `S3Api.exists(bucket, key)`: a signed HEAD, true on 200 and false on 404.
