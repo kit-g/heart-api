@@ -55,10 +55,11 @@ void main() {
     return item;
   }
 
-  // Forward reads stop short of any transaction still running, and the other
-  // suites sharing this database keep some running: wait for the horizon to pass.
   // a build that shows every kind, unless the test says otherwise
   const everyKind = {'message', 'reaction'};
+
+  // Forward reads stop short of any transaction still running, and the other
+  // suites sharing this database keep some running: wait for the horizon to pass.
 
   Future<Page<ThreadItem>> settled(
     String reader,

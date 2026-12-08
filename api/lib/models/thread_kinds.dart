@@ -12,7 +12,7 @@ const threadItemKinds = <String, ({bool pushes, bool unread})>{
 
 /// What a thread read holds for a build that doesn't say which kinds it shows:
 /// messages, the one kind every build that has threads can show
-/// (heart-api#549). 1.18.0 shows any item it is sent as a message bubble.
+/// (heart-api#549).
 const defaultThreadKinds = {'message'};
 
 /// The kinds that don't count as unread, or move the thread in the inbox, as

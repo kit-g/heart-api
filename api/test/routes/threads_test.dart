@@ -459,6 +459,10 @@ void main() {
       expect(await kindsFor('?kinds='), {'message'});
       expect(await kindsFor('?kinds=message,reaction'), {'message', 'reaction'});
       expect(await kindsFor('?kinds=message,%20reaction,,later'), {'message', 'reaction', 'later'});
+      // nothing a kind could be is no kinds at all, and never reaches the database
+      expect(await kindsFor('?kinds=,%20,'), {'message'});
+      expect(await kindsFor('?kinds=message%00'), {'message'});
+      expect(await kindsFor('?kinds=Reaction,mes%20sage'), {'message'});
     });
 
     for (final (what, query) in [
