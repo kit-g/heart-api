@@ -1,9 +1,11 @@
 import 'package:heart/globals/config.dart';
 import 'package:heart/middleware/database.dart';
+import 'package:heart/events/failures.dart';
 import 'package:heart/middleware/s3.dart';
 import 'package:heart/storage/keys.dart';
 import 'package:heart_aws/heart_aws.dart';
 import 'package:logging/logging.dart' as logging;
+import 'package:postgres/postgres.dart' show ServerException;
 import 'package:relic/relic.dart';
 
 final _logger = logging.Logger('uploads');
@@ -14,36 +16,48 @@ Future<void> imageUpload(
   String uploadKey, {
   required Future<void> Function(Object error, [StackTrace? st]) onError,
 }) async {
-  Future<void> copyImage(String destinationKey) async {
-    await request.imageStorageService.copyObject(fromKey: uploadKey, toKey: destinationKey);
-    await request.imageStorageService.deleteObject(key: uploadKey);
-  }
+  final storage = request.imageStorageService;
 
-  /// Runs [record] after the object has been copied, and undoes the copy if it
-  /// fails.
+  /// Copies the upload to [destinationKey], runs [record], and only then
+  /// deletes the upload: until the row lands, a delivery of this record again
+  /// can do it all again, to the same key, since the key is the upload's own.
   ///
-  /// The row is what makes the object reachable — the client only ever learns
-  /// the key through it. A copy whose row never lands is unreferenced, sits
-  /// under a prefix with no lifecycle rule, and cannot be found again, because
-  /// the destination key carries a per-upload uuid. The copy also already
-  /// deleted the source, so there is nothing to retry from.
-  ///
-  /// Reporting through [onError] matters as much as the cleanup: the SQS
-  /// message is gone either way (the event source mapping deletes it when the
-  /// invocation returns, whatever HTTP status the handler produced), so without
-  /// the DLQ write a permanent failure leaves no trace at all.
-  Future<void> recordOrUndo(String destinationKey, Future<void> Function() record) async {
+  /// A failure worth another try leaves everything as it was and goes up, so
+  /// the record is delivered again. One that can't change removes the copy,
+  /// which no row would ever point to, reports through [onError] and leaves
+  /// the upload to expire. A row already there for the key is this upload
+  /// recorded by a delivery that ran at the same time: done.
+  Future<void> copyAndRecord(String destinationKey, Future<void> Function() record) async {
+    await storage.copyObject(fromKey: uploadKey, toKey: destinationKey);
     try {
       await record();
     } catch (e, st) {
-      await request.imageStorageService.deleteObject(key: destinationKey);
-      _logger.severe('recording $destinationKey failed; the copy was removed', e, st);
-      await onError(e, st);
-      rethrow;
+      switch (e) {
+        case ServerException(code: '23505', constraintName: 'workout_images_key_key'):
+          _logger.info('$destinationKey is already recorded; a delivery at the same time did it');
+        case _ when !e.permanent:
+          rethrow;
+        default:
+          await storage.deleteObject(key: destinationKey);
+          _logger.severe('recording $destinationKey failed for good; the copy was removed', e, st);
+          await onError(e, st);
+          return;
+      }
     }
+    await storage.deleteObject(key: uploadKey);
   }
 
-  final tags = await request.imageStorageService.getObjectTagging(bucket, uploadKey);
+  final Map<String, String> tags;
+  try {
+    tags = await storage.getObjectTagging(bucket, uploadKey);
+  } on AWSHttpException catch (e) {
+    // the upload is gone: an earlier delivery recorded it and deleted it
+    if (e.status == 404) {
+      _logger.info('upload $uploadKey is gone; an earlier delivery handled it');
+      return;
+    }
+    rethrow;
+  }
 
   try {
     switch (tags) {
@@ -56,8 +70,7 @@ Future<void> imageUpload(
           when [userId, workoutId, imageId].every((attr) => attr.isNotEmpty):
         final ext = uploadKey.contains('.') ? uploadKey.split('.').last : 'jpg';
         final destKey = workoutImageKey(userId: userId, workoutId: workoutId, imageId: imageId, ext: ext);
-        await copyImage(destKey);
-        await recordOrUndo(
+        await copyAndRecord(
           destKey,
           () => request.imageDbService.recordImage(
             userId: userId,
@@ -73,14 +86,14 @@ Future<void> imageUpload(
             'user-id': String userId,
           }
           when userId.isNotEmpty:
-        final destKey = 'avatars/$userId';
-        await copyImage(destKey);
-        // No undo here, deliberately: the key is derived from the user id
-        // alone, so a row that fails to update leaves one object the next
-        // upload overwrites — not a new orphan per attempt.
-        await request.profileService.updateAvatarUrl(
-          userId: userId,
-          avatarUrl: request.config.cdnAssetUrl(destKey),
+        // The key is derived from the user id alone, so a copy whose row
+        // failed is one object the next upload overwrites, not a new orphan.
+        await copyAndRecord(
+          'avatars/$userId',
+          () => request.profileService.updateAvatarUrl(
+            userId: userId,
+            avatarUrl: request.config.cdnAssetUrl('avatars/$userId'),
+          ),
         );
 
       // Neither shape: the upload carried tags this handler does not know, so
@@ -91,6 +104,8 @@ Future<void> imageUpload(
         _logger.warning('upload $uploadKey in $bucket matched no handler; tags: $tags');
     }
   } on AWSHttpException catch (e, st) {
+    // a moment's trouble goes up, to be tried again; anything else is reported
+    if (e.transient) rethrow;
     await onError(e, st);
   }
 }
