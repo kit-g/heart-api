@@ -111,8 +111,7 @@ module "monitoring" {
   web_distribution_id   = module.cdn.web_distribution.id
   media_distribution_id = module.cdn.media_distribution.id
   log_group_name        = module.api.log_group_name
-  # the function's own ceiling; with none reserved, the account's quota of 10
-  concurrency_limit = coalesce(module.api.api_concurrency, 10)
+  concurrency_limit     = module.api.api_concurrency
   # No alarms in dev: the topic's subscriber is a human inbox, and dev is where
   # things are meant to break. Same opt-out as the deploy workflow's empty
   # MONITORING_TOPIC_ARN.

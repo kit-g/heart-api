@@ -57,9 +57,15 @@ variable "alarm_topic_arn" {
 
 variable "concurrency_limit" {
   type        = number
+  default     = null
   description = <<-EOT
-    The most instances the API function may run at once: its reserved
-    concurrency. The alarm fires when the function has been at it for five
-    minutes straight.
+    The API function's reserved concurrency, the most instances it may run at
+    once. Null for a function without one, which draws on the account's pool
+    and gets no at-limit alarm.
   EOT
+
+  validation {
+    condition     = var.concurrency_limit == null || try(var.concurrency_limit >= 1, false)
+    error_message = "concurrency_limit must be at least 1, or null."
+  }
 }

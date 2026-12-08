@@ -66,7 +66,7 @@ run "alarms_stay_inside_the_free_tier" {
   }
 }
 
-run "the_concurrency_alarm_waits_for_five_minutes_at_the_ceiling" {
+run "the_concurrency_alarm_needs_the_ceiling_in_every_minute_of_five" {
   command = plan
 
   variables {
@@ -81,9 +81,23 @@ run "the_concurrency_alarm_waits_for_five_minutes_at_the_ceiling" {
       aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].period == 60 &&
       aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].evaluation_periods == 5 &&
       aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].datapoints_to_alarm == 5 &&
-      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].statistic == "Minimum"
+      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].statistic == "Maximum"
     )
-    error_message = "The concurrency alarm should fire only after five whole minutes at the function's limit"
+    error_message = "The concurrency alarm should fire only when every one of five minutes reaches the function's limit"
+  }
+}
+
+run "a_function_without_a_ceiling_gets_no_concurrency_alarm" {
+  command = plan
+
+  variables {
+    alarm_topic_arn   = "arn:aws:sns:ca-central-1:000000000000:monitoring"
+    concurrency_limit = null
+  }
+
+  assert {
+    condition     = !contains(keys(aws_cloudwatch_metric_alarm.this), "lambda_at_concurrency_limit")
+    error_message = "Without a reserved ceiling there is no limit of its own to alarm on"
   }
 }
 

@@ -85,18 +85,22 @@ locals {
       threshold   = 1
     }
 
-    # The function at its ceiling for five minutes straight: every instance it
-    # may run busy, so the next request waits for one or is throttled. A moment
-    # at the ceiling is a burst the reservation is there to absorb, and says
-    # nothing; a warning short of it said nothing either, and fired daily.
+    # The function reaching its ceiling in every minute of a run: HTTP requests
+    # past it are refused at once, queued events wait. A minute that touches the
+    # ceiling is a burst the reservation absorbs, and says nothing; a warning
+    # short of it said nothing either, and fired daily. Maximum, because the
+    # metric is sampled as each invocation starts, so a minute's minimum is its
+    # first start, nearly always 1. A minute in which nothing could start has no
+    # sample at all, and breaks the run: `lambda_throttles` is the alarm for that.
+    # Only for a function with a reserved ceiling of its own.
     lambda_at_concurrency_limit = {
-      description = "The API function has been at its concurrency limit for five minutes."
+      description = "The API function reached its concurrency limit in each of the last ${local.full_minutes} minutes."
       namespace   = "AWS/Lambda"
       metric_name = "ConcurrentExecutions"
       dimensions  = tomap({ FunctionName = var.function_name })
-      statistic   = "Minimum"
+      statistic   = "Maximum"
       period      = 60
-      periods     = 5
+      periods     = local.full_minutes
       operator    = "GreaterThanOrEqualToThreshold"
       threshold   = var.concurrency_limit
     }
@@ -133,6 +137,7 @@ locals {
 
   log_metric_namespace = "Heart/API"
   alarms_enabled       = var.alarm_topic_arn != ""
+  full_minutes         = 5
 }
 
 # Prod logs one JSON object per record, so the filter matches a field rather
@@ -155,7 +160,8 @@ resource "aws_cloudwatch_log_metric_filter" "severe" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "this" {
-  for_each = local.alarms_enabled ? local.alarms : {}
+  # an alarm without a threshold has nothing to watch here
+  for_each = local.alarms_enabled ? { for name, alarm in local.alarms : name => alarm if alarm.threshold != null } : {}
 
   alarm_name          = "${var.name_prefix}-${replace(each.key, "_", "-")}"
   alarm_description   = each.value.description

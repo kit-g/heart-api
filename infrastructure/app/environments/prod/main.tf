@@ -106,9 +106,8 @@ module "monitoring" {
   web_distribution_id   = module.cdn.web_distribution.id
   media_distribution_id = module.cdn.media_distribution.id
   log_group_name        = module.api.log_group_name
-  # the function's own ceiling; with none reserved, the account's quota of 10
-  concurrency_limit = coalesce(module.api.api_concurrency, 10)
-  alarm_topic_arn   = module.api.monitoring_topic_arn
+  concurrency_limit     = module.api.api_concurrency
+  alarm_topic_arn       = module.api.monitoring_topic_arn
 }
 
 # Sign in with Apple. Only the key itself is a secret: the team, key and client
