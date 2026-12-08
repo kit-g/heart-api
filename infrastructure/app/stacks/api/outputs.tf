@@ -46,3 +46,8 @@ output "mcp_distribution" {
     hosted_zone_id = aws_cloudfront_distribution.mcp.hosted_zone_id
   }
 }
+
+output "api_concurrency" {
+  description = "Concurrent executions reserved for the API function; null when none are."
+  value       = var.api_concurrency
+}

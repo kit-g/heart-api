@@ -6,9 +6,10 @@
 # billing decision attached. Two things stay out of the tier and so out of here:
 # composite alarms, and anomaly-detection or metric-math alarms.
 #
-# Every alarm is single-metric, one evaluation period, and `notBreaching` on
-# missing data: these metrics are absent when nothing is happening, and absent
-# must not read as broken. No `ok_actions` — the topic's subscriber is a human
+# Every alarm is single-metric and `notBreaching` on missing data: these metrics
+# are absent when nothing is happening, and absent must not read as broken. Each
+# fires on one period, except where a moment over the line is normal and only a
+# stretch of it is news. No `ok_actions` — the topic's subscriber is a human
 # inbox that also receives support mail, so recovery is something to read on the
 # dashboard rather than another message.
 
@@ -33,6 +34,7 @@ locals {
       dimensions  = tomap({ QueueName = var.events_dlq_name })
       statistic   = "Maximum"
       period      = 300
+      periods     = 1
       operator    = "GreaterThanOrEqualToThreshold"
       threshold   = 1
     }
@@ -49,6 +51,7 @@ locals {
       dimensions  = tomap({ QueueName = var.events_queue_name })
       statistic   = "Maximum"
       period      = 300
+      periods     = 1
       operator    = "GreaterThanThreshold"
       threshold   = 3600
     }
@@ -63,6 +66,7 @@ locals {
       dimensions  = tomap({ FunctionName = var.function_name })
       statistic   = "Sum"
       period      = 300
+      periods     = 1
       operator    = "GreaterThanOrEqualToThreshold"
       threshold   = 1
     }
@@ -76,21 +80,25 @@ locals {
       dimensions  = tomap({ FunctionName = var.function_name })
       statistic   = "Sum"
       period      = 300
+      periods     = 1
       operator    = "GreaterThanOrEqualToThreshold"
       threshold   = 1
     }
 
-    # The warning ahead of the throttling above, while a limit increase is still
-    # a decision rather than an incident.
-    lambda_near_concurrency_limit = {
-      description = "Concurrent executions are approaching the account limit."
+    # The function at its ceiling for five minutes straight: every instance it
+    # may run busy, so the next request waits for one or is throttled. A moment
+    # at the ceiling is a burst the reservation is there to absorb, and says
+    # nothing; a warning short of it said nothing either, and fired daily.
+    lambda_at_concurrency_limit = {
+      description = "The API function has been at its concurrency limit for five minutes."
       namespace   = "AWS/Lambda"
       metric_name = "ConcurrentExecutions"
       dimensions  = tomap({ FunctionName = var.function_name })
-      statistic   = "Maximum"
-      period      = 300
+      statistic   = "Minimum"
+      period      = 60
+      periods     = 5
       operator    = "GreaterThanOrEqualToThreshold"
-      threshold   = var.concurrency_alarm_threshold
+      threshold   = var.concurrency_limit
     }
 
     # 5xx only. 4xx is the client's business and belongs to whatever watches
@@ -102,6 +110,7 @@ locals {
       dimensions  = tomap({ ApiName = var.api_gateway_name })
       statistic   = "Sum"
       period      = 300
+      periods     = 1
       operator    = "GreaterThanOrEqualToThreshold"
       threshold   = 1
     }
@@ -116,6 +125,7 @@ locals {
       dimensions  = tomap({})
       statistic   = "Sum"
       period      = 300
+      periods     = 1
       operator    = "GreaterThanOrEqualToThreshold"
       threshold   = 1
     }
@@ -156,7 +166,8 @@ resource "aws_cloudwatch_metric_alarm" "this" {
   period              = each.value.period
   comparison_operator = each.value.operator
   threshold           = each.value.threshold
-  evaluation_periods  = 1
+  evaluation_periods  = each.value.periods
+  datapoints_to_alarm = each.value.periods
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [var.alarm_topic_arn]
