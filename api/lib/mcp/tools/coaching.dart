@@ -275,6 +275,7 @@ final List<McpTool> _coachTools = [
       }
       final client = await request.client(clientId, lifts: .own);
       final done = {...?(view.position['done'] as List?)};
+      final remaining = [...?(view.position['remaining'] as List?)];
       final program = view.program;
       return {
         'client': ?client.name,
@@ -291,6 +292,7 @@ final List<McpTool> _coachTools = [
             {
               'id': session.id,
               'done': done.contains(session.id),
+              'left': remaining.where((id) => id == session.id).length,
               if (session.assignedBy?.id == request.userId) 'sentByYou': true,
               ..._quoted(
                 {

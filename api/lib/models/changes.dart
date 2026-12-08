@@ -44,7 +44,7 @@ class ChangeCursor {
 /// they stand now) and the ids of those deleted, since a cursor.
 class WorkoutChanges {
   final List<Workout> upserted;
-  final List<({String id, DateTime deletedAt})> deleted;
+  final List<DeletedWorkout> deleted;
 
   /// Where the next poll starts. Null only when the feed has never had
   /// anything to report, which is the same as starting from the beginning.

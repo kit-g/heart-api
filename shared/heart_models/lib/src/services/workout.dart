@@ -1,6 +1,7 @@
 import '../models/exercise_set.dart';
 import '../models/misc.dart';
 import '../models/workout.dart';
+import '../models/workout_changes.dart';
 
 abstract interface class GalleryService {
   Future<ProgressGalleryResponse> getWorkoutGallery({String? cursor, String? userId});
@@ -68,6 +69,10 @@ abstract interface class RemoteWorkoutService implements FileUploadService, Gall
   });
 
   Future<Workout> saveWorkout(Workout workout);
+
+  /// The user's own workouts created, changed or deleted since [since], at
+  /// most [limit]: `GET /workouts/changes`.
+  Future<WorkoutChangesPage> getWorkoutChanges({String? since, int? limit});
 
   Future<Workout> editWorkout(Workout updated);
 

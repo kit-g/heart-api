@@ -638,7 +638,8 @@ final List<McpTool> tools = [
     name: 'get_program',
     title: 'Get a program',
     description:
-        'One program in full: its sessions in order with which are done in the open cycle, the next one, and each '
+        'One program in full: its sessions in order with which are done in the open cycle and how many times each '
+        'is left in it (a program with fewer sessions than times a week goes round them), the next one, and each '
         "exercise's growth rule and current base. A base is the number the rule grows: a training max or working "
         'weight in kg, a duration in seconds, a distance in km. A lift used in two sessions (heavy one day, light '
         'another) may keep a rule, a base and a stage per session, under slots. A stages rule moves through set '
@@ -708,6 +709,8 @@ final List<McpTool> tools = [
             {
               'id': template.id,
               'done': position.done.contains(template.id),
+              // a week with fewer sessions than times a week holds some more than once
+              'left': position.remaining.where((id) => id == template.id).length,
               ...template.quotedIfAssigned({
                 'name': template.name ?? 'Untitled',
                 'note': ?template.note,

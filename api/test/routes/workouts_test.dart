@@ -5,6 +5,7 @@ import 'package:heart/globals/config.dart';
 import 'package:heart/globals/globals.dart';
 import 'package:heart/middleware/database.dart';
 import 'package:heart/middleware/s3.dart';
+import 'package:heart/models/changes.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/imports.dart';
 import 'package:heart/routes/workouts.dart';
@@ -64,6 +65,55 @@ void main() {
   Request getReq({Map<String, String> query = const {}}) => wire(
     bareRequest(method: Method.get, path: '/accounts/$_targetUserId/workouts', query: query),
   );
+
+  group('getWorkoutChanges (heart-api#542)', () {
+    test("answers the feed in the app's workout shape, with the cursor to pass back", () async {
+      const since = ChangeCursor(xid: '41', id: '0198c1a2-b3c4-7d5e-8f60-718293a4b5c6');
+      when(
+        workouts.getWorkoutChanges(
+          userId: _meId,
+          since: argThat(
+            predicate<ChangeCursor?>((cursor) => cursor?.xid == '41' && cursor?.id == since.id),
+            named: 'since',
+          ),
+          limit: 20,
+          imageUrl: anyNamed('imageUrl'),
+          locale: anyNamed('locale'),
+        ),
+      ).thenAnswer(
+        (_) async => WorkoutChanges(
+          upserted: [_fakeWorkout('w-1')],
+          deleted: [(id: 'w-2', deletedAt: DateTime.utc(2026, 12, 1))],
+          cursor: const ChangeCursor(xid: '42', id: '0198c1a2-b3c4-7d5e-8f60-718293a4b5c7'),
+          hasMore: true,
+        ),
+      );
+
+      final req = wire(
+        bareRequest(method: Method.get, path: '/workouts/changes', query: {'since': '$since', 'limit': '20'}),
+      );
+      final page = (await getWorkoutChanges(req)).toMap();
+
+      expect(page['workouts'], [_fakeWorkout('w-1').toMap()]);
+      expect(page['deleted'], [
+        {'id': 'w-2', 'deletedAt': '2026-12-01T00:00:00.000Z'},
+      ]);
+      expect(page['cursor'], const ChangeCursor(xid: '42', id: '0198c1a2-b3c4-7d5e-8f60-718293a4b5c7').toString());
+      expect(page['hasMore'], isTrue);
+
+      // and the app reads it back as it was sent
+      final read = WorkoutChangesPage.fromJson(jsonDecode(jsonEncode(page)) as Map);
+      expect(read.workouts.single.id, 'w-1');
+      expect(read.deleted.single, (id: 'w-2', deletedAt: DateTime.utc(2026, 12, 1)));
+      expect(read.cursor, page['cursor']);
+      expect(read.hasMore, isTrue);
+    });
+
+    test('a cursor that is not one is the caller\'s mistake', () async {
+      final req = wire(bareRequest(method: Method.get, path: '/workouts/changes', query: {'since': 'nonsense'}));
+      await expectLater(getWorkoutChanges(req), throwsA(isA<BadRequest>()));
+    });
+  });
 
   group('getTargetUserWorkoutsFor', () {
     test('omits cursor when there is no next page', () async {

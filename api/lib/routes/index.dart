@@ -175,6 +175,7 @@ final routes = <(String, Method), ModelHandler>{
   ('/workouts/imports', .post): workouts.importWorkouts,
   ('/workouts/images', .get): images.getGallery,
   ('/workouts/hidden', .get): workouts.getHiddenWorkouts,
+  ('/workouts/changes', .get): workouts.getWorkoutChanges,
   ('/workouts/:workoutId', .get): workouts.getWorkout,
   ('/workouts/:workoutId', .put): workouts.updateWorkout,
   ('/workouts/:workoutId', .patch): workouts.patchWorkout,

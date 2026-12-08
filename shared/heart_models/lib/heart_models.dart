@@ -45,6 +45,7 @@ export 'src/models/tolerant.dart' hide readIndexed, splice;
 export 'src/models/utils.dart';
 export 'src/models/uuid.dart';
 export 'src/models/workout.dart';
+export 'src/models/workout_changes.dart';
 export 'src/services/accounts.dart';
 export 'src/services/anomalies.dart';
 export 'src/services/charts.dart';

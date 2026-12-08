@@ -91,7 +91,7 @@ mixin _Workouts on _DatabaseBase implements ApiWorkoutService {
     final page = hasMore ? changes.sublist(0, limit) : changes;
 
     final upserted = <Workout>[];
-    final deleted = <({String id, DateTime deletedAt})>[];
+    final deleted = <DeletedWorkout>[];
     for (final change in page) {
       if (change['deleted'] == true) {
         deleted.add((id: change['id'].toString(), deletedAt: change['at'] as DateTime));

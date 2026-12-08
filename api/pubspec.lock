@@ -309,7 +309,7 @@ packages:
       path: "../shared/heart_models"
       relative: true
     source: path
-    version: "2.72.1"
+    version: "2.74.0"
   http:
     dependency: transitive
     description:

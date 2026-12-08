@@ -45,6 +45,16 @@ void main() {
   }
 
   group('getWorkoutChanges', () {
+    test('a workout stored without a name, as an import can store one, comes through', () async {
+      final user = await h.seedProfile();
+      final unnamed = await h.seedWorkout(userId: user);
+      await h.exec('UPDATE workouts SET name = NULL WHERE id = @w::uuid', {'w': unnamed});
+
+      final feed = await eventually(() => changes(user), (c) => c.upserted.isNotEmpty);
+      expect(feed.upserted.single.id, unnamed);
+      expect(feed.upserted.single.name, isNull);
+    });
+
     test('lists changes oldest first, and an up-to-date cursor finds nothing new', () async {
       final user = await h.seedProfile();
       final older = await h.seedWorkout(userId: user, name: 'older', withExercise: true);

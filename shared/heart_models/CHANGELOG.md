@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.74.0
+
+A program with fewer sessions than its times a week fills the week (heart-api#521).
+
+- Changed: `ProgramPosition.of` fills a cycle with fewer sessions than `Program.perWeek` by going
+  round them in turn, and the turn carries over: one session three times a week is a cycle of
+  three, two are A, B, A, then B, A, B, and a new phase starts its own turn. Only sessions joined by
+  then count, so one added later changes no week behind it. Not a week of tests, and not a cycle
+  opened before 2026-12-15, which counts as before. A finished program has nothing `remaining`. Programs with as many sessions as `perWeek`, or more, or
+  none, are unchanged.
+- `remaining` holds a session once for each time still to do; `done` a session done as often as
+  the cycle holds it.
+- Added: `ProgramPosition.sessionsIn(week)`, what a week holds, the open one or one ahead, for a
+  calendar of the weeks to come; empty for one behind or past the program's end.
+
+## 2.73.0
+
+The app can follow its own workouts as a change feed (heart-api#542, for heart-of-yours#801).
+
+- Added: `WorkoutChangesPage`: `workouts`, `unread` (the workouts this build could not read, raw),
+  `deleted` as `DeletedWorkout` (`id`, `deletedAt`), `cursor` and `hasMore`. `fromJson` reads the
+  workouts one by one, so one it can't read is set aside rather than failing the page.
+- Added: `RemoteWorkoutService.getWorkoutChanges({since, limit})`, for `GET /workouts/changes`. An
+  implementer of the interface adds it.
+- Fixed: `Workout.fromRow` reads a workout without a name, which an import can store, instead of
+  throwing.
+
 ## 2.72.1
 
 - Fixed: a profile's name reads back. `Profile.toMap` writes it under `name`, which is how the
