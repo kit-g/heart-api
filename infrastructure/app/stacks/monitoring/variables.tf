@@ -55,12 +55,11 @@ variable "alarm_topic_arn" {
   EOT
 }
 
-variable "concurrency_alarm_threshold" {
+variable "concurrency_limit" {
   type        = number
-  default     = 8
   description = <<-EOT
-    ConcurrentExecutions level that fires the leading-indicator alarm. Set below
-    the account's concurrent-execution limit, which is where throttling starts:
-    this is the warning that arrives while a limit increase is still a choice.
+    The most instances the API function may run at once: its reserved
+    concurrency. The alarm fires when the function has been at it for five
+    minutes straight.
   EOT
 }

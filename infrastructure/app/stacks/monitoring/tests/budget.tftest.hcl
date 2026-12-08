@@ -21,6 +21,7 @@ variables {
   web_distribution_id   = "E1WEB"
   media_distribution_id = "E1MEDIA"
   log_group_name        = "/aws/lambda/heart-api"
+  concurrency_limit     = 12
 }
 
 run "alarms_stay_inside_the_free_tier" {
@@ -62,6 +63,27 @@ run "alarms_stay_inside_the_free_tier" {
       alarm.treat_missing_data == "notBreaching"
     ])
     error_message = "Missing data must not read as breaching"
+  }
+}
+
+run "the_concurrency_alarm_waits_for_five_minutes_at_the_ceiling" {
+  command = plan
+
+  variables {
+    alarm_topic_arn = "arn:aws:sns:ca-central-1:000000000000:monitoring"
+  }
+
+  # A moment at the ceiling is a burst the reservation absorbs; five minutes
+  # of every minute at it is the news.
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].threshold == 12 &&
+      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].period == 60 &&
+      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].evaluation_periods == 5 &&
+      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].datapoints_to_alarm == 5 &&
+      aws_cloudwatch_metric_alarm.this["lambda_at_concurrency_limit"].statistic == "Minimum"
+    )
+    error_message = "The concurrency alarm should fire only after five whole minutes at the function's limit"
   }
 }
 
