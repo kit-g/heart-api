@@ -10,7 +10,13 @@ const threadItemKinds = <String, ({bool pushes, bool unread})>{
   'reaction': (pushes: false, unread: false),
 };
 
-/// The kinds that don't count as unread, as the inbox's query takes them.
+/// What a thread read holds for a build that doesn't say which kinds it shows:
+/// messages, the one kind every build that has threads can show
+/// (heart-api#549). 1.18.0 shows any item it is sent as a message bubble.
+const defaultThreadKinds = {'message'};
+
+/// The kinds that don't count as unread, or move the thread in the inbox, as
+/// the inbox's query takes them.
 final quietThreadKinds = [
   for (final MapEntry(:key, :value) in threadItemKinds.entries)
     if (!value.unread) key,

@@ -6,6 +6,7 @@ import 'package:heart/models/oauth.dart';
 import 'package:heart/models/profile.dart';
 import 'package:heart/models/programs.dart';
 import 'package:heart/models/skips.dart';
+import 'package:heart/models/threads.dart';
 import 'package:heart/models/tokens.dart';
 import 'package:heart/models/workouts.dart';
 import 'package:heart/models/coach_library.dart';
@@ -24,7 +25,7 @@ final _programsProperty = ContextProperty<ProgramService>('ProgramService');
 final _invitationsProperty = ContextProperty<InvitationService>('InvitationService');
 final _pushProperty = ContextProperty<PushService>('PushService');
 final _keysProperty = ContextProperty<KeyService>('KeyService');
-final _threadsProperty = ContextProperty<ThreadService>('ThreadService');
+final _threadsProperty = ContextProperty<ApiThreadService>('ApiThreadService');
 final _notesProperty = ContextProperty<CoachNoteService>('CoachNoteService');
 final _reportsProperty = ContextProperty<ReportService>('ReportService');
 final _coachLibraryProperty = ContextProperty<CoachLibraryService>('CoachLibraryService');
@@ -113,7 +114,7 @@ Middleware rosterDb({required RosterService db}) {
   };
 }
 
-Middleware threadsDb({required ThreadService db}) {
+Middleware threadsDb({required ApiThreadService db}) {
   return (Handler next) {
     return (request) {
       _threadsProperty[request] = db;
@@ -316,9 +317,9 @@ extension DatabaseContext on Request {
 
   set rosterService(RosterService v) => _rosterProperty[this] = v;
 
-  ThreadService get threadService => _threadsProperty.get(this);
+  ApiThreadService get threadService => _threadsProperty.get(this);
 
-  set threadService(ThreadService v) => _threadsProperty[this] = v;
+  set threadService(ApiThreadService v) => _threadsProperty[this] = v;
 
   CoachNoteService get noteService => _notesProperty.get(this);
 

@@ -1,6 +1,6 @@
 part of 'db.dart';
 
-mixin _Threads on _DatabaseBase implements ThreadService, CoachNoteService, ReportService {
+mixin _Threads on _DatabaseBase implements ApiThreadService, CoachNoteService, ReportService {
   @override
   Future<Thread?> openThread({required String userId, required String connectionId}) async {
     final rows = await _pool.execute(
@@ -109,6 +109,7 @@ mixin _Threads on _DatabaseBase implements ThreadService, CoachNoteService, Repo
     String? subjectType,
     String? subjectId,
     int limit = 50,
+    Set<String> kinds = defaultThreadKinds,
   }) async {
     final after = since == null ? null : ChangeCursor.parse(since);
     final until = before == null ? null : ChangeCursor.parse(before);
@@ -121,6 +122,7 @@ mixin _Threads on _DatabaseBase implements ThreadService, CoachNoteService, Repo
         'itemId': after?.id ?? until?.id,
         'subjectType': subjectType,
         'subjectId': subjectId,
+        'kinds': kinds.toList(),
         'limit': limit + 1,
       },
     );

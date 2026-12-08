@@ -108,7 +108,19 @@ class ThreadItemsQuery {
   final String? subjectId;
   final int limit;
 
-  const new _({this.since, this.before, this.subjectType, this.subjectId, required this.limit});
+  /// The kinds the reader's build shows, from `?kinds=message,reaction`; a
+  /// build that names none shows messages alone. A word no item has matches
+  /// nothing.
+  final Set<String> kinds;
+
+  const new _({
+    this.since,
+    this.before,
+    this.subjectType,
+    this.subjectId,
+    required this.limit,
+    required this.kinds,
+  });
 
   static ThreadItemsQuery fromRequest(Request req) {
     final query = req.url.queryParameters;
@@ -125,6 +137,13 @@ class ThreadItemsQuery {
       subjectType: subjectType,
       subjectId: subjectId,
       limit: PageQuery.fromRequest(req).limit,
+      kinds: switch (query['kinds']) {
+        final String listed when listed.trim().isNotEmpty => {
+          for (final kind in listed.split(','))
+            if (kind.trim().isNotEmpty) kind.trim(),
+        },
+        _ => defaultThreadKinds,
+      },
     );
   }
 }

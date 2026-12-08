@@ -21,6 +21,7 @@ import 'package:heart/models/programs.dart';
 import 'package:heart/models/roster.dart';
 import 'package:heart/models/skips.dart';
 import 'package:heart/models/thread_kinds.dart';
+import 'package:heart/models/threads.dart';
 import 'package:heart/models/tokens.dart';
 import 'package:heart/models/workouts.dart';
 import 'package:heart_models/heart_models.dart' hide WorkoutService, TemplateService, ExerciseService;
@@ -281,7 +282,7 @@ class Database extends _DatabaseBase
         InvitationService,
         PushService,
         KeyService,
-        ThreadService,
+        ApiThreadService,
         RosterService,
         CoachLibraryService,
         ProgramChangeService,

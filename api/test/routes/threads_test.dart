@@ -424,6 +424,43 @@ void main() {
       ).called(1);
     });
 
+    test('a build names the kinds it shows; one that names none is sent messages alone (heart-api#549)', () async {
+      when(
+        app.db.getThreadItems(
+          userId: anyNamed('userId'),
+          threadId: anyNamed('threadId'),
+          since: anyNamed('since'),
+          before: anyNamed('before'),
+          subjectType: anyNamed('subjectType'),
+          subjectId: anyNamed('subjectId'),
+          limit: anyNamed('limit'),
+          kinds: anyNamed('kinds'),
+        ),
+      ).thenAnswer((_) async => Page(items: [stored(cursor: 'next')], hasMore: false));
+
+      Future<Set<String>> kindsFor(String query) async {
+        expect((await app.send('GET', '/threads/$thread/items$query')).status, 200);
+        return verify(
+              app.db.getThreadItems(
+                userId: anyNamed('userId'),
+                threadId: anyNamed('threadId'),
+                since: anyNamed('since'),
+                before: anyNamed('before'),
+                subjectType: anyNamed('subjectType'),
+                subjectId: anyNamed('subjectId'),
+                limit: anyNamed('limit'),
+                kinds: captureAnyNamed('kinds'),
+              ),
+            ).captured.single
+            as Set<String>;
+      }
+
+      expect(await kindsFor(''), {'message'});
+      expect(await kindsFor('?kinds='), {'message'});
+      expect(await kindsFor('?kinds=message,reaction'), {'message', 'reaction'});
+      expect(await kindsFor('?kinds=message,%20reaction,,later'), {'message', 'reaction', 'later'});
+    });
+
     for (final (what, query) in [
       ('both a since and a before', 'since=a&before=b'),
       ('a subject the database can\'t store', 'subjectType=workout&subjectId=w%00'),

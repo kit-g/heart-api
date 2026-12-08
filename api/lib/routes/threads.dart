@@ -90,6 +90,7 @@ Future<Paginated<ThreadItem>> getThreadItems(Request req) async {
     subjectType: query.subjectType,
     subjectId: query.subjectId,
     limit: query.limit,
+    kinds: query.kinds,
   );
   return Paginated<ThreadItem>.from(page, itemsKey: 'items', cursorOf: (item) => item.cursor!);
 }
