@@ -100,7 +100,7 @@ String _commitment(Object? value) {
   throw const BadRequest(code: 'invalid_commitment', reason: 'commitment must be 32 bytes, base64');
 }
 
-/// `GET /threads/:threadId/items?since=&before=&subjectType=&subjectId=&limit=`.
+/// `GET /threads/:threadId/items?since=&before=&subjectType=&subjectId=&kinds=&limit=`.
 class ThreadItemsQuery {
   final String? since;
   final String? before;
@@ -108,7 +108,19 @@ class ThreadItemsQuery {
   final String? subjectId;
   final int limit;
 
-  const new _({this.since, this.before, this.subjectType, this.subjectId, required this.limit});
+  /// The kinds the reader's build shows, from `?kinds=message,reaction`; a
+  /// build that names none shows messages alone. Only a word a kind could be
+  /// counts, and one no item has matches nothing.
+  final Set<String> kinds;
+
+  const new _({
+    this.since,
+    this.before,
+    this.subjectType,
+    this.subjectId,
+    required this.limit,
+    required this.kinds,
+  });
 
   static ThreadItemsQuery fromRequest(Request req) {
     final query = req.url.queryParameters;
@@ -125,6 +137,13 @@ class ThreadItemsQuery {
       subjectType: subjectType,
       subjectId: subjectId,
       limit: PageQuery.fromRequest(req).limit,
+      kinds: switch ({
+        for (final kind in (query['kinds'] ?? '').split(','))
+          if (_snakeWord.hasMatch(kind.trim())) kind.trim(),
+      }) {
+        final Set<String> named when named.isNotEmpty => named,
+        _ => defaultThreadKinds,
+      },
     );
   }
 }

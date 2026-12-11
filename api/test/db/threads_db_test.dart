@@ -55,11 +55,21 @@ void main() {
     return item;
   }
 
+  // a build that shows every kind, unless the test says otherwise
+  const everyKind = {'message', 'reaction'};
+
   // Forward reads stop short of any transaction still running, and the other
   // suites sharing this database keep some running: wait for the horizon to pass.
-  Future<Page<ThreadItem>> settled(String reader, String thread, String? since, int count) async {
+
+  Future<Page<ThreadItem>> settled(
+    String reader,
+    String thread,
+    String? since,
+    int count, {
+    Set<String> kinds = everyKind,
+  }) async {
     for (var i = 0; ; i++) {
-      final page = await h.db.getThreadItems(userId: reader, threadId: thread, since: since);
+      final page = await h.db.getThreadItems(userId: reader, threadId: thread, since: since, kinds: kinds);
       if (page.items.length >= count || i == 50) return page;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
@@ -72,7 +82,7 @@ void main() {
   // A read hands out cursors, and a send doesn't.
   Future<String> cursorOf(String reader, String thread, ThreadItem item) async {
     for (var i = 0; ; i++) {
-      final page = await h.db.getThreadItems(userId: reader, threadId: thread, limit: 100);
+      final page = await h.db.getThreadItems(userId: reader, threadId: thread, limit: 100, kinds: everyKind);
       if (page.items.where((each) => each.id == item.id).firstOrNull case final read?) return read.cursor!;
       if (i == 50) fail('${item.id} never became readable');
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -366,6 +376,41 @@ void main() {
 
       expect((await h.db.getThreads(userId: b)).single.unread, 0);
       expect((await newest(b, thread, count: 2)).first.kind, 'reaction', reason: 'it reads like any item');
+    });
+
+    test("a reaction doesn't move the thread in the inbox (heart-api#549)", () async {
+      final (a, b, thread) = await open();
+      final message = await say(b, thread);
+      await newest(a, thread);
+      final before = (await h.db.getThreads(userId: a)).single.lastAt;
+      expect(before, isNotNull);
+
+      await say(a, thread, kind: 'reaction', subjectType: 'message', subjectId: message.id);
+      await newest(a, thread, count: 2);
+      expect((await h.db.getThreads(userId: a)).single.lastAt, before);
+      expect((await h.db.getThreads(userId: b)).single.lastAt, before);
+
+      // a message does
+      await say(a, thread);
+      await newest(a, thread, count: 3);
+      expect((await h.db.getThreads(userId: b)).single.lastAt!.isAfter(before!), isTrue);
+    });
+
+    test("a build that doesn't say it shows reactions isn't sent them (heart-api#549)", () async {
+      final (a, b, thread) = await open();
+      final message = await say(b, thread);
+      await say(a, thread, kind: 'reaction', subjectType: 'message', subjectId: message.id);
+      final later = await say(a, thread);
+      await newest(b, thread, count: 3);
+
+      // 1.18.0 sends no kinds, and shows whatever it is sent as a message
+      final old = await h.db.getThreadItems(userId: b, threadId: thread);
+      expect(old.items.map((item) => item.id), [later.id, message.id]);
+      final forward = await h.db.getThreadItems(userId: b, threadId: thread, since: old.items.last.cursor);
+      expect(forward.items.map((item) => item.id), [later.id]);
+
+      final both = await h.db.getThreadItems(userId: b, threadId: thread, kinds: everyKind);
+      expect(both.items.map((item) => item.kind), ['message', 'reaction', 'message']);
     });
 
     test('an offline message stored later still counts', () async {

@@ -2,8 +2,10 @@ part of '../db.dart';
 
 /// One thread as one of its people sees it, `t` being the thread: who the other is,
 /// when something last arrived, and what's unread. A quiet kind (`@quietKinds`),
-/// such as a reaction, arrives but isn't something to read. The last arrival is the newest
-/// item in stored order, since a device's own time can be days old or years ahead.
+/// such as a reaction, arrives but isn't something to read, and doesn't move the
+/// thread in the inbox: a cheer on a week-old message isn't news. The last arrival
+/// is the newest of the rest in stored order, since a device's own time can be days
+/// old or years ahead.
 const _threadAsSeen = '''
 SELECT
   t.id,
@@ -18,6 +20,7 @@ SELECT
     SELECT i.created_at
     FROM thread_items i
     WHERE i.thread_id = t.id
+      AND i.kind <> ALL (@quietKinds::text[])
     ORDER BY i.xid DESC, i.id DESC
     LIMIT 1
   ) AS last_at,
@@ -215,6 +218,7 @@ $_cursorStale
     AND $after
     AND (@subjectType::text IS NULL OR subject_type = @subjectType)
     AND (@subjectId::text IS NULL OR subject_id = @subjectId)
+    AND kind = ANY (@kinds::text[])
   ORDER BY $order
   LIMIT @limit
 )

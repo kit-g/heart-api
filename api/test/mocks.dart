@@ -4,6 +4,7 @@ import 'package:heart/middleware/events.dart';
 import 'package:heart/models/anomalies.dart';
 import 'package:heart/models/apple.dart';
 import 'package:heart/models/creates.dart';
+import 'package:heart/models/threads.dart';
 import 'package:heart/models/exercise_preferences.dart';
 import 'package:heart/models/exercises.dart';
 import 'package:heart/models/exports.dart';
@@ -44,7 +45,7 @@ import 'package:mockito/annotations.dart';
   InvitationService,
   PushService,
   KeyService,
-  ThreadService,
+  ApiThreadService,
   RosterService,
   CoachLibraryService,
   ProgramChangeService,
