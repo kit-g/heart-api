@@ -463,6 +463,34 @@ void main() {
       }
     });
 
+    test('a more-reps rule takes whole reps, with or without a top (heart-api#562)', () async {
+      Future<ProgramCreateIn> read(Map<String, dynamic> rule) => ProgramCreateIn.fromRequest(
+        req(
+          body: {
+            'name': 'p',
+            'rules': {_bench: rule},
+          },
+        ),
+      );
+
+      final input = await read({'kind': 'moreReps', 'step': 1, 'top': 15});
+      expect(input.program.rules[_bench], const MoreReps(step: 1, top: 15));
+      expect((await read({'kind': 'moreReps', 'step': 2})).program.rules[_bench], const MoreReps(step: 2));
+      for (final rule in [
+        {'kind': 'moreReps'},
+        {'kind': 'moreReps', 'step': 0},
+        {'kind': 'moreReps', 'step': 1.5},
+        {'kind': 'moreReps', 'step': 1, 'top': 0},
+        {
+          'kind': 'moreReps',
+          'step': 1,
+          'miss': {'after': 2},
+        },
+      ]) {
+        await expectLater(read(rule), badRequest('invalid_rule'), reason: '$rule');
+      }
+    });
+
     test('a lighter week is an action', () async {
       final input = await ProgramActionIn.fromRequest(req(body: {'kind': 'lighter', 'at': '2026-10-15T08:00:00Z'}));
       expect(input.action.kind, ProgramActionKind.lighter);

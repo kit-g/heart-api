@@ -641,7 +641,8 @@ final List<McpTool> tools = [
         'One program in full: its sessions in order with which are done in the open cycle and how many times each '
         'is left in it (a program with fewer sessions than times a week goes round them), the next one, and each '
         "exercise's growth rule and current base. A base is the number the rule grows: a training max or working "
-        'weight in kg, a duration in seconds, a distance in km. A lift used in two sessions (heavy one day, light '
+        'weight in kg, a duration in seconds, a distance in km, or under moreReps the reps added to each set. On '
+        'an assisted exercise the weight is help, so progress lowers it. A lift used in two sessions (heavy one day, light '
         'another) may keep a rule, a base and a stage per session, under slots. A stages rule moves through set '
         'schemes on a miss; stage is the one it is on, from 0. The position is computed from the workouts and skips '
         'the user logged against the program, never stored. nextSession is the session up next as the app will '
