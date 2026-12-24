@@ -62,7 +62,8 @@ abstract interface class PlannedSession implements Model {
   /// - A test session's working sets plan no weight.
   /// - A lighter cycle keeps the first [Deload.volume] of the working sets
   ///   (rounded up, at least one), warm-ups all, and takes [Deload.load] of
-  ///   each worked-out weight, rounded down the same way.
+  ///   each worked-out weight, rounded down the same way. Assisted work gets as
+  ///   much more help instead, rounded up.
   factory of(
     Program program,
     Template session, {
@@ -86,17 +87,18 @@ abstract interface class PlannedSession implements Model {
       _ => 2.5,
     };
 
-    num? weigh(num share, String exerciseId, ProgramBase? base, {String? slot}) {
+    num? weigh(num share, String exerciseId, ProgramBase? base, {String? slot, required bool assisted}) {
       if (base == null) return null;
       final step = stepOf(exerciseId, slot: slot);
       final weight = roundDown(share * base.value, step);
-      return lighter ? roundDown(weight * load, step) : weight;
+      return lighter ? easedTo(load, weight, step, assisted: assisted) : weight;
     }
 
     final exercises = <PlannedExercise>[];
     for (final exercise in session) {
       final exerciseId = exercise.exercise.id;
       final slot = exercise.id;
+      final assisted = exercise.exercise.category == .assistedBodyWeight;
       final rule = program.ruleFor(exerciseId, slot: slot);
       final base = program.atSlot(bases, exerciseId, slot: slot);
       final stage = program.atSlot(stages, exerciseId, slot: slot) ?? 0;
@@ -141,13 +143,20 @@ abstract interface class PlannedSession implements Model {
           weight = null;
         } else if (target?.share case final num share) {
           weight = switch (target?.of) {
-            final String of => weigh(share, of, program.atSlot(bases, of, slot: target?.ofSlot), slot: target?.ofSlot),
-            null => weigh(share, exerciseId, base, slot: slot),
+            final String of => weigh(
+              share,
+              of,
+              program.atSlot(bases, of, slot: target?.ofSlot),
+              slot: target?.ofSlot,
+              assisted: assisted,
+            ),
+            null => weigh(share, exerciseId, base, slot: slot, assisted: assisted),
           };
         } else if (base != null) {
           switch (rule) {
             case AddWeight() || RangeThenWeight() || EffortThenWeight() || Stages():
-              weight = lighter ? roundDown(base.value * load, stepOf(exerciseId, slot: slot)) : base.value;
+              final step = stepOf(exerciseId, slot: slot);
+              weight = lighter ? easedTo(load, base.value, step, assisted: assisted) : base.value;
             case Longer():
               if (growsDistance(set, target)) {
                 distance = base.value;

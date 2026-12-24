@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.75.0
+
+Growth rules make assisted work harder, not easier (heart-api#563).
+
+- Fixed: on an exercise of category Assisted Body Weight, whose weight is help, `Progression.next`
+  takes the step off the base, down to none, and holds once there is none left. A cut, after misses
+  or from an AMRAP table, gives help back: rounded up to the step, and one step when there was none.
+  `Grow` and `Cut` still say a step earned and a step eased, so on assisted work `Grow.value` is
+  below the base and `Cut.value` above it. Copy that says "up to" has to read the category.
+- Fixed: `PlannedSession.of` plans more help on assisted work in a lighter week, where it planned less.
+- Added: `Progression.eased(base, share:, step:, category:)`, the same cut for a base lowered outside
+  a session, such as a replay's 10%.
+- A `ProgramBase` value can be 0. An API without heart-api#563 refuses one with a 400.
+
 ## 2.74.0
 
 A program with fewer sessions than its times a week fills the week (heart-api#521).

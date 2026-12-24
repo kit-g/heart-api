@@ -496,6 +496,25 @@ void main() {
       expect(asked(_plan(tested, session, [_base(_curl, 30)])), [null, 4, null], reason: 'a test finds a max');
     });
 
+    test('a lighter week plans more help on assisted work (heart-api#563)', () {
+      final session = _template([
+        (
+          '019a0000-0000-7000-8000-0000000000b4',
+          _exercise(_curl, 'Chest Dip (Assisted)', category: 'Assisted Body Weight'),
+          [_set(1, _reps(8, 8), weight: 30), _set(2, _reps(8, 8), weight: 30)],
+        ),
+      ]);
+      final program = Program(name: 'Dips', sessions: const [_session], rules: {_curl: const AddWeight(step: 2.5)});
+      List<num?> weights(num base, {bool lighter = false}) => [
+        for (final set in _plan(program, session, [_base(_curl, base)], lighter: lighter).exercises.single.sets)
+          set.weight,
+      ];
+      expect(weights(20), [20, 20]);
+      expect(weights(20, lighter: true), [22.5], reason: '10% more, up to the step');
+      expect(weights(0), [0, 0]);
+      expect(weights(0, lighter: true), [2.5]);
+    });
+
     test('on the wire', () {
       final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
       final map = _plan(program, squatDay, [_base(_squat, 140)]).toMap();

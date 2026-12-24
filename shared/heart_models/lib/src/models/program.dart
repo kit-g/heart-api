@@ -29,7 +29,8 @@ enum MissWhen {
 }
 
 /// What a miss does: the base holds, and after [after] misses in a row it
-/// drops by [cut], a share of itself.
+/// drops by [cut], a share of itself. On assisted work it rises by it instead,
+/// to more help.
 final class MissRule implements Model {
   static const defaultAfter = 3;
   static const defaultCut = 0.1;
@@ -1349,7 +1350,8 @@ class _ProgramAction implements ProgramAction {
 
 /// One value of an exercise's base in a program: the number its growth rule
 /// grows (a training max, a working weight, a duration or a distance), in
-/// kilograms, seconds or kilometres. The current base is the latest.
+/// kilograms, seconds or kilometres. The current base is the latest. Zero is an
+/// assisted exercise with no help left.
 ///
 /// It says what caused it: a workout (a bump the rule made), an action (a
 /// replay's cut), or neither (the user set it). Deleting the cause deletes it.
