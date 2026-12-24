@@ -97,6 +97,15 @@ final class AmrapStep implements Model {
   Map<String, dynamic> toMap() => {'reps': reps, 'step': step};
 }
 
+/// What a [GrowthRule]'s base is a number of.
+///
+/// A stored base doesn't say, so an exercise moved from a rule that grows one
+/// measure to a rule that grows another keeps a number that would be misread:
+/// 60 kilograms as 60 more reps. Whoever changes the rule that way writes the
+/// new one's first base with it: zero for [reps], the weight to start from for
+/// [weight].
+enum BaseMeasure { weight, length, reps }
+
 /// How one exercise's base grows over a program: what is raised, and when.
 ///
 /// The base is the one number a rule grows: the training max under
@@ -116,6 +125,14 @@ sealed class GrowthRule implements Model {
 
   /// The `kind` on the wire.
   String get kind;
+
+  /// What this rule's base is a number of; null for a rule that keeps none.
+  BaseMeasure? get grows => switch (this) {
+    AddWeight() || RangeThenWeight() || EffortThenWeight() || Stages() || ShareOfMax() => .weight,
+    Longer() => .length,
+    MoreReps() => .reps,
+    NoGrowth() || Ladder() => null,
+  };
 
   /// What a miss does, for a rule that grows a weight; null for the others.
   MissRule? get miss => null;

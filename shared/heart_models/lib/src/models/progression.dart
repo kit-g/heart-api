@@ -201,9 +201,17 @@ abstract final class Progression {
 
   /// [base] eased by [share] of itself and rounded to [step], for a cut made
   /// outside [next], such as a replay's: 0.1 is 10% off a weight. On assisted
-  /// work ([category]) it is 10% more help, and never less than one [step].
-  static num eased(num base, {required num share, required num step, required Category category}) {
-    return easedTo(1 - share, base, step, assisted: category == .assistedBodyWeight);
+  /// work ([category]) it is 10% more help, and never less than one [step],
+  /// unless [rule] grows something other than the weight.
+  static num eased(
+    num base, {
+    required GrowthRule rule,
+    required num share,
+    required num step,
+    required Category category,
+  }) {
+    final assisted = category == .assistedBodyWeight && rule.grows == .weight;
+    return easedTo(1 - share, base, step, assisted: assisted);
   }
 
   /// Misses in a row at the end of [sessions], oldest first: the streak the
@@ -231,10 +239,14 @@ abstract final class Progression {
   /// A base from a test session (heart-api#233): [share] of the best
   /// estimated one-rep max among [sets], rounded down to [step]. Brzycki, as
   /// everywhere else in the app, from sets of at most 10 reps, past which it
-  /// stops being an estimate. Null when no set qualifies.
-  static num? test(Iterable<ExerciseSet> sets, {num share = 0.9, num step = 2.5}) {
+  /// stops being an estimate. Null when no set qualifies: assisted work never
+  /// does, its weight being help and not load. Null too when the exercise's
+  /// [rule] grows something other than a weight, which a max says nothing of.
+  static num? test(Iterable<ExerciseSet> sets, {num share = 0.9, num step = 2.5, GrowthRule? rule}) {
+    if (rule != null && rule.grows != .weight) return null;
     double? best;
     for (final set in _working(sets)) {
+      if (set.category == .assistedBodyWeight) continue;
       final (weight, reps) = (set.weight, set.reps);
       if (weight == null || weight <= 0 || reps == null || reps < 1 || reps > 10) continue;
       final estimate = weight / (1.0278 - .0278 * reps);
@@ -342,7 +354,10 @@ ProgressionStep _step(GrowthRule rule, num base, num step, List<ExerciseSet> wor
     }
   }
   if (chosen == 0) return const Hold();
-  if (assisted && chosen > 0 && base <= 0) return const Hold();
-  final value = max(assisted ? base - chosen : base + chosen, 0);
+  // help converted from pounds comes down to a sliver, not to zero
+  final sliver = step / 100;
+  if (assisted && chosen > 0 && base < sliver) return const Hold();
+  final moved = assisted ? base - chosen : base + chosen;
+  final value = moved < sliver ? 0 : moved;
   return chosen > 0 ? Grow(value) : Cut(value);
 }

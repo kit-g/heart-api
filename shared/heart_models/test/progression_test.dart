@@ -98,8 +98,32 @@ void main() {
     });
 
     test('a cut made outside a session goes the way of the category', () {
-      expect(Progression.eased(100, share: 0.1, step: 2.5, category: .barbell), 90);
-      expect(Progression.eased(20, share: 0.1, step: 2.5, category: .assistedBodyWeight), 22.5);
+      num eased(num base, Category category, {GrowthRule rule = const AddWeight(step: 2.5), num step = 2.5}) {
+        return Progression.eased(base, rule: rule, share: 0.1, step: step, category: category);
+      }
+
+      expect(eased(100, .barbell), 90);
+      expect(eased(20, .assistedBodyWeight), 22.5);
+      expect(
+        eased(5, .assistedBodyWeight, rule: const MoreReps(step: 1), step: 1),
+        4,
+        reason: 'reps added are no help: fewer is easier',
+      );
+    });
+
+    test('help kept in pounds comes down to none, not to a sliver of it', () {
+      const pound = 0.45359237;
+      const rule = AddWeight(step: 5 * pound);
+      num base = 55 * pound;
+      for (var session = 0; session < 11; session++) {
+        base = (Progression.next(rule: rule, base: base, sets: did(8)) as Grow).value;
+      }
+      expect(base, 0);
+      expect(Progression.next(rule: rule, base: 0.0001, sets: did(8)), const Hold());
+    });
+
+    test('a test finds no base in help', () {
+      expect(Progression.test(did(5)), isNull);
     });
   });
 
@@ -130,6 +154,15 @@ void main() {
       expect(next([_set(12, target: _reps(12, 12)), _set(12, target: _reps(12, 12))], base: 4), const Hold());
       expect(next([_set(12, target: _reps(12, 12)), _set(10, target: _reps(10, 10))], base: 4), const Grow(5));
       expect(next([_set(30, target: _reps(30, 30))], base: 4, rule: const MoreReps(step: 2)), const Grow(6));
+    });
+
+    test('its base is no weight, so a test finds none for it', () {
+      final sets = [_set(5, weight: 20)];
+      expect(Progression.test(sets, rule: rule), isNull);
+      expect(Progression.test(sets, rule: const AddWeight(step: 2.5)), 20);
+      expect(rule.grows, BaseMeasure.reps);
+      expect(const Longer(step: 5).grows, BaseMeasure.length);
+      expect(const NoGrowth().grows, isNull);
     });
 
     test('sets that name no reps say nothing to grow from', () {

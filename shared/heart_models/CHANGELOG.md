@@ -10,6 +10,11 @@ A growth rule that adds reps, for work logged by reps alone (heart-api#562).
   needs the new case.
 - The base under it is the reps added so far, not a target: 10, 8 and 6 at a base of 2 aim at 12, 10
   and 8. It needs no first base; with none, the sets are as written and the first step writes one.
+- Added: `GrowthRule.grows`, a `BaseMeasure` (`weight`, `length`, `reps`), null for a rule that keeps no
+  base. Moving an exercise between rules that grow different measures has to write the new rule's first
+  base with it, zero for `reps`: a stored base doesn't say what it is a number of.
+- Added: `Progression.test(rule:)`. Pass the exercise's rule, so that a test session gives no weight
+  as a base to a rule that grows something else.
 - `PlannedSession.of` puts the grown reps in each working set's target, also for a set whose template
   stores reps and no target.
 - A build before this carries the rule untouched and runs the exercise as written.
@@ -24,8 +29,10 @@ Growth rules make assisted work harder, not easier (heart-api#563).
   `Grow` and `Cut` still say a step earned and a step eased, so on assisted work `Grow.value` is
   below the base and `Cut.value` above it. Copy that says "up to" has to read the category.
 - Fixed: `PlannedSession.of` plans more help on assisted work in a lighter week, where it planned less.
-- Added: `Progression.eased(base, share:, step:, category:)`, the same cut for a base lowered outside
-  a session, such as a replay's 10%.
+- Added: `Progression.eased(base, rule:, share:, step:, category:)`, the same cut for a base lowered
+  outside a session, such as a replay's 10%.
+- Fixed: `Progression.test` finds no base on assisted work, where it read help as load and gave a
+  stronger test more help.
 - A `ProgramBase` value can be 0. An API without heart-api#563 refuses one with a 400.
 
 ## 2.74.0
