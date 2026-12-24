@@ -23,6 +23,7 @@ import 'package:heart/routes/program_changes.dart' as changes;
 import 'package:heart/routes/programs.dart' as programs;
 import 'package:heart/routes/reactions.dart' as reactions;
 import 'package:heart/routes/roster.dart' as roster;
+import 'package:heart/routes/day_plans.dart' as day_plans;
 import 'package:heart/routes/skips.dart' as skips;
 import 'package:heart/routes/anomalies.dart' as anomalies;
 import 'package:heart/routes/template_folders.dart' as folders;
@@ -159,6 +160,9 @@ final routes = <(String, Method), ModelHandler>{
   ('/skips', .get): skips.getMySkips,
   ('/skips', .post): skips.createSkip,
   ('/skips/:skipId', .delete): skips.deleteSkip,
+  ('/day-plans', .get): day_plans.getMyDayPlans,
+  ('/day-plans/:planId', .put): day_plans.saveDayPlan,
+  ('/day-plans/:planId', .delete): day_plans.removeDayPlan,
   ('/events', .post): events.handler,
   ('/template-folders', .get): folders.getMyFolders,
   ('/template-folders', .post): folders.createFolder,

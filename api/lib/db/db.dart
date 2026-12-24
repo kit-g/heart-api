@@ -8,6 +8,7 @@ import 'package:heart/models/anomalies.dart';
 import 'package:heart/models/apple.dart';
 import 'package:heart/models/changes.dart';
 import 'package:heart/models/creates.dart';
+import 'package:heart/models/day_plans.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/exercise_preferences.dart';
 import 'package:heart/models/exercises.dart';
@@ -32,6 +33,7 @@ part 'charts.dart';
 part 'coach_library.dart';
 part 'comments.dart';
 part 'connections.dart';
+part 'day_plans.dart';
 part 'devices.dart';
 part 'exercise_preferences.dart';
 part 'exercises.dart';
@@ -57,6 +59,7 @@ part 'queries/charts.dart';
 part 'queries/coach_library.dart';
 part 'queries/comments.dart';
 part 'queries/connections.dart';
+part 'queries/day_plans.dart';
 part 'queries/devices.dart';
 part 'queries/exercise_preferences.dart';
 part 'queries/exercises.dart';
@@ -267,6 +270,7 @@ class Database extends _DatabaseBase
         _ProgramChanges,
         _Reactions,
         _Skips,
+        _DayPlans,
         _Workouts,
         _Templates,
         _TemplateFolders,
@@ -295,6 +299,7 @@ class Database extends _DatabaseBase
         ApiProfileService,
         ProgramService,
         SkipService,
+        DayPlanService,
         ApiWorkoutService,
         IdempotentTemplateService,
         IdempotentTemplateFolderService,
