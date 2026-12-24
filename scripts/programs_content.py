@@ -37,6 +37,7 @@ KEY = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
 # Which set columns each exercise category has, as the app draws them.
 WEIGHTED = {'Barbell', 'Dumbbell', 'Machine', 'Weighted Body Weight', 'Assisted Body Weight'}
 REPS = WEIGHTED | {'Reps Only'}
+ASSISTED = 'Assisted Body Weight'
 TIMED = {'Duration', 'Cardio', 'Weighted Duration'}
 BODYWEIGHT = {'Reps Only', 'Weighted Body Weight', 'Assisted Body Weight'}
 
@@ -48,7 +49,7 @@ RULES = {
     'rangeThenWeight': ({'step', 'miss', 'amrap'}, WEIGHTED),
     'effortThenWeight': ({'step', 'rir', 'miss', 'amrap'}, WEIGHTED),
     'longer': ({'step'}, TIMED),
-    'shareOfMax': ({'step', 'waves', 'missCut', 'misses', 'miss', 'amrap'}, WEIGHTED),
+    'shareOfMax': ({'step', 'waves', 'missCut', 'misses', 'miss', 'amrap'}, WEIGHTED - {ASSISTED}),
     'moreReps': ({'step', 'top'}, REPS),
     'ladder': ({'ladder', 'top', 'bottom'}, BODYWEIGHT),
     'stages': ({'stages', 'step', 'miss', 'amrap'}, WEIGHTED),
@@ -64,7 +65,12 @@ FIRST_LIBRARY_EXERCISE = {'exercise', 'sets', 'target', 'rest', 'superset', 'pat
 # The first app build that runs each shape past those, as `_newer_shapes` names
 # it: a program that uses one can't say an older `min_app`. None is a shape no
 # app build runs yet, so no library program may use it.
-FIRST_APP = {'rule effortThenWeight': None, 'rule moreReps': None}
+FIRST_APP = {
+    'rule effortThenWeight': None,
+    'rule moreReps': None,
+    # builds before heart_models 2.75.0 step the help the wrong way
+    'a weight rule on assisted work': None,
+}
 APP_VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 
 # The rules that keep a base a share can be of.
@@ -205,6 +211,10 @@ def check_rule(where, rule, exercise, category, targets, ladders) -> list[str]:
         for sets in targets:
             if not all('reps' in t for t in sets):
                 problems.append(f'{where}: moreReps needs a reps target on every set')
+            elif isinstance(rule.get('top'), int) and all(
+                t['reps'].get('max', t['reps']['min']) >= rule['top'] for t in sets
+            ):
+                problems.append(f'{where}: every set is at the top already, so moreReps never grows')
     if rule['kind'] == 'rangeThenWeight':
         for sets in targets:
             if not any('max' in t.get('reps', {}) and t['reps']['max'] > t['reps']['min'] for t in sets):
@@ -307,25 +317,29 @@ def _anchor_problem(program: dict, anchor) -> str | None:
     return f'is none of {sorted(ANCHORS)}, rules.<exercise>, sessions.<session>[.<exercise>]'
 
 
-def _newer_shapes(program: dict) -> set[str]:
+def _newer_shapes(program: dict, exercises: dict) -> set[str]:
     """What [program] uses that the first library build doesn't read."""
     newer = set()
-    rules = [*(program.get('rules') or {}).values()]
+    rules = [*(program.get('rules') or {}).items()]
     for session in program.get('sessions') or []:
         for entry in session.get('exercises') or []:
             if not isinstance(entry, dict):
                 continue
             newer |= {f'exercise.{key}' for key in set(entry) - FIRST_LIBRARY_EXERCISE}
             if 'rule' in entry:
-                rules.append(entry['rule'])
+                rules.append((entry.get('exercise'), entry['rule']))
             sets = entry.get('sets')
             specs = [entry.get('target') or {}, *(sets if isinstance(sets, list) else [])]
             for spec in specs:
                 if isinstance(spec, dict):
                     newer |= {f'target.{key}' for key in set(spec) - FIRST_LIBRARY_TARGETS}
-    for rule in rules:
-        if isinstance(rule, dict) and rule.get('kind') not in FIRST_LIBRARY_RULES:
+    for exercise, rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        if rule.get('kind') not in FIRST_LIBRARY_RULES:
             newer.add(f'rule {rule.get("kind")}')
+        if rule.get('kind') in BASED and exercises.get(exercise, {}).get('category') == ASSISTED:
+            newer.add('a weight rule on assisted work')
     return newer
 
 
@@ -416,7 +430,7 @@ def check(document: dict, library: dict, sources=None, safety=None, ladders=None
         min_app = program.get('min_app')
         if min_app is not None and not (isinstance(min_app, str) and APP_VERSION.fullmatch(min_app)):
             problems.append(f'{where}: min_app is an app version, such as 1.15.0')
-        newer = _newer_shapes(program)
+        newer = _newer_shapes(program, exercises)
         if min_app is None and newer:
             problems.append(f'{where}: uses {sorted(newer)}, newer than the first library build reads: say min_app')
         for shape in sorted(newer & set(FIRST_APP)):
