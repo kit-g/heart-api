@@ -49,6 +49,7 @@ RULES = {
     'effortThenWeight': ({'step', 'rir', 'miss', 'amrap'}, WEIGHTED),
     'longer': ({'step'}, TIMED),
     'shareOfMax': ({'step', 'waves', 'missCut', 'misses', 'miss', 'amrap'}, WEIGHTED),
+    'moreReps': ({'step', 'top'}, REPS),
     'ladder': ({'ladder', 'top', 'bottom'}, BODYWEIGHT),
     'stages': ({'stages', 'step', 'miss', 'amrap'}, WEIGHTED),
 }
@@ -63,7 +64,7 @@ FIRST_LIBRARY_EXERCISE = {'exercise', 'sets', 'target', 'rest', 'superset', 'pat
 # The first app build that runs each shape past those, as `_newer_shapes` names
 # it: a program that uses one can't say an older `min_app`. None is a shape no
 # app build runs yet, so no library program may use it.
-FIRST_APP = {'rule effortThenWeight': None}
+FIRST_APP = {'rule effortThenWeight': None, 'rule moreReps': None}
 APP_VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 
 # The rules that keep a base a share can be of.
@@ -196,6 +197,14 @@ def check_rule(where, rule, exercise, category, targets, ladders) -> list[str]:
                 problems.append(f'{where}: the rule names rir by week, which replaces the rir its sets name: say one')
             if 'rir' not in rule and not asked:
                 problems.append(f'{where}: effortThenWeight needs an effort to read: rir on the rule or on a set')
+    if rule['kind'] == 'moreReps':
+        if not isinstance(rule.get('step'), int):
+            problems.append(f'{where}: moreReps grows by whole reps')
+        if 'top' in rule and not (isinstance(rule['top'], int) and rule['top'] >= 1):
+            problems.append(f'{where}: top is a whole number of reps')
+        for sets in targets:
+            if not all('reps' in t for t in sets):
+                problems.append(f'{where}: moreReps needs a reps target on every set')
     if rule['kind'] == 'rangeThenWeight':
         for sets in targets:
             if not any('max' in t.get('reps', {}) and t['reps']['max'] > t['reps']['min'] for t in sets):

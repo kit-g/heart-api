@@ -354,6 +354,23 @@ def test_an_effort_rule_reads_an_effort_from_the_rule_or_from_its_sets(monkeypat
     assert any('replaces the rir its sets name' in p for p in check(both, LIBRARY_DOC))
 
 
+def test_a_more_reps_rule_grows_whole_reps_the_sets_name(monkeypatch):
+    import programs_content
+
+    monkeypatch.setitem(programs_content.FIRST_APP, 'rule moreReps', '1.20.0')
+
+    def more(target=None, **rule):
+        program = one(rules={'squat-barbell': {'kind': 'moreReps', 'step': 1, **rule}}, min_app='1.20.0')
+        program['programs'][0]['sessions'][0]['exercises'][0]['target'] = target or {'reps': 8}
+        return program
+
+    assert check(more(), LIBRARY_DOC) == []
+    assert check(more(top=15), LIBRARY_DOC) == []
+    assert any('whole reps' in p for p in check(more(step=1.5), LIBRARY_DOC))
+    assert any('top is a whole number' in p for p in check(more(top=0), LIBRARY_DOC))
+    assert any('needs a reps target' in p for p in check(more({'duration': 30}), LIBRARY_DOC))
+
+
 def test_a_newer_shape_can_t_say_an_app_build_older_than_the_first_that_runs_it(monkeypatch):
     import programs_content
 
