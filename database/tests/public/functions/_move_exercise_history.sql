@@ -592,6 +592,47 @@ BEGIN
 END
 $$ LANGUAGE plpgsql;
 
+CREATE OR REPLACE FUNCTION test__move_exercise_history_takes_planned_days() RETURNS SETOF TEXT AS
+$$
+DECLARE
+    _user_id   TEXT;
+    _other_id  TEXT;
+    _source_id UUID;
+    _target_id UUID;
+    _squat     UUID;
+    _document  JSONB;
+    _moved     JSONB;
+BEGIN
+    _user_id   := create_test_profile();
+    _other_id  := create_test_profile();
+    _source_id := create_test_exercise('Brzuszki', 'Reps Only', 'Core', _user_id);
+    _target_id := create_test_exercise('Crunch in a plan', 'Reps Only', 'Core');
+    _squat     := create_test_exercise('Squat in a plan', 'Barbell', 'Legs');
+    _document  := jsonb_build_object('name', 'Core', 'exercises', jsonb_build_array(
+            jsonb_build_object('order', 0, 'exercise', jsonb_build_object('id', _squat, 'name', 'Squat in a plan')),
+            jsonb_build_object('order', 1, 'exercise', jsonb_build_object('id', _source_id, 'name', 'Brzuszki'))
+        ));
+    INSERT INTO day_plans (id, user_id, day, template, updated_at, changed_xid)
+    VALUES (uuidv7(), _user_id, '2026-12-31', _document, '2026-12-24', '1'),
+           (uuidv7(), _user_id, '2027-01-01', '{"exercises": []}', '2026-12-24', '1'),
+           (uuidv7(), _other_id, '2026-12-31', _document, '2026-12-24', '1');
+
+    PERFORM _move_exercise_history(_user_id, _source_id, _target_id);
+
+    _moved := (SELECT template FROM day_plans WHERE user_id = _user_id AND day = '2026-12-31');
+    RETURN NEXT is(_moved #>> '{exercises,1,exercise,id}', _target_id::text, 'the plan names the target');
+    RETURN NEXT is(_moved #>> '{exercises,1,exercise,name}', 'Crunch in a plan', 'by its own name');
+    RETURN NEXT is(_moved -> 'exercises' -> 0, _document -> 'exercises' -> 0, 'the exercise before it is as it was');
+    RETURN NEXT is(
+            (SELECT count(*) FROM day_plans WHERE user_id = _user_id AND changed_xid = pg_current_xact_id()),
+            1::bigint, 'the moved plan, and only it, reaches other devices'
+        );
+    RETURN NEXT is(
+            (SELECT template FROM day_plans WHERE user_id = _other_id), _document, 'someone else''s is not touched'
+        );
+END
+$$ LANGUAGE plpgsql;
+
 SELECT * FROM runtests();
 
 ROLLBACK;
