@@ -641,7 +641,8 @@ final List<McpTool> tools = [
         'One program in full: its sessions in order with which are done in the open cycle and how many times each '
         'is left in it (a program with fewer sessions than times a week goes round them), the next one, and each '
         "exercise's growth rule and current base. A base is the number the rule grows: a training max or working "
-        'weight in kg, a duration in seconds, a distance in km. A lift used in two sessions (heavy one day, light '
+        'weight in kg, a duration in seconds, a distance in km, or under moreReps the reps added to each set. On '
+        'an assisted exercise the weight is help, so progress lowers it. A lift used in two sessions (heavy one day, light '
         'another) may keep a rule, a base and a stage per session, under slots. A stages rule moves through set '
         'schemes on a miss; stage is the one it is on, from 0. The position is computed from the workouts and skips '
         'the user logged against the program, never stored. nextSession is the session up next as the app will '
@@ -767,11 +768,13 @@ final List<McpTool> tools = [
     title: "Get a program's history",
     description:
         "How a program got where it is: every value of each exercise's base, oldest first, with what caused it "
-        '(workout: a session grew it, or cut it after misses when it went down; test: a test session set it; '
+        '(workout: a session grew it, or cut it after misses when it went down, except on an assisted exercise, '
+        'where the weight is help and going down is progress; test: a test session set it; '
         'action: replaying a week set it; user: the user set it) and the value before it. Also the steps the user '
         'took (pause, resume, repeat, replay, a lighter week, a ladder moving to its next exercise, a stages rule '
         'moving to another set scheme) and the sessions '
-        'skipped, with the reason given. Bases are in kg, seconds or km, as in get_program.',
+        'skipped, with the reason given. Bases are in kg, seconds or km, or reps added under '
+        'moreReps, as in get_program.',
     inputSchema: {
       'type': 'object',
       'properties': {

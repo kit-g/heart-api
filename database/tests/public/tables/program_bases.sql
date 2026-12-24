@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(28);
+SELECT plan(29);
 
 SELECT has_table('public'::name, 'program_bases'::name);
 
@@ -51,9 +51,19 @@ SELECT throws_ok(
                    INSERT INTO programs (user_id, name) VALUES (create_test_profile(), 'p') RETURNING user_id, id
                )
                INSERT INTO program_bases (user_id, program_id, exercise_id, value, at)
+               SELECT p.user_id, p.id, create_test_exercise(), -1, now() FROM _p p
+               $$,
+               '23514', NULL, 'a base is never below zero'
+       );
+SELECT lives_ok(
+               $$
+               WITH _p AS (
+                   INSERT INTO programs (user_id, name) VALUES (create_test_profile(), 'p') RETURNING user_id, id
+               )
+               INSERT INTO program_bases (user_id, program_id, exercise_id, value, at)
                SELECT p.user_id, p.id, create_test_exercise(), 0, now() FROM _p p
                $$,
-               '23514', NULL, 'a base is above zero'
+               'and can be zero, an assisted exercise with no help left'
        );
 
 SELECT * FROM finish();

@@ -120,7 +120,9 @@ final EndpointTable meRoutes = {
     description:
         'One program: its sessions and when each joined (`joined`), each exercise’s growth rule, its '
         'lighter weeks (`deload`), `phases` and test sessions (`tests`). Under `bases`, each exercise’s '
-        'current base: the training max, working weight, duration or distance its rule raises. A lift used '
+        'current base: the training max, working weight, duration or distance its rule raises, or under '
+        '`moreReps` the reps added to each set’s own. On an assisted exercise the weight is help, so '
+        'progress lowers it. A lift used '
         'in two sessions can keep a base for each; that one is keyed by its `slot` and names its '
         '`exerciseId`. Under `nextSession`, the session up next as the app shows it: this week’s targets, '
         'and weights worked out from the bases (a share of a base, rounded down to the rule’s step, and '
@@ -136,7 +138,8 @@ final EndpointTable meRoutes = {
     summary: 'One program\'s sessions so far',
     description:
         'How the program got there, oldest first. Each base value has its `cause`: `workout` (a session '
-        'raised it, or lowered it after misses), `test` (a test session set it), `action` (replaying a week '
+        'raised it, or lowered it after misses; the other way round on an assisted exercise, where the '
+        'weight is help), `test` (a test session set it), `action` (replaying a week '
         'set it) or `user`, and the value before it (`previous`). Also your `actions` (pauses, lighter '
         'weeks, repeats, replays, a variation moving up a step) and the sessions you skipped (`skips`), '
         'with the reason you gave.',

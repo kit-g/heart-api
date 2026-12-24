@@ -23,7 +23,170 @@ ExerciseSet _set(int reps, {SetTarget? target, double weight = 100, SetType type
 SetTarget _reps(num min, [num? max, bool amrap = false]) =>
     SetTarget({TargetMeasure.reps: TargetRange(min: min, max: max, amrap: amrap)});
 
+final _assistedDip = Exercise.fromJson({
+  'id': '018f2c9a-0000-7000-8000-000000000003',
+  'name': 'Chest Dip (Assisted)',
+  'category': 'Assisted Body Weight',
+  'target': 'Chest',
+});
+
 void main() {
+  group('assisted work: the weight is help (heart-api#563)', () {
+    final target = _reps(8, 8);
+    List<ExerciseSet> did(int reps, {SetTarget? aim}) {
+      return [ExerciseSet(_assistedDip, reps: reps, weight: 20, target: aim ?? target)..isCompleted = true];
+    }
+
+    test('a step takes help off under every weight rule', () {
+      for (final rule in const [
+        AddWeight(step: 2.5),
+        RangeThenWeight(step: 2.5),
+        EffortThenWeight(step: 2.5),
+        Stages(stages: [Stage(sets: 3, reps: 8), Stage(sets: 4, reps: 6)], step: 2.5),
+      ]) {
+        expect(
+          Progression.next(rule: rule, base: 20, sets: did(8)),
+          const Grow(17.5),
+          reason: '$rule',
+        );
+      }
+    });
+
+    test('it stops at none, and holds there', () {
+      const rule = AddWeight(step: 2.5);
+      expect(Progression.next(rule: rule, base: 2, sets: did(8)), const Grow(0));
+      expect(Progression.next(rule: rule, base: 0, sets: did(8)), const Hold());
+    });
+
+    test('a cut gives help back, rounded up, and a step of it where there was none', () {
+      const rule = AddWeight(step: 2.5);
+      ProgressionStep third(num base) => Progression.next(rule: rule, base: base, sets: did(5), misses: 2);
+      expect(third(20), const Cut(22.5), reason: '22 up to 2.5 kg');
+      expect(third(25), const Cut(27.5), reason: '27.5 already is one');
+      expect(third(0), const Cut(2.5));
+      expect(Progression.next(rule: rule, base: 20, sets: did(5)), const Missed(1));
+    });
+
+    test('a miss that cuts nothing changes nothing', () {
+      const rule = AddWeight(step: 2.5, miss: MissRule(after: 1, cut: 0));
+      expect(Progression.next(rule: rule, base: 0, sets: did(5)), const Cut(0));
+    });
+
+    test('the last stage starts over with more help', () {
+      const rule = Stages(stages: [Stage(sets: 3, reps: 8), Stage(sets: 4, reps: 6)], step: 2.5);
+      expect(Progression.next(rule: rule, base: 20, sets: did(5), stage: 1), const ToStage(0, base: 22.5));
+    });
+
+    test('an AMRAP table reads the same way: above zero is harder', () {
+      const rule = AddWeight(step: 2.5, amrap: [AmrapStep(reps: 0, step: -5), AmrapStep(reps: 10, step: 5)]);
+      expect(
+        Progression.next(
+          rule: rule,
+          base: 20,
+          sets: did(12, aim: _reps(5)),
+        ),
+        const Grow(15),
+      );
+      expect(
+        Progression.next(
+          rule: rule,
+          base: 20,
+          sets: did(6, aim: _reps(5)),
+        ),
+        const Cut(25),
+      );
+    });
+
+    test('a cut made outside a session goes the way of the category', () {
+      num eased(num base, Category category, {GrowthRule rule = const AddWeight(step: 2.5), num step = 2.5}) {
+        return Progression.eased(base, rule: rule, share: 0.1, step: step, category: category);
+      }
+
+      expect(eased(100, .barbell), 90);
+      expect(eased(20, .assistedBodyWeight), 22.5);
+      expect(
+        eased(5, .assistedBodyWeight, rule: const MoreReps(step: 1), step: 1),
+        4,
+        reason: 'reps added are no help: fewer is easier',
+      );
+    });
+
+    test('help kept in pounds comes down to none, not to a sliver of it', () {
+      const pound = 0.45359237;
+      const rule = AddWeight(step: 5 * pound);
+      num base = 55 * pound;
+      for (var session = 0; session < 11; session++) {
+        base = (Progression.next(rule: rule, base: base, sets: did(8)) as Grow).value;
+      }
+      expect(base, 0);
+      expect(Progression.next(rule: rule, base: 0.0001, sets: did(8)), const Hold());
+    });
+
+    test('a test finds no base in help', () {
+      expect(Progression.test(did(5)), isNull);
+    });
+  });
+
+  group('more reps (heart-api#562)', () {
+    const rule = MoreReps(step: 1, top: 12);
+    ProgressionStep next(List<ExerciseSet> sets, {num? base, GrowthRule rule = rule, bool lighter = false}) {
+      return Progression.next(rule: rule, base: base, sets: sets, lighter: lighter);
+    }
+
+    test('every set at its own target adds a step, from no base at all', () {
+      final made = [_set(10, target: _reps(10, 10)), _set(8, target: _reps(8, 8)), _set(6, target: _reps(6, 6))];
+      expect(next(made), const Grow(1));
+      expect(next(made, base: 3), const Grow(4));
+    });
+
+    test('a range is made at its top', () {
+      expect(next([_set(10, target: _reps(8, 12))], base: 1), const Hold());
+      expect(next([_set(11, target: _reps(8, 11))], base: 1), const Grow(2));
+    });
+
+    test('a miss holds, however many in a row, and a lighter week moves nothing', () {
+      final short = [_set(10, target: _reps(10, 10)), _set(7, target: _reps(8, 8))];
+      expect(Progression.next(rule: rule, base: 2, sets: short, misses: 5), const Hold());
+      expect(next([_set(10, target: _reps(10, 10))], base: 2, lighter: true), const Hold());
+    });
+
+    test('it holds once every set aims at the top, and grows while one is below', () {
+      expect(next([_set(12, target: _reps(12, 12)), _set(12, target: _reps(12, 12))], base: 4), const Hold());
+      expect(next([_set(12, target: _reps(12, 12)), _set(10, target: _reps(10, 10))], base: 4), const Grow(5));
+      expect(next([_set(30, target: _reps(30, 30))], base: 4, rule: const MoreReps(step: 2)), const Grow(6));
+    });
+
+    test('its base is no weight, so a test finds none for it', () {
+      final sets = [_set(5, weight: 20)];
+      expect(Progression.test(sets, rule: rule), isNull);
+      expect(Progression.test(sets, rule: const AddWeight(step: 2.5)), 20);
+      expect(rule.grows, BaseMeasure.reps);
+      expect(const Longer(step: 5).grows, BaseMeasure.length);
+      expect(const NoGrowth().grows, isNull);
+    });
+
+    test('sets that name no reps say nothing to grow from', () {
+      expect(next([_set(12)], base: 1), const Hold());
+    });
+
+    test('on the wire', () {
+      for (final json in [
+        {'kind': 'moreReps', 'step': 1},
+        {'kind': 'moreReps', 'step': 2, 'top': 20},
+      ]) {
+        expect(GrowthRule.fromJson(json), isA<MoreReps>());
+        expect(GrowthRule.fromJson(json).toMap(), json);
+      }
+      for (final bad in [
+        {'kind': 'moreReps'},
+        {'kind': 'moreReps', 'step': 0.5},
+        {'kind': 'moreReps', 'step': 1, 'top': 0},
+      ]) {
+        expect(() => GrowthRule.fromJson(bad), throwsArgumentError, reason: '$bad');
+      }
+    });
+  });
+
   group('Progression.next', () {
     group('add weight', () {
       const rule = AddWeight(step: 2.5);

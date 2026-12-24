@@ -69,11 +69,14 @@ extension on Map<String, dynamic> {
     };
   }
 
-  /// Required number, optionally bounded below by [min] (exclusive).
-  num number(String field, {num? exclusiveMin}) {
+  /// Required number, optionally bounded below: above [exclusiveMin], or at
+  /// least [min].
+  num number(String field, {num? exclusiveMin, num? min}) {
     return switch (this[field]) {
-      num n when exclusiveMin == null || n > exclusiveMin => n,
-      _ => throw BadRequest(reason: _numberMsg(field, exclusiveMin: exclusiveMin)),
+      num n when (exclusiveMin == null || n > exclusiveMin) && (min == null || n >= min) => n,
+      _ => throw BadRequest(
+        reason: _numberMsg(field, exclusiveMin: exclusiveMin, min: min),
+      ),
     };
   }
 
@@ -173,8 +176,12 @@ String _stringMsg(String field, {int? maxLength}) {
       : '$field must be a non-empty string (max $maxLength chars)';
 }
 
-String _numberMsg(String field, {num? exclusiveMin}) {
-  return exclusiveMin == null ? '$field must be a number' : '$field must be a number greater than $exclusiveMin';
+String _numberMsg(String field, {num? exclusiveMin, num? min}) {
+  return switch ((exclusiveMin, min)) {
+    (final num above, _) => '$field must be a number greater than $above',
+    (_, final num least) => '$field must be a number of at least $least',
+    _ => '$field must be a number',
+  };
 }
 
 extension on int {

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'exercise.dart';
 import 'exercise_set.dart';
 import 'program.dart';
 import 'program_math.dart';
@@ -14,7 +15,8 @@ sealed class ProgressionStep {
   const new();
 }
 
-/// The base moves up to [value].
+/// The session earned a step: the base moves to [value]. That is up, except on
+/// assisted work, whose weight is help: there it is down, to no less than none.
 final class Grow extends ProgressionStep {
   final num value;
 
@@ -60,8 +62,8 @@ final class Missed extends ProgressionStep {
   String toString() => 'Missed($streak)';
 }
 
-/// The base drops to [value]: enough misses in a row, or an AMRAP table that
-/// says so.
+/// The base eases to [value]: enough misses in a row, or an AMRAP table that
+/// says so. That is down, except on assisted work, where it is up, to more help.
 final class Cut extends ProgressionStep {
   final num value;
 
@@ -125,6 +127,9 @@ abstract final class Progression {
   /// per cycle or per wave reads them. [stage] is the stage a stages rule is
   /// on ([currentStages]); its [misses] count only sessions since it moved
   /// there.
+  ///
+  /// On assisted work the base is help, so a step takes some away, down to
+  /// none, and a cut gives some back (heart-api#563).
   static ProgressionStep next({
     required GrowthRule rule,
     required num? base,
@@ -138,11 +143,19 @@ abstract final class Progression {
     if (lighter) return const Hold();
     final working = _working(sets).toList();
     if (working.isEmpty) return const Hold();
+    final assisted = working.first.category == .assistedBodyWeight;
     // a ladder climbs on reps alone and keeps no base
     if (rule case Ladder(:final top)) {
       final reached = working.every((set) => (set.reps ?? 0) >= top);
       final next = rule.after(working.first.exercise.id);
       return reached && next != null ? Advance(next) : const Hold();
+    }
+    // the reps added start at none, so this needs no base either
+    if (rule case MoreReps(:final step, :final top)) {
+      final aims = [for (final set in working) ?_aim(set)];
+      if (aims.isEmpty || !working.every(_atTop)) return const Hold();
+      final done = top != null && aims.every((aim) => aim >= top);
+      return done ? const Hold() : Grow((base ?? 0) + step);
     }
     // a stage move keeps the weight, so it needs no base; only a cut does
     if (rule case Stages(:final stages, miss: final miss) when _missed(miss, working)) {
@@ -150,7 +163,7 @@ abstract final class Progression {
       if (streak < miss.after) return Missed(streak);
       final at = stage.clamp(0, stages.length - 1);
       if (at < stages.length - 1) return ToStage(at + 1);
-      return ToStage(0, base: base == null ? null : roundDown(base * (1 - miss.cut), rule.step));
+      return ToStage(0, base: base == null ? null : easedTo(1 - miss.cut, base, rule.step, assisted: assisted));
     }
     if (base == null) return const Hold();
 
@@ -161,29 +174,44 @@ abstract final class Progression {
         final held = working.every((set) => (_length(set) ?? 0) >= base);
         return held && closesCycle ? Grow(base + step) : const Hold();
       case AddWeight(:final step):
-        if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses);
-        return _step(rule, base, step, working);
+        if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses, assisted: assisted);
+        return _step(rule, base, step, working, assisted: assisted);
       case RangeThenWeight(:final step):
-        if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses);
+        if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses, assisted: assisted);
         final top = working.every(_atTop);
-        return top ? _step(rule, base, step, working) : const Hold();
+        return top ? _step(rule, base, step, working, assisted: assisted) : const Hold();
       case EffortThenWeight(:final step):
-        if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses);
+        if (_missed(rule.miss, working)) return _miss(rule.miss, base, step, misses, assisted: assisted);
         final byWeek = rule.reserveOf(week);
         final made = working.every((set) => _atTop(set) && _withinEffort(set, byWeek));
-        return made ? _step(rule, base, step, working) : const Hold();
-      case Ladder():
+        return made ? _step(rule, base, step, working, assisted: assisted) : const Hold();
+      case Ladder() || MoreReps():
+        // read above
         return const Hold();
       case Stages(:final step):
         // a miss moved it above
-        return _step(rule, base, step, working);
+        return _step(rule, base, step, working, assisted: assisted);
       case ShareOfMax(:final step):
         final missed = _missed(rule.miss, working);
-        if (missed && misses + 1 >= rule.miss.after) return Cut(roundDown(base * (1 - rule.miss.cut), step));
-        if (missed) return Missed(misses + 1);
+        if (missed) return _miss(rule.miss, base, step, misses, assisted: assisted);
         if (!closesCycle || !rule.closesWave(week)) return const Hold();
-        return _step(rule, base, step, working);
+        return _step(rule, base, step, working, assisted: assisted);
     }
+  }
+
+  /// [base] eased by [share] of itself and rounded to [step], for a cut made
+  /// outside [next], such as a replay's: 0.1 is 10% off a weight. On assisted
+  /// work ([category]) it is 10% more help, and never less than one [step],
+  /// unless [rule] grows something other than the weight.
+  static num eased(
+    num base, {
+    required GrowthRule rule,
+    required num share,
+    required num step,
+    required Category category,
+  }) {
+    final assisted = category == .assistedBodyWeight && rule.grows == .weight;
+    return easedTo(1 - share, base, step, assisted: assisted);
   }
 
   /// Misses in a row at the end of [sessions], oldest first: the streak the
@@ -211,10 +239,14 @@ abstract final class Progression {
   /// A base from a test session (heart-api#233): [share] of the best
   /// estimated one-rep max among [sets], rounded down to [step]. Brzycki, as
   /// everywhere else in the app, from sets of at most 10 reps, past which it
-  /// stops being an estimate. Null when no set qualifies.
-  static num? test(Iterable<ExerciseSet> sets, {num share = 0.9, num step = 2.5}) {
+  /// stops being an estimate. Null when no set qualifies: assisted work never
+  /// does, its weight being help and not load. Null too when the exercise's
+  /// [rule] grows something other than a weight, which a max says nothing of.
+  static num? test(Iterable<ExerciseSet> sets, {num share = 0.9, num step = 2.5, GrowthRule? rule}) {
+    if (rule != null && rule.grows != .weight) return null;
     double? best;
     for (final set in _working(sets)) {
+      if (set.category == .assistedBodyWeight) continue;
       final (weight, reps) = (set.weight, set.reps);
       if (weight == null || weight <= 0 || reps == null || reps < 1 || reps > 10) continue;
       final estimate = weight / (1.0278 - .0278 * reps);
@@ -237,11 +269,17 @@ Iterable<ExerciseSet> _working(Iterable<ExerciseSet> sets) {
   );
 }
 
+/// The top of [set]'s rep range, an exact target's number, or the floor of an
+/// open one; null when it names no reps.
+num? _aim(ExerciseSet set) {
+  final reps = set.target?[.reps];
+  return reps?.max ?? reps?.min;
+}
+
 /// Whether [set] reached the top of its rep range: a range's max, an exact
 /// target's number, and always when it names no reps.
 bool _atTop(ExerciseSet set) {
-  final reps = set.target?[.reps];
-  final aim = reps?.max ?? reps?.min;
+  final aim = _aim(set);
   return aim == null || (set.reps ?? 0) >= aim;
 }
 
@@ -293,14 +331,16 @@ bool _missed(MissRule? miss, List<ExerciseSet> working) {
   }
 }
 
-ProgressionStep _miss(MissRule miss, num base, num step, int misses) {
+ProgressionStep _miss(MissRule miss, num base, num step, int misses, {required bool assisted}) {
   final streak = misses + 1;
-  if (streak >= miss.after) return Cut(roundDown(base * (1 - miss.cut), step));
+  if (streak >= miss.after) return Cut(easedTo(1 - miss.cut, base, step, assisted: assisted));
   return Missed(streak);
 }
 
 /// The rule's step, or the AMRAP table's when the session has an AMRAP set.
-ProgressionStep _step(GrowthRule rule, num base, num step, List<ExerciseSet> working) {
+/// On [assisted] work it comes off the base, and with no help left there is
+/// nothing to take.
+ProgressionStep _step(GrowthRule rule, num base, num step, List<ExerciseSet> working, {required bool assisted}) {
   var chosen = step;
   final amrap = _amrapSet(working);
   if (rule.amrap.isNotEmpty && amrap != null) {
@@ -314,6 +354,10 @@ ProgressionStep _step(GrowthRule rule, num base, num step, List<ExerciseSet> wor
     }
   }
   if (chosen == 0) return const Hold();
-  final value = base + chosen;
-  return chosen > 0 ? Grow(value) : Cut(max(value, 0));
+  // help converted from pounds comes down to a sliver, not to zero
+  final sliver = step / 100;
+  if (assisted && chosen > 0 && base < sliver) return const Hold();
+  final moved = assisted ? base - chosen : base + chosen;
+  final value = moved < sliver ? 0 : moved;
+  return chosen > 0 ? Grow(value) : Cut(value);
 }

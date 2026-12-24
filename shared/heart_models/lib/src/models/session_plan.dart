@@ -57,12 +57,15 @@ abstract interface class PlannedSession implements Model {
   ///   plain working set's `rir` to the week's, or to the easiest it names in
   ///   a lighter cycle. Supplemental, failure and drop sets take none, and
   ///   without the list the sets keep their own.
+  /// - Under `moreReps`, a working set aims at its own reps plus the base,
+  ///   named as a target even where the template stores only reps.
   /// - Any other set keeps what its template stores, and a set's stored reps
   ///   stand only where its target names none.
   /// - A test session's working sets plan no weight.
   /// - A lighter cycle keeps the first [Deload.volume] of the working sets
   ///   (rounded up, at least one), warm-ups all, and takes [Deload.load] of
-  ///   each worked-out weight, rounded down the same way.
+  ///   each worked-out weight, rounded down the same way. Assisted work gets as
+  ///   much more help instead, rounded up.
   factory of(
     Program program,
     Template session, {
@@ -86,17 +89,19 @@ abstract interface class PlannedSession implements Model {
       _ => 2.5,
     };
 
-    num? weigh(num share, String exerciseId, ProgramBase? base, {String? slot}) {
-      if (base == null) return null;
+    num? weigh(num share, String exerciseId, ProgramBase? base, {String? slot, required bool assisted}) {
+      // reps added are no weight to take a share of
+      if (base == null || program.ruleFor(exerciseId, slot: slot) is MoreReps) return null;
       final step = stepOf(exerciseId, slot: slot);
       final weight = roundDown(share * base.value, step);
-      return lighter ? roundDown(weight * load, step) : weight;
+      return lighter ? easedTo(load, weight, step, assisted: assisted) : weight;
     }
 
     final exercises = <PlannedExercise>[];
     for (final exercise in session) {
       final exerciseId = exercise.exercise.id;
       final slot = exercise.id;
+      final assisted = exercise.exercise.category == .assistedBodyWeight;
       final rule = program.ruleFor(exerciseId, slot: slot);
       final base = program.atSlot(bases, exerciseId, slot: slot);
       final stage = program.atSlot(stages, exerciseId, slot: slot) ?? 0;
@@ -131,6 +136,15 @@ abstract interface class PlannedSession implements Model {
           target = (target ?? SetTarget.none).withRir(reserve);
         }
 
+        // the target is named even where the template stores only reps, so the
+        // logged set carries what it aimed at and the rule can judge it
+        if (rule is MoreReps && test == null && !warmup && !(target?.supplemental ?? false)) {
+          final written = target?[.reps] ?? (set.reps == null ? null : TargetRange.exactly(set.reps!));
+          if (written != null) {
+            target = (target ?? SetTarget.none).withRange(.reps, rule.grown(written, base?.value ?? 0));
+          }
+        }
+
         num? weight = set.weight;
         num? duration = set.duration;
         num? distance = set.distance;
@@ -141,13 +155,20 @@ abstract interface class PlannedSession implements Model {
           weight = null;
         } else if (target?.share case final num share) {
           weight = switch (target?.of) {
-            final String of => weigh(share, of, program.atSlot(bases, of, slot: target?.ofSlot), slot: target?.ofSlot),
-            null => weigh(share, exerciseId, base, slot: slot),
+            final String of => weigh(
+              share,
+              of,
+              program.atSlot(bases, of, slot: target?.ofSlot),
+              slot: target?.ofSlot,
+              assisted: assisted,
+            ),
+            null => weigh(share, exerciseId, base, slot: slot, assisted: assisted),
           };
         } else if (base != null) {
           switch (rule) {
             case AddWeight() || RangeThenWeight() || EffortThenWeight() || Stages():
-              weight = lighter ? roundDown(base.value * load, stepOf(exerciseId, slot: slot)) : base.value;
+              final step = stepOf(exerciseId, slot: slot);
+              weight = lighter ? easedTo(load, base.value, step, assisted: assisted) : base.value;
             case Longer():
               if (growsDistance(set, target)) {
                 distance = base.value;
