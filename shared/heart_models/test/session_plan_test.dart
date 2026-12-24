@@ -515,6 +515,53 @@ void main() {
       expect(weights(0, lighter: true), [2.5]);
     });
 
+    test('more reps: each working set aims at its own reps plus the base (heart-api#562)', () {
+      final session = _template([
+        (
+          '019a0000-0000-7000-8000-0000000000b5',
+          _exercise(_curl, 'Pull Up', category: 'Weighted Body Weight'),
+          [
+            _set(1, _reps(5, 5), type: 'warmup'),
+            _set(2, _reps(10, 10), weight: 5),
+            _set(3, _reps(6, 8), weight: 5),
+            _set(4, _reps(4)),
+            {..._set(5, const {}), 'reps': 6},
+            _set(6, _reps(15, 15)),
+            _set(7, {..._reps(5, 5), 'supplemental': true}),
+          ],
+        ),
+      ]);
+      final program = Program(
+        name: 'Pull',
+        sessions: const [_session],
+        rules: {_curl: const MoreReps(step: 1, top: 12)},
+      );
+      List<TargetRange?> reps(PlannedSession plan) => [
+        for (final set in plan.exercises.single.sets) set.target?[.reps],
+      ];
+      TargetRange exactly(num value) => TargetRange.exactly(value);
+
+      final grown = _plan(program, session, [_base(_curl, 3)]);
+      expect(reps(grown), [
+        exactly(5),
+        exactly(12),
+        const TargetRange(min: 9, max: 11),
+        const TargetRange(min: 7),
+        exactly(9),
+        exactly(15),
+        exactly(5),
+      ]);
+      expect(grown.exercises.single.sets[4].reps, isNull, reason: 'the target names them now');
+      expect([for (final set in grown.exercises.single.sets) set.weight].take(3), [null, 5, 5]);
+
+      final fresh = _plan(program, session, const []);
+      expect(reps(fresh)[1], exactly(10));
+      expect(reps(fresh)[4], exactly(6), reason: 'named from the first session, so it can be judged');
+
+      final tested = program.copyWith(tests: {_session: const ProgramTest()});
+      expect(reps(_plan(tested, session, [_base(_curl, 3)]))[1], exactly(10), reason: 'a test keeps its sets');
+    });
+
     test('on the wire', () {
       final program = Program(name: 'Waves', sessions: const [_session], rules: {_squat: waves});
       final map = _plan(program, squatDay, [_base(_squat, 140)]).toMap();

@@ -103,6 +103,57 @@ void main() {
     });
   });
 
+  group('more reps (heart-api#562)', () {
+    const rule = MoreReps(step: 1, top: 12);
+    ProgressionStep next(List<ExerciseSet> sets, {num? base, GrowthRule rule = rule, bool lighter = false}) {
+      return Progression.next(rule: rule, base: base, sets: sets, lighter: lighter);
+    }
+
+    test('every set at its own target adds a step, from no base at all', () {
+      final made = [_set(10, target: _reps(10, 10)), _set(8, target: _reps(8, 8)), _set(6, target: _reps(6, 6))];
+      expect(next(made), const Grow(1));
+      expect(next(made, base: 3), const Grow(4));
+    });
+
+    test('a range is made at its top', () {
+      expect(next([_set(10, target: _reps(8, 12))], base: 1), const Hold());
+      expect(next([_set(11, target: _reps(8, 11))], base: 1), const Grow(2));
+    });
+
+    test('a miss holds, however many in a row, and a lighter week moves nothing', () {
+      final short = [_set(10, target: _reps(10, 10)), _set(7, target: _reps(8, 8))];
+      expect(Progression.next(rule: rule, base: 2, sets: short, misses: 5), const Hold());
+      expect(next([_set(10, target: _reps(10, 10))], base: 2, lighter: true), const Hold());
+    });
+
+    test('it holds once every set aims at the top, and grows while one is below', () {
+      expect(next([_set(12, target: _reps(12, 12)), _set(12, target: _reps(12, 12))], base: 4), const Hold());
+      expect(next([_set(12, target: _reps(12, 12)), _set(10, target: _reps(10, 10))], base: 4), const Grow(5));
+      expect(next([_set(30, target: _reps(30, 30))], base: 4, rule: const MoreReps(step: 2)), const Grow(6));
+    });
+
+    test('sets that name no reps say nothing to grow from', () {
+      expect(next([_set(12)], base: 1), const Hold());
+    });
+
+    test('on the wire', () {
+      for (final json in [
+        {'kind': 'moreReps', 'step': 1},
+        {'kind': 'moreReps', 'step': 2, 'top': 20},
+      ]) {
+        expect(GrowthRule.fromJson(json), isA<MoreReps>());
+        expect(GrowthRule.fromJson(json).toMap(), json);
+      }
+      for (final bad in [
+        {'kind': 'moreReps'},
+        {'kind': 'moreReps', 'step': 0.5},
+        {'kind': 'moreReps', 'step': 1, 'top': 0},
+      ]) {
+        expect(() => GrowthRule.fromJson(bad), throwsArgumentError, reason: '$bad');
+      }
+    });
+  });
+
   group('Progression.next', () {
     group('add weight', () {
       const rule = AddWeight(step: 2.5);

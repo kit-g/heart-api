@@ -150,6 +150,13 @@ abstract final class Progression {
       final next = rule.after(working.first.exercise.id);
       return reached && next != null ? Advance(next) : const Hold();
     }
+    // the reps added start at none, so this needs no base either
+    if (rule case MoreReps(:final step, :final top)) {
+      final aims = [for (final set in working) ?_aim(set)];
+      if (aims.isEmpty || !working.every(_atTop)) return const Hold();
+      final done = top != null && aims.every((aim) => aim >= top);
+      return done ? const Hold() : Grow((base ?? 0) + step);
+    }
     // a stage move keeps the weight, so it needs no base; only a cut does
     if (rule case Stages(:final stages, miss: final miss) when _missed(miss, working)) {
       final streak = misses + 1;
@@ -178,7 +185,8 @@ abstract final class Progression {
         final byWeek = rule.reserveOf(week);
         final made = working.every((set) => _atTop(set) && _withinEffort(set, byWeek));
         return made ? _step(rule, base, step, working, assisted: assisted) : const Hold();
-      case Ladder():
+      case Ladder() || MoreReps():
+        // read above
         return const Hold();
       case Stages(:final step):
         // a miss moved it above
@@ -249,11 +257,17 @@ Iterable<ExerciseSet> _working(Iterable<ExerciseSet> sets) {
   );
 }
 
+/// The top of [set]'s rep range, an exact target's number, or the floor of an
+/// open one; null when it names no reps.
+num? _aim(ExerciseSet set) {
+  final reps = set.target?[.reps];
+  return reps?.max ?? reps?.min;
+}
+
 /// Whether [set] reached the top of its rep range: a range's max, an exact
 /// target's number, and always when it names no reps.
 bool _atTop(ExerciseSet set) {
-  final reps = set.target?[.reps];
-  final aim = reps?.max ?? reps?.min;
+  final aim = _aim(set);
   return aim == null || (set.reps ?? 0) >= aim;
 }
 

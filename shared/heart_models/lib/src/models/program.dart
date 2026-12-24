@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'misc.dart';
+import 'set_target.dart';
 
 /// What counts as a missed session for a rule (heart-api#228).
 enum MissWhen {
@@ -100,8 +101,8 @@ final class AmrapStep implements Model {
 ///
 /// The base is the one number a rule grows: the training max under
 /// [ShareOfMax], the working weight under [AddWeight], [RangeThenWeight] and
-/// [EffortThenWeight], the duration or distance under [Longer]. [NoGrowth] leaves the sets as
-/// written. What a session does to it is `Progression.next`.
+/// [EffortThenWeight], the duration or distance under [Longer], the reps added
+/// to each set's target under [MoreReps]. [NoGrowth] leaves the sets as written. What a session does to it is `Progression.next`.
 ///
 /// [fromJson] is strict about what it knows: an unknown kind, a missing
 /// parameter or one out of range is an [ArgumentError], and [Program.fromJson]
@@ -180,6 +181,18 @@ sealed class GrowthRule implements Model {
         extra: rest(const {'rir', ...weighted}),
       ),
       Longer.key => Longer(step: _positive(json, 'step'), extra: rest(const {'step'})),
+      MoreReps.key => MoreReps(
+        step: switch (json['step']) {
+          final int step when step >= 1 => step,
+          final other => throw ArgumentError.value(other, 'step', 'a whole number of reps of at least 1'),
+        },
+        top: switch (json['top']) {
+          null => null,
+          final int top when top >= 1 => top,
+          final other => throw ArgumentError.value(other, 'top', 'a whole number of reps of at least 1'),
+        },
+        extra: rest(const {'step', 'top'}),
+      ),
       Ladder.key => Ladder.fromParameters(json, extra: rest(const {'rungs', 'top', 'bottom'})),
       Stages.key => Stages(
         stages: switch (json['stages']) {
@@ -378,6 +391,48 @@ final class Longer extends GrowthRule {
 
   @override
   Map<String, dynamic> get _parameters => {'step': step};
+}
+
+/// Every set's reps target goes up by [step] once every working set makes its
+/// own, the top of its range where it has one (heart-api#562). For work logged
+/// by reps alone, though it runs on anything that logs reps.
+///
+/// The base is the reps added so far, not a target: sets of 10, 8 and 6 at a
+/// base of 2 aim at 12, 10 and 8. So it starts at nothing, needs no first
+/// value, and an edited template is added to as it now stands. The weight stays
+/// as written. A miss holds, and never cuts.
+final class MoreReps extends GrowthRule {
+  static const key = 'moreReps';
+
+  final int step;
+
+  /// Where a target stops growing, if anywhere. The exercise holds once every
+  /// set aims there. A set written above it stays as written.
+  final int? top;
+
+  const new({required this.step, this.top, super.extra});
+
+  /// [reps] with [added] on both ends, held to [top].
+  TargetRange grown(TargetRange reps, num added) {
+    num grow(num value) => switch (top) {
+      final int top => max(value, min(value + added, top)),
+      null => value + added,
+    };
+    return TargetRange(
+      min: grow(reps.min),
+      max: switch (reps.max) {
+        final num most => grow(most),
+        null => null,
+      },
+      amrap: reps.amrap,
+    );
+  }
+
+  @override
+  String get kind => key;
+
+  @override
+  Map<String, dynamic> get _parameters => {'step': step, 'top': ?top};
 }
 
 /// Progress by moving to a harder exercise, not by adding load (heart-api#231):
@@ -1349,9 +1404,9 @@ class _ProgramAction implements ProgramAction {
 }
 
 /// One value of an exercise's base in a program: the number its growth rule
-/// grows (a training max, a working weight, a duration or a distance), in
-/// kilograms, seconds or kilometres. The current base is the latest. Zero is an
-/// assisted exercise with no help left.
+/// grows (a training max, a working weight, a duration, a distance or reps), in
+/// kilograms, seconds, kilometres or reps added. The current base is the latest.
+/// Zero is an assisted exercise with no help left, or no reps added.
 ///
 /// It says what caused it: a workout (a bump the rule made), an action (a
 /// replay's cut), or neither (the user set it). Deleting the cause deletes it.

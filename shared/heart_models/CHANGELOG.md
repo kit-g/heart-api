@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.76.0
+
+A growth rule that adds reps, for work logged by reps alone (heart-api#562).
+
+- Added: `MoreReps`, kind `moreReps`, `{step, top?}`, both whole reps. Once every working set makes its
+  target, the top of its range where it has one, every set's target goes up by `step`; once every set
+  aims at `top`, it holds. A miss holds and never cuts. `GrowthRule` is sealed, so a switch over it
+  needs the new case.
+- The base under it is the reps added so far, not a target: 10, 8 and 6 at a base of 2 aim at 12, 10
+  and 8. It needs no first base; with none, the sets are as written and the first step writes one.
+- `PlannedSession.of` puts the grown reps in each working set's target, also for a set whose template
+  stores reps and no target.
+- A build before this carries the rule untouched and runs the exercise as written.
+
 ## 2.75.0
 
 Growth rules make assisted work harder, not easier (heart-api#563).

@@ -57,6 +57,8 @@ abstract interface class PlannedSession implements Model {
   ///   plain working set's `rir` to the week's, or to the easiest it names in
   ///   a lighter cycle. Supplemental, failure and drop sets take none, and
   ///   without the list the sets keep their own.
+  /// - Under `moreReps`, a working set aims at its own reps plus the base,
+  ///   named as a target even where the template stores only reps.
   /// - Any other set keeps what its template stores, and a set's stored reps
   ///   stand only where its target names none.
   /// - A test session's working sets plan no weight.
@@ -88,7 +90,8 @@ abstract interface class PlannedSession implements Model {
     };
 
     num? weigh(num share, String exerciseId, ProgramBase? base, {String? slot, required bool assisted}) {
-      if (base == null) return null;
+      // reps added are no weight to take a share of
+      if (base == null || program.ruleFor(exerciseId, slot: slot) is MoreReps) return null;
       final step = stepOf(exerciseId, slot: slot);
       final weight = roundDown(share * base.value, step);
       return lighter ? easedTo(load, weight, step, assisted: assisted) : weight;
@@ -131,6 +134,15 @@ abstract interface class PlannedSession implements Model {
         // a failure or drop set names its own effort
         if (reserve != null && set.setType == .normal && !(target?.supplemental ?? false)) {
           target = (target ?? SetTarget.none).withRir(reserve);
+        }
+
+        // the target is named even where the template stores only reps, so the
+        // logged set carries what it aimed at and the rule can judge it
+        if (rule is MoreReps && test == null && !warmup && !(target?.supplemental ?? false)) {
+          final written = target?[.reps] ?? (set.reps == null ? null : TargetRange.exactly(set.reps!));
+          if (written != null) {
+            target = (target ?? SetTarget.none).withRange(.reps, rule.grown(written, base?.value ?? 0));
+          }
         }
 
         num? weight = set.weight;
