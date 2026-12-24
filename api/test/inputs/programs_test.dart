@@ -618,10 +618,17 @@ void main() {
       expect(input.base.isManual, isFalse);
     });
 
-    test('rejects a missing exercise, a value of zero, and two causes', () async {
+    test('takes zero: an assisted exercise with no help left (heart-api#563)', () async {
+      final input = await ProgramBaseIn.fromRequest(
+        req(body: {'exerciseId': _bench, 'value': 0, 'workoutId': workout, 'at': '2026-10-14T18:00:00Z'}),
+      );
+      expect(input.base.value, 0);
+    });
+
+    test('rejects a missing exercise, a value below zero, and two causes', () async {
       for (final body in [
         {'value': 100, 'at': '2026-10-14T18:00:00Z'},
-        {'exerciseId': _bench, 'value': 0, 'at': '2026-10-14T18:00:00Z'},
+        {'exerciseId': _bench, 'value': -2.5, 'at': '2026-10-14T18:00:00Z'},
         {'exerciseId': _bench, 'value': 100, 'workoutId': workout, 'actionId': action, 'at': '2026-10-14T18:00:00Z'},
         {'exerciseId': _bench, 'value': 100},
       ]) {

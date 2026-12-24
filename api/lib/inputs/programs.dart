@@ -390,7 +390,8 @@ class ProgramBaseIn {
           null => throw const BadRequest(reason: 'exerciseId is required'),
         },
         slot: json.uuidV7OrNull('slot'),
-        value: json.number('value', exclusiveMin: 0),
+        // zero is an assisted exercise with no help left
+        value: json.number('value', min: 0),
         workoutId: workoutId,
         actionId: actionId,
         at: json.timestamp('at'),
