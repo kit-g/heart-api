@@ -768,11 +768,13 @@ final List<McpTool> tools = [
     title: "Get a program's history",
     description:
         "How a program got where it is: every value of each exercise's base, oldest first, with what caused it "
-        '(workout: a session grew it, or cut it after misses when it went down; test: a test session set it; '
+        '(workout: a session grew it, or cut it after misses when it went down, except on an assisted exercise, '
+        'where the weight is help and going down is progress; test: a test session set it; '
         'action: replaying a week set it; user: the user set it) and the value before it. Also the steps the user '
         'took (pause, resume, repeat, replay, a lighter week, a ladder moving to its next exercise, a stages rule '
         'moving to another set scheme) and the sessions '
-        'skipped, with the reason given. Bases are in kg, seconds or km, as in get_program.',
+        'skipped, with the reason given. Bases are in kg, seconds or km, or reps added under '
+        'moreReps, as in get_program.',
     inputSchema: {
       'type': 'object',
       'properties': {

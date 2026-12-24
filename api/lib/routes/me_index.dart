@@ -138,7 +138,8 @@ final EndpointTable meRoutes = {
     summary: 'One program\'s sessions so far',
     description:
         'How the program got there, oldest first. Each base value has its `cause`: `workout` (a session '
-        'raised it, or lowered it after misses), `test` (a test session set it), `action` (replaying a week '
+        'raised it, or lowered it after misses; the other way round on an assisted exercise, where the '
+        'weight is help), `test` (a test session set it), `action` (replaying a week '
         'set it) or `user`, and the value before it (`previous`). Also your `actions` (pauses, lighter '
         'weeks, repeats, replays, a variation moving up a step) and the sessions you skipped (`skips`), '
         'with the reason you gave.',
