@@ -101,15 +101,25 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
     required String userId,
     required List<PlannedDay> plans,
   }) async {
-    final rows = await _pool.execute(
-      _saveCoachDayPlans.toSql(),
-      parameters: {
-        'coachId': coachId,
-        'userId': userId,
-        'plans': jsonEncode([for (final plan in plans) plan.toMap()]),
-      },
-    );
-    final answers = rows.map((row) => row.toColumnMap()).toList();
+    Future<List<Map<String, dynamic>>> save() async {
+      final rows = await _pool.execute(
+        _saveCoachDayPlans.toSql(),
+        parameters: {
+          'coachId': coachId,
+          'userId': userId,
+          'plans': jsonEncode([for (final plan in plans) plan.toMap()]),
+        },
+      );
+      return [for (final row in rows) row.toColumnMap()];
+    }
+
+    var answers = await save();
+    final changed = {
+      for (final row in answers)
+        if (row['changed'] == true) row['id'].toString(),
+    };
+    // the same plans sent twice at once: the other request has them by now
+    if (answers.any((row) => row['refused'] == 'raced')) answers = await save();
     if (answers.firstOrNull?['allowed'] == false) throw _notCoaching;
     return (
       saved: PlannedDaysSaved(
@@ -122,12 +132,44 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
             if (row['refused'] case final String reason) (id: row['id'].toString(), reason: reason),
         ],
       ),
-      changed: {
-        for (final row in answers)
-          if (row['changed'] == true) row['id'].toString(),
-      },
+      changed: changed,
       connectionId: answers.firstOrNull?['connection_id']?.toString(),
     );
+  }
+
+  @override
+  Future<({Map<String, String> refused, Set<String> exercises})> screenCoachDayPlans({
+    required String coachId,
+    required String userId,
+    required List<String> planIds,
+    required List<String> exerciseIds,
+  }) async {
+    final rows = await _pool.execute(
+      _screenCoachDayPlans.toSql(),
+      parameters: {'coachId': coachId, 'userId': userId, 'planIds': planIds, 'exerciseIds': exerciseIds},
+    );
+    return (
+      refused: {
+        for (final row in rows)
+          if (row[1] case final String reason) row[0].toString(): reason,
+      },
+      exercises: {
+        for (final row in rows)
+          if (row[1] == null) row[0].toString(),
+      },
+    );
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> exercisesInBrief({
+    required String userId,
+    required List<String> ids,
+  }) async {
+    final rows = await _pool.execute(_exercisesInBrief.toSql(), parameters: {'userId': userId, 'ids': ids});
+    return {
+      for (final row in rows.map((row) => row.toColumnMap()))
+        row['id'].toString(): {...row, 'id': row['id'].toString()},
+    };
   }
 
   @override
@@ -174,7 +216,8 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
     }
     final plans = [
       for (final row in columns)
-        if (row['id'] != null) PlannedDay.fromRow(row),
+        if (row['id'] != null)
+          PlannedDay.fromRow({...row, 'template': withoutFiling((row['template'] as Map).cast<String, dynamic>())}),
     ];
     return ClientPlannedDays(
       plans: plans,

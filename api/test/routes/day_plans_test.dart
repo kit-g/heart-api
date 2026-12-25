@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:heart/models/errors.dart';
 import 'package:heart_models/heart_models.dart';
 import 'package:mockito/mockito.dart';
 import 'package:test/test.dart';
@@ -179,6 +180,7 @@ void main() {
   group('a coach\'s plans', () {
     const custom = '019def00-0000-7000-8000-000000000050';
     const theirs = '019def00-0000-7000-8000-000000000051';
+    const gone = '019def00-0000-7000-8000-000000000052';
 
     String days(int ahead) => PlannedDay.dateOf(DateTime.now().toUtc().add(Duration(days: ahead)));
 
@@ -190,6 +192,8 @@ void main() {
           'template': {
             'order': 0,
             'name': 'Push',
+            'folder': {'id': custom, 'name': 'Difficult clients'},
+            'programId': custom,
             'exercises': [
               {
                 'exercise': {'id': exercise, 'name': 'Mine', 'category': 'Barbell', 'target': 'Chest', 'own': 1},
@@ -211,6 +215,19 @@ void main() {
           studentId: anyNamed('studentId'),
         ),
       ).thenAnswer((_) async => {_exercise: _exercise, custom: theirs});
+      when(
+        app.db.screenCoachDayPlans(
+          coachId: anyNamed('coachId'),
+          userId: anyNamed('userId'),
+          planIds: anyNamed('planIds'),
+          exerciseIds: anyNamed('exerciseIds'),
+        ),
+      ).thenAnswer((_) async => (refused: <String, String>{gone: 'plan_removed'}, exercises: {_exercise, custom}));
+      when(app.db.exercisesInBrief(userId: anyNamed('userId'), ids: anyNamed('ids'))).thenAnswer(
+        (_) async => {
+          theirs: {'id': theirs, 'name': 'Carry', 'category': 'Weighted Distance', 'target': 'Core'},
+        },
+      );
       when(app.config.eventsQueueUrl).thenReturn('queue');
       when(
         app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')),
@@ -268,14 +285,50 @@ void main() {
           {'id': custom, 'reason': 'unknown_exercise'},
         ]);
         final exercises = ((body['plans'] as List).single as Map)['template'] as Map;
+        expect(
+          exercises.keys,
+          unorderedEquals(['order', 'name', 'exercises']),
+          reason: 'the coach\'s filing is theirs',
+        );
         expect(((exercises['exercises'] as List).single as Map)['exercise'], {
           'id': theirs,
-          'name': 'Mine',
-          'category': 'Barbell',
-          'target': 'Chest',
-        });
+          'name': 'Carry',
+          'category': 'Weighted Distance',
+          'target': 'Core',
+        }, reason: 'what the client\'s own is, not what the coach\'s said');
       },
     );
+
+    test('one that can\'t be taken is refused alone, and nothing is copied for it', () async {
+      coaching();
+      saves();
+      final res = await put([planned(_id), planned(custom, day: days(-3)), planned(gone, exercise: custom)]);
+      final body = jsonDecode(res.body) as Map;
+      expect([for (final plan in body['plans'] as List) (plan as Map)['id']], [_id]);
+      expect(body['refused'], [
+        {'id': custom, 'reason': 'invalid_day'},
+        {'id': gone, 'reason': 'plan_removed'},
+      ]);
+      verify(
+        app.db.matchExercisesForStudent(ids: [_exercise], coachId: anyNamed('coachId'), studentId: 'client'),
+      ).called(1);
+    });
+
+    test('a client with no room for another exercise still gets the plans that bring none', () async {
+      coaching();
+      saves();
+      when(
+        app.db.matchExercisesForStudent(
+          ids: argThat(contains(custom), named: 'ids'),
+          coachId: anyNamed('coachId'),
+          studentId: anyNamed('studentId'),
+        ),
+      ).thenThrow(const BadRequest(code: 'exercise_limit', reason: 'full'));
+      final res = await put([planned(_id), planned(gone.replaceFirst('52', '53'), exercise: custom)]);
+      final body = jsonDecode(res.body) as Map;
+      expect(body['plans'], hasLength(1));
+      expect(((body['refused'] as List).single as Map)['reason'], 'exercise_limit');
+    });
 
     test('what cannot be planned is a 400, and for someone else\'s client a 403', () async {
       coaching();
@@ -283,8 +336,6 @@ void main() {
       for (final (plans, why) in [
         (<Map<String, dynamic>>[], 'nothing'),
         ([planned(_id), planned(_id)], 'one plan twice'),
-        ([planned(_id, day: days(-3))], 'a day gone by'),
-        ([planned(_id, day: days(400))], 'too far ahead'),
         ([planned('nope')], 'no id'),
         (List.generate(51, (_) => planned(uuidV7())), 'too many'),
       ]) {

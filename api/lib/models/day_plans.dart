@@ -21,6 +21,18 @@ abstract interface class DayPlanService {
   /// Hides a standing plan from [userId]'s coaches, as of [at], or shows it again.
   Future<void> hideDayPlan({required String userId, required String planId, required bool hidden, DateTime? at});
 
+  /// Why any of [planIds] can't be taken from [coachId], and which of [exerciseIds]
+  /// could reach [userId]: what to ask before copying anything to them.
+  Future<({Map<String, String> refused, Set<String> exercises})> screenCoachDayPlans({
+    required String coachId,
+    required String userId,
+    required List<String> planIds,
+    required List<String> exerciseIds,
+  });
+
+  /// What each of [ids] is to [userId], as a template names an exercise.
+  Future<Map<String, Map<String, dynamic>>> exercisesInBrief({required String userId, required List<String> ids});
+
   /// Stores [plans] as [coachId]'s for [userId]. [changed] are those this wrote, and
   /// [connectionId] the live connection it was done under.
   Future<({PlannedDaysSaved saved, Set<String> changed, String? connectionId})> saveCoachDayPlans({

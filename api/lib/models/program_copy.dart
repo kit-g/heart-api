@@ -79,6 +79,16 @@ Map<String, dynamic> forCopy(Map<String, dynamic> body) {
   };
 }
 
+/// A template without where its owner keeps it: the folder it's in, the program it's a
+/// session of, and who gave it to them. That is theirs, and says nothing of the workout.
+Map<String, dynamic> withoutFiling(Map<String, dynamic> template) {
+  const filing = {'folder', 'folderId', 'programId', 'joined', 'assignedBy', 'sourceTemplateId', 'syncEnabled'};
+  return {
+    for (final MapEntry(:key, :value) in template.entries)
+      if (!filing.contains(key)) key: value,
+  };
+}
+
 /// A session as a whole replacement: every key a partial update reads as "keep
 /// what's stored" is said, so one a snapshot or a library version leaves out
 /// clears what's there instead of surviving it.

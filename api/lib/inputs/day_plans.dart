@@ -129,14 +129,16 @@ class CoachDayPlansIn {
     if ({for (final plan in plans) plan.id}.length != plans.length) {
       throw const BadRequest(code: 'duplicate_id', reason: 'a plan appears more than once in the payload');
     }
-    final now = DateTime.now().toUtc();
-    final today = DateTime(now.year, now.month, now.day);
-    for (final plan in plans) {
-      if (plan.day.isBefore(today.subtract(const Duration(days: 1, hours: 2))) || plan.day.isAfter(today.add(_ahead))) {
-        throw const BadRequest(code: 'invalid_day', reason: 'a day must be from today to a year ahead');
-      }
-    }
     return CoachDayPlansIn._(plans);
+  }
+
+  /// Whether [plan] is for a day from today to a year ahead. One that isn't is
+  /// refused alone: plans made offline can arrive after the first of them has passed.
+  static bool isAhead(PlannedDay plan) {
+    final now = DateTime.now().toUtc();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final day = DateTime.utc(plan.day.year, plan.day.month, plan.day.day);
+    return !day.isBefore(today.subtract(const Duration(days: 1))) && !day.isAfter(today.add(_ahead));
   }
 }
 

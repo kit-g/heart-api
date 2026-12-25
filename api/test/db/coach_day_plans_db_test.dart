@@ -4,6 +4,7 @@ library;
 import 'package:heart/models/changes.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart_models/heart_models.dart';
+import 'package:postgres/postgres.dart' show Sql;
 import 'package:test/test.dart';
 
 import 'db_test_utility.dart';
@@ -141,6 +142,7 @@ void main() {
       final stands = await h.db.removeCoachDayPlan(coachId: coach, userId: client, planId: two.id, at: later(1));
       expect(stands!.day, DateTime(2026, 12, 30));
       expect([for (final plan in await stored(client)) plan.id], [two.id]);
+      expect([for (final plan in await readBy(coach, client)) plan.id], [two.id], reason: 'not as the client\'s doing');
     });
 
     test('never touches a plan of the client\'s own, or another coach\'s', () async {
@@ -183,7 +185,94 @@ void main() {
     });
   });
 
+  test('two requests with one plan both have it', () async {
+    final (coach, client) = await pair();
+    final sent = plan();
+    final both = await h.runBlocked<PlannedDaysSaved>(
+      hold: (tx) => tx.execute(
+        Sql.named("""
+        INSERT INTO day_plans (id, user_id, day, template, updated_at, coach_id, coach_day)
+        VALUES (@id::uuid, @u, '2026-12-31', '{"name": "Push"}', @at::timestamptz, @c, '2026-12-31')
+        """),
+        parameters: {'id': sent.id, 'u': client, 'c': coach, 'at': now},
+      ),
+      calls: [
+        () => send(coach, client, [sent]),
+      ],
+    );
+    expect(both.single.refused, isEmpty);
+    expect(both.single.plans.single.id, sent.id);
+  });
+
+  test('plans from an earlier coaching take no room', () async {
+    final (coach, client) = await pair();
+    await h.exec(
+      '''
+      INSERT INTO day_plans (id, user_id, day, template, updated_at, coach_id, coach_day, created_at)
+      SELECT uuidv7(), @u, '2026-12-31', '{}', now(), @c, '2026-12-31', now() - interval '1 day' FROM generate_series(1, 400)
+      ''',
+      {'u': client, 'c': coach},
+    );
+    expect(await readBy(coach, client), isEmpty);
+    expect((await send(coach, client, [plan()])).refused, isEmpty);
+  });
+
+  test('screening says what would be refused, and which exercises could be passed on', () async {
+    final (coach, client) = await pair();
+    final stranger = await h.seedProfile();
+    Future<String> custom(String owner) => h.insertId(
+      "INSERT INTO exercises (name, category, target, user_id) VALUES (@n, 'Barbell', 'Chest', @u) RETURNING id",
+      {'n': h.uid('custom'), 'u': owner},
+    );
+    final (mine, theirs, nobodys) = (await custom(coach), await custom(client), await custom(stranger));
+    final (own, fresh) = (plan(), plan());
+    await h.db.saveDayPlan(userId: client, plan: own);
+    final (:refused, :exercises) = await h.db.screenCoachDayPlans(
+      coachId: coach,
+      userId: client,
+      planIds: [own.id, fresh.id],
+      exerciseIds: [mine, theirs, nobodys],
+    );
+    expect(refused, {own.id: 'id_taken'});
+    expect(exercises, {mine, theirs});
+    final brief = await h.db.exercisesInBrief(userId: client, ids: [mine, theirs]);
+    expect(brief.keys, [theirs]);
+    expect(brief[theirs], containsPair('category', 'Barbell'));
+  });
+
+  test('a removal sent again from a clock running ahead spares what the client did since', () async {
+    final (coach, client) = await pair();
+    final sent = plan();
+    await send(coach, client, [sent]);
+    final ahead = DateTime.now().toUtc().add(const Duration(minutes: 10));
+    await h.db.removeCoachDayPlan(coachId: coach, userId: client, planId: sent.id, at: ahead);
+    await h.db.saveDayPlan(
+      userId: client,
+      plan: plan(id: sent.id, day: 30, at: DateTime.now().toUtc()),
+    );
+    final stands = await h.db.removeCoachDayPlan(coachId: coach, userId: client, planId: sent.id, at: ahead);
+    expect(stands?.day, DateTime(2026, 12, 30));
+  });
+
   group('what a coach reads', () {
+    test('without where the client keeps it', () async {
+      final (coach, client) = await pair();
+      await h.db.saveDayPlan(
+        userId: client,
+        plan: PlannedDay.raw(
+          id: uuidV7(),
+          day: DateTime(2026, 12, 31),
+          updatedAt: now,
+          content: {
+            'order': 0,
+            'name': 'Push',
+            'folder': {'id': uuidV7(), 'name': 'Private'},
+          },
+        ),
+      );
+      expect((await readBy(coach, client)).single.toMap()['template'], {'order': 0, 'name': 'Push'});
+    });
+
     test('the client\'s own plans from acceptance on, or all with history shared', () async {
       for (final (shares, count) in [
         (const <String>[], 1),
@@ -264,7 +353,10 @@ void main() {
       expect(seen[own.id]!.template.name, 'Push', reason: 'what was planned stays to be read');
       final masked = seen[hidden.id]!;
       expect((masked.workoutId, masked.removedAt), (null, null));
-      expect(masked.updatedAt, isNot(later(1)), reason: 'nor does its time say so');
+      expect(masked.updatedAt, now, reason: 'it reads as it did before it was started');
+
+      await h.db.removeCoachDayPlan(coachId: coach, userId: client, planId: hidden.id, at: later(2));
+      expect({for (final plan in await readBy(coach, client)) plan.id}, {sent.id, own.id});
       expect(await stored(client), isEmpty);
     });
 
@@ -338,6 +430,24 @@ void main() {
     });
     final hidden = await h.exec('SELECT id FROM workouts WHERE user_id = @u AND hidden_at IS NOT NULL', {'u': client});
     expect({for (final row in hidden) row[0].toString()}, {here, coming});
+  });
+
+  test('a workout shown since stays shown, and one named by a removal that came second is still hidden', () async {
+    final client = await h.seedProfile();
+    final (one, two) = (plan(), plan());
+    for (final each in [one, two]) {
+      await h.db.saveDayPlan(userId: client, plan: each);
+      await h.db.hideDayPlan(userId: client, planId: each.id, hidden: true);
+    }
+    final (shown, late) = (await h.seedWorkout(userId: client), await h.seedWorkout(userId: client));
+    await h.db.removeDayPlan(userId: client, planId: one.id, at: later(1), workoutId: shown);
+    await h.db.unhideWorkout(userId: client, workoutId: shown);
+    await h.db.removeDayPlan(userId: client, planId: one.id, at: later(1), workoutId: shown);
+    await h.db.removeDayPlan(userId: client, planId: two.id, at: later(3));
+    await h.db.removeDayPlan(userId: client, planId: two.id, at: later(1), workoutId: late);
+
+    final hidden = await h.exec('SELECT id FROM workouts WHERE user_id = @u AND hidden_at IS NOT NULL', {'u': client});
+    expect([for (final row in hidden) row[0].toString()], [late]);
   });
 
   test('a coach whose account is gone leaves the plan, still marked as from a coach', () async {
