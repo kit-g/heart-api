@@ -1,13 +1,13 @@
 BEGIN;
 
-SELECT plan(33);
+SELECT plan(35);
 
 SELECT has_table('public'::name, 'day_plans'::name);
 
 SELECT columns_are(
                'public',
                'day_plans',
-               ARRAY ['id', 'user_id', 'day', 'template_id', 'template', 'updated_at', 'removed_at', 'ahead_at', 'changed_xid', 'created_at', 'coach_id', 'coach_day', 'hidden_at', 'workout_id']
+               ARRAY ['id', 'user_id', 'day', 'template_id', 'template', 'updated_at', 'removed_at', 'ahead_at', 'changed_xid', 'created_at', 'coach_id', 'coach_day', 'hidden_at', 'workout_id', 'stood_at', 'coach_removed_at']
        );
 
 SELECT col_type_is('public'::name, 'day_plans'::name, 'id'::name, 'uuid'::name);
@@ -25,6 +25,8 @@ SELECT col_type_is('public'::name, 'day_plans'::name, 'coach_id'::name, 'text'::
 SELECT col_type_is('public'::name, 'day_plans'::name, 'coach_day'::name, 'date'::name);
 SELECT col_type_is('public'::name, 'day_plans'::name, 'hidden_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'day_plans'::name, 'workout_id'::name, 'uuid'::name);
+SELECT col_type_is('public'::name, 'day_plans'::name, 'stood_at'::name, 'timestamp with time zone'::name);
+SELECT col_type_is('public'::name, 'day_plans'::name, 'coach_removed_at'::name, 'timestamp with time zone'::name);
 
 SELECT col_is_pk('public'::name, 'day_plans'::name, 'id'::name, 'id is the primary key');
 SELECT col_not_null('public'::name, 'day_plans'::name, 'user_id'::name);

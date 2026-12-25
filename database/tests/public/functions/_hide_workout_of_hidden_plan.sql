@@ -9,6 +9,8 @@ BEGIN
     RETURN NEXT has_function('public'::name, '_hide_workout_of_hidden_plan'::name, ARRAY []::name[]);
     RETURN NEXT has_function('public'::name, '_hide_workout_by_its_plan'::name, ARRAY []::name[]);
     RETURN NEXT has_trigger('public'::name, 'day_plans'::name, 'day_plans_hide_workout'::name);
+    RETURN NEXT has_function('public'::name, '_lock_planned_workout'::name, ARRAY ['uuid']);
+    RETURN NEXT has_trigger('public'::name, 'day_plans'::name, 'day_plans_hide_started_workout'::name);
     RETURN NEXT has_trigger('public'::name, 'workouts'::name, 'workouts_hide_by_plan'::name);
 END
 $$ LANGUAGE plpgsql;
@@ -44,6 +46,9 @@ BEGIN
     RETURN NEXT isnt((SELECT hidden_at FROM workouts WHERE id = _first), NULL, 'one here already is hidden');
     RETURN NEXT isnt((SELECT hidden_at FROM workouts WHERE id = _later), NULL, 'and so is one that arrives later');
     RETURN NEXT is((SELECT hidden_at FROM workouts WHERE id = _shown), NULL, 'a plan not hidden hides nothing');
+    UPDATE workouts SET hidden_at = NULL WHERE id = _first;
+    UPDATE day_plans SET workout_id = workout_id, updated_at = now() WHERE workout_id = _first;
+    RETURN NEXT is((SELECT hidden_at FROM workouts WHERE id = _first), NULL, 'one shown since stays shown');
     RETURN NEXT is((SELECT hidden_at FROM workouts WHERE id = _foreign), NULL, 'nor does a plan reach another''s workout');
 END
 $$ LANGUAGE plpgsql;

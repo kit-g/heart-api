@@ -601,6 +601,7 @@ DECLARE
     _target_id UUID;
     _squat     UUID;
     _document  JSONB;
+    _started   UUID := uuidv7();
     _moved     JSONB;
 BEGIN
     _user_id   := create_test_profile();
@@ -621,11 +622,17 @@ BEGIN
     INSERT INTO day_plans (id, user_id, day, template, updated_at, changed_xid)
     VALUES (uuidv7(), _user_id, '2026-12-31', _document, '2026-12-24', '1'),
            (uuidv7(), _user_id, '2027-01-01', '{"exercises": []}', '2026-12-24', '1'),
+           (_started, _user_id, '2026-12-30', _document, '2026-12-24', '1'),
            (uuidv7(), _other_id, '2026-12-31', _document, '2026-12-24', '1');
+    UPDATE day_plans SET removed_at = now(), workout_id = uuidv7() WHERE id = _started;
 
     RETURN NEXT is(
             (SELECT day_plans_moved FROM _move_exercise_history(_user_id, _source_id, _target_id, false, 'es')),
-            1, 'one plan moved'
+            1, 'one plan moved, and one already started is not counted'
+        );
+    RETURN NEXT is(
+            (SELECT template #>> '{exercises,1,exercise,id}' FROM day_plans WHERE id = _started),
+            _target_id::text, 'though what it was names the target too'
         );
 
     _moved := (SELECT template FROM day_plans WHERE user_id = _user_id AND day = '2026-12-31');
