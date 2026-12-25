@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.78.0
+
+A coach plans a client's days (heart-api#565, for heart-of-yours#911).
+
+- Added to `PlannedDay`: `coachId`, `coachName`, `coachDay` (where the coach last put it, so a move
+  shows) and `isFromCoach`; `hiddenAt`, for its owner; and `workoutId` and `removedAt`, in a coach's
+  read. "One plan a day" holds only among plans that aren't `isFromCoach`.
+- Added: `PlannedDaysSaved`, the answer of `PUT /accounts/:userId/day-plans`: `plans` and `refused`
+  (`id`, `reason`).
+- Added: `ClientPlannedDays`, a page of `GET /accounts/:userId/day-plans`.
+
 ## 2.77.0
 
 A user's planned days, synced (heart-api#546, for heart-of-yours#871).

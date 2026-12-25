@@ -19,6 +19,29 @@ class PlannedDay implements Model {
   /// changes stands.
   final DateTime updatedAt;
 
+  /// The coach who planned it for its owner, if one did (heart-api#565), and what
+  /// the owner calls them. Only the owner and that coach are told.
+  final String? coachId;
+  final String? coachName;
+
+  /// The day the coach last put it on: another than [day] once the owner moved it.
+  /// Set on every plan a coach made, and it stays when the coach's account goes and
+  /// takes [coachId] with it.
+  final DateTime? coachDay;
+
+  /// When its owner hid it from their coach. Only the owner is told.
+  final DateTime? hiddenAt;
+
+  /// In a coach's read, the workout it became, once started and while the coach can
+  /// read that workout. A plan started as one they can't reads as not started.
+  final String? workoutId;
+
+  /// In a coach's read, when a plan of theirs was taken away without being started.
+  final DateTime? removedAt;
+
+  /// Whether a coach planned it.
+  bool get isFromCoach => coachDay != null;
+
   /// The planned workout as a template carries it, as the device wrote it: what
   /// a newer build put there is written back untouched.
   final Map<String, dynamic> _content;
@@ -32,7 +55,14 @@ class PlannedDay implements Model {
     this.templateId,
     required this.updatedAt,
     required Template template,
+    this.coachId,
+    this.coachName,
+    DateTime? coachDay,
+    this.hiddenAt,
+    this.workoutId,
+    this.removedAt,
   }) : day = _date(day),
+       coachDay = coachDay == null ? null : _date(coachDay),
        _content = template.toMap();
 
   /// Over [content] nobody has read: the server stores and hands it on.
@@ -42,7 +72,14 @@ class PlannedDay implements Model {
     this.templateId,
     required this.updatedAt,
     required this._content,
-  }) : day = _date(day);
+    this.coachId,
+    this.coachName,
+    DateTime? coachDay,
+    this.hiddenAt,
+    this.workoutId,
+    this.removedAt,
+  }) : day = _date(day),
+       coachDay = coachDay == null ? null : _date(coachDay);
 
   /// Reads the template too, so a plan this build can't read fails here and a
   /// page sets it aside ([PlannedDayChanges.unread]).
@@ -53,6 +90,12 @@ class PlannedDay implements Model {
       templateId: json['templateId'] as String?,
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       content: (json['template'] as Map).cast<String, dynamic>(),
+      coachId: json['coachId'] as String?,
+      coachName: json['coachName'] as String?,
+      coachDay: _moment(json['coachDay']),
+      hiddenAt: _moment(json['hiddenAt']),
+      workoutId: json['workoutId'] as String?,
+      removedAt: _moment(json['removedAt']),
     )..template;
   }
 
@@ -63,6 +106,12 @@ class PlannedDay implements Model {
       templateId: row['template_id']?.toString(),
       updatedAt: row['updated_at'] as DateTime,
       content: (row['template'] as Map).cast<String, dynamic>(),
+      coachId: row['coach_id'] as String?,
+      coachName: row['coach_name'] as String?,
+      coachDay: row['coach_day'] as DateTime?,
+      hiddenAt: row['hidden_at'] as DateTime?,
+      workoutId: row['workout_id']?.toString(),
+      removedAt: row['removed_at'] as DateTime?,
     );
   }
 
@@ -74,6 +123,19 @@ class PlannedDay implements Model {
       'templateId': ?templateId,
       'template': _content,
       'updatedAt': updatedAt.toUtc().toIso8601String(),
+      'coachId': ?coachId,
+      'coachName': ?coachName,
+      if (coachDay case final DateTime day) 'coachDay': dateOf(day),
+      'hiddenAt': ?hiddenAt?.toUtc().toIso8601String(),
+      'workoutId': ?workoutId,
+      'removedAt': ?removedAt?.toUtc().toIso8601String(),
+    };
+  }
+
+  static DateTime? _moment(Object? value) {
+    return switch (value) {
+      final String at => DateTime.parse(at),
+      _ => null,
     };
   }
 
@@ -159,6 +221,82 @@ class PlannedDayChanges implements Model {
       ],
       'cursor': ?cursor,
       'hasMore': hasMore,
+    };
+  }
+}
+
+/// What became of the plans a coach sent for a client (heart-api#565): those that
+/// stand, as they stand, and those that weren't taken.
+class PlannedDaysSaved implements Model {
+  final List<PlannedDay> plans;
+
+  /// The plans this build could not read, as they arrived.
+  final List<Map> unread;
+
+  /// Why each of the others wasn't: `plan_removed`, `id_taken`, `plan_limit`,
+  /// `unknown_exercise`, or a word a later server adds.
+  final List<RefusedPlan> refused;
+
+  const new({required this.plans, this.unread = const [], this.refused = const []});
+
+  factory fromJson(Map json) {
+    final read = readEach(switch (json['plans']) {
+      final List list => list,
+      _ => const [],
+    }, PlannedDay.fromJson);
+    return PlannedDaysSaved(
+      plans: read.items,
+      unread: read.unread,
+      refused: [
+        if (json['refused'] case final List refused)
+          for (final each in refused)
+            if (each case {'id': final String id, 'reason': final String reason}) (id: id, reason: reason),
+      ],
+    );
+  }
+
+  @override
+  Map<String, dynamic> toMap() {
+    return {
+      'plans': [for (final plan in plans) plan.toMap(), ...unread],
+      'refused': [
+        for (final (:id, :reason) in refused) {'id': id, 'reason': reason},
+      ],
+    };
+  }
+}
+
+typedef RefusedPlan = ({String id, String reason});
+
+/// A page of the plans a coach reads of a client (heart-api#565).
+class ClientPlannedDays implements Model {
+  final List<PlannedDay> plans;
+
+  /// The plans this build could not read, as they arrived.
+  final List<Map> unread;
+
+  /// Passed back for the next page; null on the last.
+  final String? cursor;
+
+  const new({required this.plans, this.unread = const [], this.cursor});
+
+  factory fromJson(Map json) {
+    final read = readEach(switch (json['plans']) {
+      final List list => list,
+      _ => const [],
+    }, PlannedDay.fromJson);
+    return ClientPlannedDays(
+      plans: read.items,
+      unread: read.unread,
+      cursor: json['cursor'] as String?,
+    );
+  }
+
+  @override
+  Map<String, dynamic> toMap() {
+    return {
+      'plans': [for (final plan in plans) plan.toMap(), ...unread],
+      'cursor': ?cursor,
     };
   }
 }

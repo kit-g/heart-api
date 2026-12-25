@@ -60,6 +60,40 @@ void main() {
       expect(page.toMap()['plans'], [_plan(), broken]);
     });
 
+    test('a coach\'s plan says whose it is and where they put it (heart-api#565)', () {
+      final json = {
+        ..._plan(),
+        'coachId': 'dana',
+        'coachName': 'Dana',
+        'coachDay': '2026-12-30',
+        'hiddenAt': '2026-12-25T08:00:00.000Z',
+        'workoutId': '019def00-0000-7000-8000-000000000003',
+        'removedAt': '2026-12-26T08:00:00.000Z',
+      };
+      final plan = PlannedDay.fromJson(json);
+      expect(plan.isFromCoach, isTrue);
+      expect(plan.coachDay, DateTime(2026, 12, 30));
+      expect(plan.toMap(), json);
+      expect(PlannedDay.fromJson(_plan()).isFromCoach, isFalse);
+    });
+
+    test('what a coach sent comes back as it stands, or with why not', () {
+      final json = {
+        'plans': [_plan()],
+        'refused': [
+          {'id': 'b', 'reason': 'plan_removed'},
+        ],
+      };
+      final saved = PlannedDaysSaved.fromJson(json);
+      expect((saved.plans.single.id, saved.refused.single.reason), (_id, 'plan_removed'));
+      expect(saved.toMap(), json);
+      final page = {
+        'plans': [_plan()],
+        'cursor': _id,
+      };
+      expect(ClientPlannedDays.fromJson(page).toMap(), page);
+    });
+
     test('an empty page has no cursor', () {
       final page = PlannedDayChanges.fromJson(const {'plans': <Object>[], 'deleted': <Object>[], 'hasMore': false});
       expect(page.toMap(), {'plans': <Object>[], 'deleted': <Object>[], 'hasMore': false});
