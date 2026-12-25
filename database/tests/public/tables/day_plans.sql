@@ -1,13 +1,13 @@
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(25);
 
 SELECT has_table('public'::name, 'day_plans'::name);
 
 SELECT columns_are(
                'public',
                'day_plans',
-               ARRAY ['id', 'user_id', 'day', 'template_id', 'template', 'updated_at', 'removed_at', 'changed_xid', 'created_at']
+               ARRAY ['id', 'user_id', 'day', 'template_id', 'template', 'updated_at', 'removed_at', 'ahead_at', 'changed_xid', 'created_at']
        );
 
 SELECT col_type_is('public'::name, 'day_plans'::name, 'id'::name, 'uuid'::name);
@@ -17,12 +17,12 @@ SELECT col_type_is('public'::name, 'day_plans'::name, 'template_id'::name, 'uuid
 SELECT col_type_is('public'::name, 'day_plans'::name, 'template'::name, 'jsonb'::name);
 SELECT col_type_is('public'::name, 'day_plans'::name, 'updated_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'day_plans'::name, 'removed_at'::name, 'timestamp with time zone'::name);
+SELECT col_type_is('public'::name, 'day_plans'::name, 'ahead_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'day_plans'::name, 'changed_xid'::name, 'xid8'::name);
 SELECT col_type_is('public'::name, 'day_plans'::name, 'created_at'::name, 'timestamp with time zone'::name);
 
 SELECT col_is_pk('public'::name, 'day_plans'::name, 'id'::name, 'id is the primary key');
 SELECT col_not_null('public'::name, 'day_plans'::name, 'user_id'::name);
-SELECT col_not_null('public'::name, 'day_plans'::name, 'day'::name);
 SELECT col_not_null('public'::name, 'day_plans'::name, 'updated_at'::name);
 SELECT col_not_null('public'::name, 'day_plans'::name, 'changed_xid'::name);
 SELECT col_not_null('public'::name, 'day_plans'::name, 'created_at'::name);
@@ -40,10 +40,17 @@ SELECT lives_ok(
        );
 SELECT lives_ok(
                $$
-               INSERT INTO day_plans (id, user_id, day, updated_at, removed_at)
-               VALUES (uuidv7(), create_test_profile(), '2026-12-31', now(), now())
+               INSERT INTO day_plans (id, user_id, updated_at, removed_at)
+               VALUES (uuidv7(), create_test_profile(), now(), now())
                $$,
-               'a removed one has none'
+               'a removed one has none, nor a day when it arrived first'
+       );
+SELECT throws_ok(
+               $$
+               INSERT INTO day_plans (id, user_id, template, updated_at)
+               VALUES (uuidv7(), create_test_profile(), '{}', now())
+               $$,
+               '23514', NULL, 'a standing plan without a day is refused'
        );
 SELECT throws_ok(
                $$

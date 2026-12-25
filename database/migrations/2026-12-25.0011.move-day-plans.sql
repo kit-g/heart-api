@@ -1,11 +1,17 @@
 -- Moving one exercise's history onto another takes the user's planned days along:
--- a plan holds its workout as a document, which no foreign key reaches.
+-- a plan holds its workout as a document, which no foreign key reaches. The document names
+-- its exercises, so the function takes the locale to name the target in. The rest
+-- of the function is as it was.
+
+DROP FUNCTION IF EXISTS _move_exercise_history(TEXT, UUID, UUID, BOOLEAN);
+DROP FUNCTION IF EXISTS _move_exercise_history(TEXT, UUID, UUID, BOOLEAN, TEXT);
 
 CREATE OR REPLACE FUNCTION _move_exercise_history(
     _user_id TEXT,
     _source_id UUID,
     _target_id UUID,
-    _dry_run BOOLEAN DEFAULT false
+    _dry_run BOOLEAN DEFAULT false,
+    _locale TEXT DEFAULT NULL
 )
     RETURNS TABLE (
         workout_exercises_moved  INTEGER,
@@ -15,6 +21,7 @@ CREATE OR REPLACE FUNCTION _move_exercise_history(
         chart_preferences_moved  INTEGER,
         goals_moved              INTEGER,
         programs_moved           INTEGER,
+        day_plans_moved          INTEGER,
         source_deleted           BOOLEAN
     )
     LANGUAGE plpgsql
@@ -31,6 +38,7 @@ DECLARE
     _chart_moved     INTEGER;
     _goals_moved     INTEGER;
     _programs_moved  INTEGER;
+    _plans_moved     INTEGER;
     _programs        UUID[];
     _kept            UUID[];
     _deleted         BOOLEAN := false;
@@ -274,39 +282,46 @@ BEGIN
         INTO _programs
         FROM _moved;
 
-        -- A planned day holds its workout as a document. Every mention of the
-        -- source in it becomes the target, and an exercise that now is the
-        -- target takes the target's own name, category and muscle group.
+        -- A planned day holds its workout as a document. An exercise that was the
+        -- source becomes the target whole, keeping nothing of the source's own,
+        -- and any other mention of the source names the target.
         UPDATE day_plans p
-        SET template = jsonb_set(
-                m.template,
-                '{exercises}',
-                (
-                    SELECT coalesce(jsonb_agg(
-                        CASE
-                            WHEN e.value #>> '{exercise,id}' = _target_id::text
-                                THEN jsonb_set(e.value, '{exercise}', (e.value -> 'exercise') || t.own)
-                            ELSE e.value
-                        END
-                        ORDER BY e.at
-                    ), '[]')
-                    FROM jsonb_array_elements(m.template -> 'exercises') WITH ORDINALITY e(value, at)
-                )
-            ),
+        SET template = replace(
+                CASE jsonb_typeof(p.template -> 'exercises')
+                    WHEN 'array' THEN jsonb_set(
+                        p.template,
+                        '{exercises}',
+                        (
+                            SELECT coalesce(jsonb_agg(
+                                CASE
+                                    WHEN e.value #>> '{exercise,id}' = _source_id::text
+                                        THEN jsonb_set(e.value, '{exercise}', t.own)
+                                    ELSE e.value
+                                END
+                                ORDER BY e.at
+                            ), '[]')
+                            FROM jsonb_array_elements(p.template -> 'exercises') WITH ORDINALITY e(value, at)
+                        )
+                    )
+                    ELSE p.template
+                END::text,
+                _source_id::text,
+                _target_id::text
+            )::jsonb,
             changed_xid = pg_current_xact_id()
         FROM (
-            SELECT id, replace(template::text, _source_id::text, _target_id::text)::jsonb AS template
-            FROM day_plans
-            WHERE user_id = _user_id
-            AND template::text LIKE '%' || _source_id::text || '%'
-        ) m
-        CROSS JOIN (
-            SELECT jsonb_build_object('name', name, 'category', category, 'target', target) AS own
+            SELECT jsonb_build_object(
+                'id', id,
+                'name', _exercise_name(id, name, _locale),
+                'category', category,
+                'target', target
+            ) AS own
             FROM exercises
             WHERE id = _target_id
         ) t
-        WHERE p.id = m.id
-        AND jsonb_typeof(m.template -> 'exercises') = 'array';
+        WHERE p.user_id = _user_id
+        AND p.template::text LIKE '%' || _source_id::text || '%';
+        GET DIAGNOSTICS _plans_moved = ROW_COUNT;
 
         _programs_moved := (SELECT count(DISTINCT id) FROM unnest(_programs) id);
 
@@ -328,9 +343,9 @@ BEGIN
             NULL;
     END;
 
-    RETURN QUERY SELECT _we_moved, _te_moved, _pref_moved, _pref_dropped, _chart_moved, _goals_moved, _programs_moved, _deleted;
+    RETURN QUERY SELECT _we_moved, _te_moved, _pref_moved, _pref_dropped, _chart_moved, _goals_moved, _programs_moved, _plans_moved, _deleted;
 END
 $$;
 
-COMMENT ON FUNCTION _move_exercise_history(TEXT, UUID, UUID, BOOLEAN) IS
+COMMENT ON FUNCTION _move_exercise_history(TEXT, UUID, UUID, BOOLEAN, TEXT) IS
     'Re-keys one user''s workout exercises, template exercises, planned days, preferences, goals, and programs'' rules (ladder rungs included, a ladder left with one rung dropped), bases, ladder advances, stages (a stage of the source''s rule dropped where the target''s rule wins) and set targets'' share of another exercise from the source exercise to the target, then deletes the source if the user owns it; a dry run returns the same counts and writes nothing. Both exercises must be the library''s or the user''s own (no_data_found otherwise); source and target must differ (invalid_parameter_value); the target''s category must keep sets in the source''s columns, the four load-by-reps categories being interchangeable (datatype_mismatch otherwise). Where the user has a preference row on both, the target''s is kept and the source''s counted as dropped; where a program has a rule on both, the target''s is kept.';
