@@ -32,6 +32,7 @@ void main() {
       'chartPreferences': 0,
       'goals': 1,
       'programs': 2,
+      'dayPlans': 0,
       'sourceDeleted': true,
     });
 
@@ -51,6 +52,7 @@ void main() {
         'chart_preferences_moved': 0,
         'goals_moved': 2,
         'programs_moved': 1,
+        'day_plans_moved': 2,
         'source_deleted': false,
       },
       sourceId: source,
@@ -62,6 +64,7 @@ void main() {
     expect(report.preferencesDropped, 1);
     expect(report.goals, 2);
     expect(report.programs, 1);
+    expect(report.dayPlans, 2);
     expect(report.sourceDeleted, isFalse);
   });
 

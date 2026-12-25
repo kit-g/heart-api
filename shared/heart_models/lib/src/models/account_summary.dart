@@ -22,6 +22,7 @@ enum ExportableCollection {
   programActions,
   programBases,
   skips,
+  dayPlans,
   goals,
   comments,
   connections,

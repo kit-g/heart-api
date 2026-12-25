@@ -8,6 +8,9 @@ A user's planned days, synced (heart-api#546, for heart-of-yours#871).
   and `updatedAt`. What a newer build wrote in the template is written back untouched.
 - Added: `PlannedDayChanges`, a page of `GET /day-plans`: `plans`, `unread` (those this build can't
   read, raw), `deleted` (`id`, `deletedAt`), `cursor` and `hasMore`.
+- Added: `ExportableCollection.dayPlans`, the plans that stand, in the account summary. A build that
+  doesn't sync plans yet will find its count short of the server's.
+- Added: `ExerciseMoveReport.dayPlans`, the planned days a move re-keys.
 
 ## 2.76.0
 
