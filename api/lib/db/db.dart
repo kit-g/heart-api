@@ -18,6 +18,7 @@ import 'package:heart/models/oauth.dart';
 import 'package:heart/models/profile.dart';
 import 'package:heart/models/coach_library.dart';
 import 'package:heart/models/program_changes.dart';
+import 'package:heart/models/program_copy.dart';
 import 'package:heart/models/programs.dart';
 import 'package:heart/models/roster.dart';
 import 'package:heart/models/skips.dart';

@@ -136,14 +136,15 @@ WHERE l.id = @id::uuid
 /// that name, then the library's, and otherwise a copy made for them. A name matches
 /// whatever its case, as an import's does, and the same spelling wins a tie. An id that
 /// isn't an exercise, such as a session's, finds no row and stays out of the answer.
-/// So does someone else's private exercise: a coach can pass on only what they can see.
+/// So does someone else's private exercise: a coach can pass on only what they can see,
+/// or what the student has already, as in one of the student's own templates.
 const _matchExercisesForStudent = '''
 WITH
 _sources AS (
   SELECT e.*
   FROM exercises e
   WHERE e.id = ANY (@ids::uuid[])
-    AND (e.user_id IS NULL OR e.user_id = @coachId)
+    AND (e.user_id IS NULL OR e.user_id IN (@coachId, @studentId))
 ),
 _matched AS (
   SELECT
