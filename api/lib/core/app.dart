@@ -133,6 +133,7 @@ RelicApp buildApp({
     ..use('/goals', goalsDb(db: database))
     ..use('/programs', programsDb(db: database))
     ..use('/skips', skipsDb(db: database))
+    ..use('/day-plans', dayPlansDb(db: database))
     ..use('/anomalies', anomaliesDb(db: database))
     ..use('/feedback', imageStorageDb(db: storage))
     ..use('/workouts', workoutsDb(db: database))

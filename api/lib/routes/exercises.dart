@@ -74,6 +74,7 @@ Future<ExerciseMoveReport> moveExerciseHistory(Request request) async {
     sourceId: input.sourceId,
     targetId: input.targetId,
     dryRun: input.dryRun,
+    locale: request.contentLocale,
   );
 }
 

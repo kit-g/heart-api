@@ -146,6 +146,7 @@ mixin _Exercises on _DatabaseBase implements ExerciseService {
     required String sourceId,
     required String targetId,
     required bool dryRun,
+    String? locale,
   }) async {
     try {
       final rows = await _pool.execute(
@@ -155,6 +156,7 @@ mixin _Exercises on _DatabaseBase implements ExerciseService {
           'sourceId': sourceId,
           'targetId': targetId,
           'dryRun': dryRun,
+          'locale': locale,
         },
       );
       return ExerciseMoveReport.fromRow(

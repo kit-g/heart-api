@@ -38,6 +38,10 @@ abstract interface class ExerciseMoveReport implements Model {
   /// it.
   int get programs;
 
+  /// Planned days whose workout named the source and now names the target. Zero
+  /// from a server that predates it.
+  int get dayPlans;
+
   /// Whether the source was (or, dry, would be) deleted: true for the user's
   /// own custom exercise, never for a library one.
   bool get sourceDeleted;
@@ -53,6 +57,7 @@ abstract interface class ExerciseMoveReport implements Model {
     required int chartPreferences,
     required int goals,
     int programs,
+    int dayPlans,
     required bool sourceDeleted,
   }) = _ExerciseMoveReport;
 
@@ -69,6 +74,7 @@ abstract interface class ExerciseMoveReport implements Model {
       chartPreferences: json['chartPreferences'] as int,
       goals: json['goals'] as int,
       programs: json['programs'] as int? ?? 0,
+      dayPlans: json['dayPlans'] as int? ?? 0,
       sourceDeleted: json['sourceDeleted'] as bool,
     );
   }
@@ -92,6 +98,7 @@ abstract interface class ExerciseMoveReport implements Model {
       chartPreferences: row['chart_preferences_moved'] as int,
       goals: row['goals_moved'] as int,
       programs: row['programs_moved'] as int? ?? 0,
+      dayPlans: row['day_plans_moved'] as int? ?? 0,
       sourceDeleted: row['source_deleted'] as bool,
     );
   }
@@ -119,6 +126,8 @@ class _ExerciseMoveReport implements ExerciseMoveReport {
   @override
   final int programs;
   @override
+  final int dayPlans;
+  @override
   final bool sourceDeleted;
 
   const new({
@@ -132,6 +141,7 @@ class _ExerciseMoveReport implements ExerciseMoveReport {
     required this.chartPreferences,
     required this.goals,
     this.programs = 0,
+    this.dayPlans = 0,
     required this.sourceDeleted,
   });
 
@@ -148,6 +158,7 @@ class _ExerciseMoveReport implements ExerciseMoveReport {
       'chartPreferences': chartPreferences,
       'goals': goals,
       'programs': programs,
+      'dayPlans': dayPlans,
       'sourceDeleted': sourceDeleted,
     };
   }

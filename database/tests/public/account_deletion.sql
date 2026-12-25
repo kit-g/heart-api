@@ -74,6 +74,7 @@ BEGIN
     PERFORM create_test_template_exercise(_template_id, _exercise_id, 0);
     INSERT INTO programs (user_id, name) VALUES (_user_id, 'a plan');
     INSERT INTO skips (user_id, at) VALUES (_user_id, now());
+    INSERT INTO day_plans (id, user_id, day, template, updated_at) VALUES (uuidv7(), _user_id, '2026-12-31', '{}', now());
 
     DELETE FROM workouts WHERE id = _gone_id;
     RETURN NEXT is(

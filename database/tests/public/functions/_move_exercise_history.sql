@@ -8,9 +8,9 @@ BEGIN;
 CREATE OR REPLACE FUNCTION test__move_exercise_history_signature() RETURNS SETOF TEXT AS
 $$
 BEGIN
-    RETURN NEXT has_function('public'::name, '_move_exercise_history'::name, ARRAY ['text', 'uuid', 'uuid', 'boolean']);
-    RETURN NEXT function_returns('public'::name, '_move_exercise_history'::name, ARRAY ['text', 'uuid', 'uuid', 'boolean'], 'setof record');
-    RETURN NEXT function_lang_is('public'::name, '_move_exercise_history'::name, ARRAY ['text', 'uuid', 'uuid', 'boolean'], 'plpgsql'::name);
+    RETURN NEXT has_function('public'::name, '_move_exercise_history'::name, ARRAY ['text', 'uuid', 'uuid', 'boolean', 'text']);
+    RETURN NEXT function_returns('public'::name, '_move_exercise_history'::name, ARRAY ['text', 'uuid', 'uuid', 'boolean', 'text'], 'setof record');
+    RETURN NEXT function_lang_is('public'::name, '_move_exercise_history'::name, ARRAY ['text', 'uuid', 'uuid', 'boolean', 'text'], 'plpgsql'::name);
 END
 $$ LANGUAGE plpgsql;
 
@@ -589,6 +589,63 @@ BEGIN
 
     SELECT * INTO _r FROM _move_exercise_history(_user_id, _dumbbell, create_test_exercise(), true);
     RETURN NEXT ok(_r.source_deleted, 'a dumbbell lift moves onto a barbell one');
+END
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION test__move_exercise_history_takes_planned_days() RETURNS SETOF TEXT AS
+$$
+DECLARE
+    _user_id   TEXT;
+    _other_id  TEXT;
+    _source_id UUID;
+    _target_id UUID;
+    _squat     UUID;
+    _document  JSONB;
+    _moved     JSONB;
+BEGIN
+    _user_id   := create_test_profile();
+    _other_id  := create_test_profile();
+    _source_id := create_test_exercise('Brzuszki', 'Reps Only', 'Core', _user_id);
+    _target_id := create_test_exercise('Crunch in a plan', 'Reps Only', 'Core');
+    _squat     := create_test_exercise('Squat in a plan', 'Barbell', 'Legs');
+    _document  := jsonb_build_object('name', 'Core', 'exercises', jsonb_build_array(
+            jsonb_build_object('order', 0, 'exercise', jsonb_build_object('id', _squat, 'name', 'Squat in a plan')),
+            jsonb_build_object('order', 1, 'exercise',
+                               jsonb_build_object('id', _source_id, 'name', 'Brzuszki', 'own', 1, 'implements', 2)),
+            jsonb_build_object('order', 2, 'exercise', jsonb_build_object('id', _target_id, 'name', 'Crunch, as shown')),
+            jsonb_build_object('order', 3, 'sets', jsonb_build_array(
+                jsonb_build_object('target', jsonb_build_object('of', _source_id))
+            ))
+        ));
+    INSERT INTO exercise_translations (exercise_id, locale, name) VALUES (_target_id, 'es', 'Encogimiento');
+    INSERT INTO day_plans (id, user_id, day, template, updated_at, changed_xid)
+    VALUES (uuidv7(), _user_id, '2026-12-31', _document, '2026-12-24', '1'),
+           (uuidv7(), _user_id, '2027-01-01', '{"exercises": []}', '2026-12-24', '1'),
+           (uuidv7(), _other_id, '2026-12-31', _document, '2026-12-24', '1');
+
+    RETURN NEXT is(
+            (SELECT day_plans_moved FROM _move_exercise_history(_user_id, _source_id, _target_id, false, 'es')),
+            1, 'one plan moved'
+        );
+
+    _moved := (SELECT template FROM day_plans WHERE user_id = _user_id AND day = '2026-12-31');
+    RETURN NEXT is(
+            _moved #> '{exercises,1,exercise}',
+            jsonb_build_object('id', _target_id, 'name', 'Encogimiento', 'category', 'Reps Only', 'target', 'Core'),
+            'the source became the target whole, named in the reader''s language'
+        );
+    RETURN NEXT is(
+            _moved #>> '{exercises,2,exercise,name}', 'Crunch, as shown', 'one that was the target already is as it was'
+        );
+    RETURN NEXT is(_moved #>> '{exercises,3,sets,0,target,of}', _target_id::text, 'a share of the source is of the target');
+    RETURN NEXT is(_moved -> 'exercises' -> 0, _document -> 'exercises' -> 0, 'the exercise before it is as it was');
+    RETURN NEXT is(
+            (SELECT count(*) FROM day_plans WHERE user_id = _user_id AND changed_xid = pg_current_xact_id()),
+            1::bigint, 'the moved plan, and only it, reaches other devices'
+        );
+    RETURN NEXT is(
+            (SELECT template FROM day_plans WHERE user_id = _other_id), _document, 'someone else''s is not touched'
+        );
 END
 $$ LANGUAGE plpgsql;
 

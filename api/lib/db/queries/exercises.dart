@@ -216,8 +216,9 @@ SELECT
   chart_preferences_moved,
   goals_moved,
   programs_moved,
+  day_plans_moved,
   source_deleted
-FROM _move_exercise_history(@userId, @sourceId::uuid, @targetId::uuid, @dryRun)
+FROM _move_exercise_history(@userId, @sourceId::uuid, @targetId::uuid, @dryRun, @locale::text)
 ''';
 
 /// A custom stops being the coach's once they are gone, as a program's copy does.

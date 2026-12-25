@@ -22,6 +22,7 @@ export 'src/models/keys.dart';
 export 'src/models/media.dart';
 export 'src/models/misc.dart';
 export 'src/models/pagination.dart';
+export 'src/models/planned_day.dart';
 export 'src/models/program.dart';
 export 'src/models/program_change.dart';
 export 'src/models/program_history.dart';

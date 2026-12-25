@@ -58,6 +58,7 @@ abstract interface class ExerciseService {
     required String sourceId,
     required String targetId,
     required bool dryRun,
+    String? locale,
   });
 }
 

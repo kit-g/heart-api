@@ -902,6 +902,7 @@ void main() {
         'chartPreferences': 1,
         'goals': 1,
         'programs': 1,
+        'dayPlans': 0,
         'sourceDeleted': true,
       });
       expect(await exerciseRows(source), 0);

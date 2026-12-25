@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.77.0
+
+A user's planned days, synced (heart-api#546, for heart-of-yours#871).
+
+- Added: `PlannedDay`: `id`, `day` (a calendar date, `yyyy-MM-dd` on the wire), `template`, `templateId`
+  and `updatedAt`. What a newer build wrote in the template is written back untouched.
+- Added: `PlannedDayChanges`, a page of `GET /day-plans`: `plans`, `unread` (those this build can't
+  read, raw), `deleted` (`id`, `deletedAt`), `cursor` and `hasMore`.
+- Added: `ExportableCollection.dayPlans`, the plans that stand, in the account summary. A build that
+  doesn't sync plans yet will find its count short of the server's.
+- Added: `ExerciseMoveReport.dayPlans`, the planned days a move re-keys.
+
 ## 2.76.0
 
 A growth rule that adds reps, for work logged by reps alone (heart-api#562).

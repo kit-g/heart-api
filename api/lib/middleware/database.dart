@@ -5,6 +5,7 @@ import 'package:heart/models/images.dart';
 import 'package:heart/models/oauth.dart';
 import 'package:heart/models/profile.dart';
 import 'package:heart/models/programs.dart';
+import 'package:heart/models/day_plans.dart';
 import 'package:heart/models/skips.dart';
 import 'package:heart/models/threads.dart';
 import 'package:heart/models/tokens.dart';
@@ -31,6 +32,7 @@ final _reportsProperty = ContextProperty<ReportService>('ReportService');
 final _coachLibraryProperty = ContextProperty<CoachLibraryService>('CoachLibraryService');
 final _programChangesProperty = ContextProperty<ProgramChangeService>('ProgramChangeService');
 final _rosterProperty = ContextProperty<RosterService>('RosterService');
+final _dayPlansProperty = ContextProperty<DayPlanService>('DayPlanService');
 final _skipsProperty = ContextProperty<SkipService>('SkipService');
 final _commentsProperty = ContextProperty<CommentService>('CommentService');
 final _reactionsProperty = ContextProperty<ReactionService>('ReactionService');
@@ -231,6 +233,15 @@ Middleware programsDb({required ProgramService db}) {
   };
 }
 
+Middleware dayPlansDb({required DayPlanService db}) {
+  return (Handler next) {
+    return (request) {
+      _dayPlansProperty[request] = db;
+      return next(request);
+    };
+  };
+}
+
 Middleware skipsDb({required SkipService db}) {
   return (Handler next) {
     return (request) {
@@ -300,6 +311,10 @@ extension DatabaseContext on Request {
   ProgramService get programService => _programsProperty.get(this);
 
   set programService(ProgramService v) => _programsProperty[this] = v;
+
+  DayPlanService get dayPlanService => _dayPlansProperty.get(this);
+
+  set dayPlanService(DayPlanService v) => _dayPlansProperty[this] = v;
 
   SkipService get skipService => _skipsProperty.get(this);
 
