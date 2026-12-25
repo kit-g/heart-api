@@ -51,6 +51,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Programs from your coach',
       'description': 'When your coach sends you a program',
     },
+    'coaching.plans_received': {
+      'title': '{name} planned workouts for you',
+      'name': 'Planned days from your coach',
+      'description': 'When your coach plans a workout on one of your days',
+    },
   },
   'en_CA': {
     'person': {'unnamed': 'Someone'},
@@ -90,6 +95,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Programs from your coach',
       'description': 'When your coach sends you a program',
     },
+    'coaching.plans_received': {
+      'title': '{name} planned workouts for you',
+      'name': 'Planned days from your coach',
+      'description': 'When your coach plans a workout on one of your days',
+    },
   },
   'ru': {
     'person': {'unnamed': 'Кто-то'},
@@ -128,6 +138,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'title': '{name}: новая программа',
       'name': 'Программы от тренера',
       'description': 'Когда тренер присылает вам программу',
+    },
+    'coaching.plans_received': {
+      'title': '{name}: новые тренировки в календаре',
+      'name': 'Планы тренера',
+      'description': 'Когда тренер планирует вам тренировку на день',
     },
   },
   // neutral international Spanish; es_ES reaches these via the renderer's
@@ -170,6 +185,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Programas de tu entrenador',
       'description': 'Cuando tu entrenador te envía un programa',
     },
+    'coaching.plans_received': {
+      'title': '{name} te ha planificado entrenamientos',
+      'name': 'Días planificados por tu entrenador',
+      'description': 'Cuando tu entrenador te planifica un entrenamiento para un día',
+    },
   },
   // neutral international French; fr_CA reaches these via the same fallback
   'fr': {
@@ -209,6 +229,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'title': '{name} vous a envoyé un programme',
       'name': 'Programmes de votre coach',
       'description': 'Quand votre coach vous envoie un programme',
+    },
+    'coaching.plans_received': {
+      'title': '{name} vous a planifié des entraînements',
+      'name': 'Jours planifiés par votre coach',
+      'description': 'Quand votre coach vous planifie un entraînement pour un jour',
     },
   },
 };

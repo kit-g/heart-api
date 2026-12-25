@@ -175,4 +175,193 @@ void main() {
     });
     expect((await app.send('GET', '/day-plans?since=nonsense')).status, 400);
   });
+
+  group('a coach\'s plans', () {
+    const custom = '019def00-0000-7000-8000-000000000050';
+    const theirs = '019def00-0000-7000-8000-000000000051';
+
+    String days(int ahead) => PlannedDay.dateOf(DateTime.now().toUtc().add(Duration(days: ahead)));
+
+    Map<String, dynamic> planned(String id, {String? exercise, String? day}) {
+      return {
+        'id': id,
+        ..._body({'day': day ?? days(2)}),
+        if (exercise != null)
+          'template': {
+            'order': 0,
+            'name': 'Push',
+            'exercises': [
+              {
+                'exercise': {'id': exercise, 'name': 'Mine', 'category': 'Barbell', 'target': 'Chest', 'own': 1},
+                'sets': <Object>[],
+              },
+            ],
+          },
+      };
+    }
+
+    void coaching({bool allowed = true}) {
+      when(
+        app.db.canLogFor(coachId: anyNamed('coachId'), studentId: anyNamed('studentId')),
+      ).thenAnswer((_) async => allowed);
+      when(
+        app.db.matchExercisesForStudent(
+          ids: anyNamed('ids'),
+          coachId: anyNamed('coachId'),
+          studentId: anyNamed('studentId'),
+        ),
+      ).thenAnswer((_) async => {_exercise: _exercise, custom: theirs});
+      when(app.config.eventsQueueUrl).thenReturn('queue');
+      when(
+        app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')),
+      ).thenAnswer((_) async {});
+    }
+
+    void saves({bool changes = true}) {
+      when(
+        app.db.saveCoachDayPlans(coachId: anyNamed('coachId'), userId: anyNamed('userId'), plans: anyNamed('plans')),
+      ).thenAnswer((i) async {
+        final plans = i.namedArguments[#plans] as List<PlannedDay>;
+        return (
+          saved: PlannedDaysSaved(plans: plans),
+          changed: changes ? {for (final plan in plans) plan.id} : <String>{},
+          connectionId: 'c1',
+        );
+      });
+    }
+
+    Future<({int status, String body, Map<String, String> headers})> put(List<Map<String, dynamic>> plans) {
+      return app.send('PUT', '/accounts/client/day-plans', body: {'plans': plans});
+    }
+
+    test('several are one push, a retry of them none', () async {
+      coaching();
+      saves();
+      final res = await put([planned(_id), planned(custom)]);
+      expect(res.status, 200);
+      expect((jsonDecode(res.body) as Map)['plans'], hasLength(2));
+      final sent = verify(app.events.publish(queueUrl: 'queue', message: captureAnyNamed('message'))).captured;
+      expect(sent, [
+        allOf(
+          containsPair('topic', 'coaching.plans_received'),
+          containsPair('userId', 'client'),
+          containsPair('connectionId', 'c1'),
+        ),
+      ]);
+
+      saves(changes: false);
+      expect((await put([planned(_id)])).status, 200);
+      verifyNever(app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')));
+    });
+
+    test(
+      'an exercise of the coach\'s own reaches the client as theirs, and one nobody can pass on is refused',
+      () async {
+        coaching();
+        saves();
+        final res = await put([
+          planned(_id, exercise: custom),
+          planned(custom, exercise: '019def00-0000-7000-8000-000000000099'),
+        ]);
+        final body = jsonDecode(res.body) as Map;
+        expect(body['refused'], [
+          {'id': custom, 'reason': 'unknown_exercise'},
+        ]);
+        final exercises = ((body['plans'] as List).single as Map)['template'] as Map;
+        expect(((exercises['exercises'] as List).single as Map)['exercise'], {
+          'id': theirs,
+          'name': 'Mine',
+          'category': 'Barbell',
+          'target': 'Chest',
+        });
+      },
+    );
+
+    test('what cannot be planned is a 400, and for someone else\'s client a 403', () async {
+      coaching();
+      saves();
+      for (final (plans, why) in [
+        (<Map<String, dynamic>>[], 'nothing'),
+        ([planned(_id), planned(_id)], 'one plan twice'),
+        ([planned(_id, day: days(-3))], 'a day gone by'),
+        ([planned(_id, day: days(400))], 'too far ahead'),
+        ([planned('nope')], 'no id'),
+        (List.generate(51, (_) => planned(uuidV7())), 'too many'),
+      ]) {
+        expect((await put(plans)).status, 400, reason: why);
+      }
+      coaching(allowed: false);
+      expect((await put([planned(_id)])).status, 403);
+      expect((await app.send('DELETE', '/accounts/client/day-plans/$_id')).status, 403);
+    });
+
+    test('taking one back, and reading what became of them', () async {
+      coaching();
+      when(
+        app.db.removeCoachDayPlan(
+          coachId: anyNamed('coachId'),
+          userId: anyNamed('userId'),
+          planId: anyNamed('planId'),
+          at: anyNamed('at'),
+        ),
+      ).thenAnswer((_) async => null);
+      expect((await app.send('DELETE', '/accounts/client/day-plans/$_id')).status, 204);
+
+      when(
+        app.db.getCoachDayPlans(
+          coachId: anyNamed('coachId'),
+          userId: anyNamed('userId'),
+          from: anyNamed('from'),
+          to: anyNamed('to'),
+          cursor: anyNamed('cursor'),
+          limit: anyNamed('limit'),
+        ),
+      ).thenAnswer((_) async => const ClientPlannedDays(plans: [], cursor: _id));
+      final page = await app.send('GET', '/accounts/client/day-plans?from=2026-12-01&to=2026-12-31');
+      expect(jsonDecode(page.body), {'plans': <Object>[], 'cursor': _id});
+      verify(
+        app.db.getCoachDayPlans(
+          coachId: anyNamed('coachId'),
+          userId: 'client',
+          from: DateTime(2026, 12),
+          to: DateTime(2026, 12, 31),
+          limit: anyNamed('limit'),
+        ),
+      );
+      for (final query in ['from=soon', 'cursor=nope']) {
+        expect((await app.send('GET', '/accounts/client/day-plans?$query')).status, 400, reason: query);
+      }
+    });
+  });
+
+  test('hiding a plan and showing it are 204', () async {
+    when(
+      app.db.hideDayPlan(
+        userId: anyNamed('userId'),
+        planId: anyNamed('planId'),
+        hidden: anyNamed('hidden'),
+        at: anyNamed('at'),
+      ),
+    ).thenAnswer((_) async {});
+    expect((await app.send('PUT', '/day-plans/$_id/hidden', body: <String, dynamic>{})).status, 204);
+    expect((await app.send('DELETE', '/day-plans/$_id/hidden')).status, 204);
+    verifyInOrder([
+      app.db.hideDayPlan(userId: anyNamed('userId'), planId: _id, hidden: true),
+      app.db.hideDayPlan(userId: anyNamed('userId'), planId: _id, hidden: false),
+    ]);
+  });
+
+  test('a plan started says as which workout', () async {
+    when(
+      app.db.removeDayPlan(
+        userId: anyNamed('userId'),
+        planId: anyNamed('planId'),
+        at: anyNamed('at'),
+        workoutId: anyNamed('workoutId'),
+      ),
+    ).thenAnswer((_) async => null);
+    expect((await app.send('DELETE', '/day-plans/$_id?workoutId=$_exercise')).status, 204);
+    verify(app.db.removeDayPlan(userId: anyNamed('userId'), planId: _id, workoutId: _exercise)).called(1);
+    expect((await app.send('DELETE', '/day-plans/$_id?workoutId=nope')).status, 400);
+  });
 }

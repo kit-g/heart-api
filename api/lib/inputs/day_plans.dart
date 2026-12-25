@@ -20,22 +20,24 @@ class DayPlanIn {
   const new _(this.plan);
 
   static Future<DayPlanIn> fromRequest(Request req, {required String id}) async {
-    final json = await req.json();
-    return DayPlanIn._(
-      PlannedDay.raw(
-        id: _planId(id),
-        day: _day(json['day']),
-        // a link, never a requirement: anything but a v7 id reads as none
-        templateId: switch (json['templateId']) {
-          final String id when isUuidV7(id) => id,
-          _ => null,
-        },
-        updatedAt: json.timestamp('updatedAt'),
-        content: switch (json['template']) {
-          final Map template => _template(template.cast<String, dynamic>(), req.userId),
-          _ => throw const BadRequest(reason: 'template must be an object'),
-        },
-      ),
+    return DayPlanIn._(read(await req.json(), id: id, userId: req.userId));
+  }
+
+  /// [json] as the plan [id], whoever sends it.
+  static PlannedDay read(Map<String, dynamic> json, {required String id, required String userId}) {
+    return PlannedDay.raw(
+      id: _planId(id),
+      day: _day(json['day']),
+      // a link, never a requirement: anything but a v7 id reads as none
+      templateId: switch (json['templateId']) {
+        final String id when isUuidV7(id) => id,
+        _ => null,
+      },
+      updatedAt: json.timestamp('updatedAt'),
+      content: switch (json['template']) {
+        final Map template => _template(template.cast<String, dynamic>(), userId),
+        _ => throw const BadRequest(reason: 'template must be an object'),
+      },
     );
   }
 
@@ -64,22 +66,99 @@ class DayPlanIn {
   }
 }
 
-/// `DELETE /day-plans/:planId?at=` — when the device removed it; now without one.
+/// `DELETE /day-plans/:planId?at=&workoutId=` — when the device removed it, now
+/// without one, and the workout it was started as, if it was.
 class DayPlanRemoveIn {
   final String id;
   final DateTime? at;
+  final String? workoutId;
 
-  const new _(this.id, this.at);
+  const new _(this.id, this.at, this.workoutId);
 
   static DayPlanRemoveIn fromRequest(Request req, {required String id}) {
+    final query = Query.of(req);
     return DayPlanRemoveIn._(
       _planId(id),
-      switch (Query.of(req).stringOrNull('at')) {
+      switch (query.stringOrNull('at')) {
         null => null,
         final String at => DateTime.tryParse(at) ?? (throw const BadRequest(reason: 'at must be an ISO-8601 date')),
+      },
+      switch (query.stringOrNull('workoutId')) {
+        null => null,
+        final String id when isUuidV7(id) => id,
+        _ => throw const BadRequest(reason: 'workoutId must be a UUIDv7'),
       },
     );
   }
 }
 
 String _planId(String id) => isUuidV7(id) ? id : throw const BadRequest(reason: 'id must be a UUIDv7');
+
+/// `PUT /day-plans/:planId/hidden` — optionally `{at}`, when the device says it
+/// happened.
+class DayPlanHideIn {
+  final String id;
+  final DateTime? at;
+
+  const new _(this.id, this.at);
+
+  static Future<DayPlanHideIn> fromRequest(Request req, {required String id}) async {
+    return DayPlanHideIn._(_planId(id), (await req.json()).dateOrNull('at'));
+  }
+}
+
+/// `PUT /accounts/:targetUserId/day-plans` — `{plans: [{id, day, template,
+/// templateId?, updatedAt}]}`, what a coach plans for a client, several at once.
+class CoachDayPlansIn {
+  static const _maxPlans = 50;
+
+  /// How far ahead a day may be. A day is the client's, so today is off by one at
+  /// most from the server's.
+  static const _ahead = Duration(days: 366);
+
+  final List<PlannedDay> plans;
+
+  const new _(this.plans);
+
+  static Future<CoachDayPlansIn> fromRequest(Request req) async {
+    final sent = (await req.json()).objects('plans');
+    if (sent.length > _maxPlans) throw const BadRequest(reason: 'at most $_maxPlans plans at once');
+    final plans = [
+      for (final plan in sent) DayPlanIn.read(plan, id: plan.string('id').toLowerCase(), userId: req.userId),
+    ];
+    if ({for (final plan in plans) plan.id}.length != plans.length) {
+      throw const BadRequest(code: 'duplicate_id', reason: 'a plan appears more than once in the payload');
+    }
+    final now = DateTime.now().toUtc();
+    final today = DateTime(now.year, now.month, now.day);
+    for (final plan in plans) {
+      if (plan.day.isBefore(today.subtract(const Duration(days: 1, hours: 2))) || plan.day.isAfter(today.add(_ahead))) {
+        throw const BadRequest(code: 'invalid_day', reason: 'a day must be from today to a year ahead');
+      }
+    }
+    return CoachDayPlansIn._(plans);
+  }
+}
+
+/// `GET /accounts/:targetUserId/day-plans?from=&to=&cursor=&limit=` — the days are
+/// inclusive.
+class ClientDayPlansQuery {
+  final PageQuery page;
+  final DateTime? from;
+  final DateTime? to;
+
+  const new _(this.page, this.from, this.to);
+
+  static ClientDayPlansQuery fromRequest(Request req) {
+    final query = Query.of(req);
+    DateTime? day(String key) => switch (query.stringOrNull(key)) {
+      null => null,
+      final String day => DayPlanIn._day(day),
+    };
+    final page = PageQuery.read(query);
+    if (page.cursor case final String cursor when !isUuidV7(cursor)) {
+      throw BadRequest(reason: 'cursor is not a valid cursor: $cursor');
+    }
+    return ClientDayPlansQuery._(page, day('from'), day('to'));
+  }
+}

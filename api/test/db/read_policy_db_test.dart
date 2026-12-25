@@ -347,6 +347,15 @@ void main() {
       );
       await expectLater(h.db.getTargetUserGoals(requesterId: coach, targetUserId: student), throwsA(isA<Forbidden>()));
       await expectLater(h.db.getTargetSkips(requesterId: coach, targetUserId: student), throwsA(isA<Forbidden>()));
+      await expectLater(h.db.getCoachDayPlans(coachId: coach, userId: student), throwsA(isA<Forbidden>()));
+      await expectLater(
+        h.db.saveCoachDayPlans(
+          coachId: coach,
+          userId: student,
+          plans: [PlannedDay.raw(id: uuidV7(), day: after, updatedAt: after, content: const {})],
+        ),
+        throwsA(isA<Forbidden>()),
+      );
       expect(await h.db.areConnected(userA: coach, userB: student), isFalse);
       expect(
         (await h.db.accessOfTarget(readerId: coach, targetType: .workout, targetId: workout))?.related,
