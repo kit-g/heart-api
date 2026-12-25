@@ -120,5 +120,5 @@ than found out from a support thread.
   (`docs/style.md`).
 - Server-only models in `api/lib/models`, SQL, internal services: change
   freely, as before.
-- The device-only health rule is a different rule and overrides this one
+- The health rule is a different rule and overrides this one
   (CLAUDE.md).
