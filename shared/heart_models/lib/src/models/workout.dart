@@ -190,7 +190,7 @@ abstract interface class Workout with Iterable<WorkoutExercise>, HasUuid impleme
   /// Estimated energy for the session in kilocalories: MET × body weight ×
   /// time, from the exercises' catalog MET values and a weight the user typed
   /// in. Never a wearable reading and never health-store body mass — those stay
-  /// on the device (`CLAUDE.md`, *The device-only health rule*). Recomputed when
+  /// on the device (`CLAUDE.md`, *The health rule*). Recomputed when
   /// the session's timing changes, so it is mutable and often null.
   abstract double? calories;
 

@@ -27,7 +27,7 @@ void main() {
     expect(bareRequest().json, throwsA(isA<UnsupportedMediaType>()));
   });
 
-  /// The device-only health rule as an enforced contract: every JSON route
+  /// The health rule as an enforced contract: every JSON route
   /// decodes through `json()`, so a health-shaped key is a 400 on all of them.
   group('health-shaped fields', () {
     Matcher rejects(String field) {

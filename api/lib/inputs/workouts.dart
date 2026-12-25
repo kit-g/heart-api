@@ -162,7 +162,7 @@ class WorkoutLogIn {
 /// `pauses` is a whole list, as on `PUT`: `[]` clears them.
 ///
 /// `calories` is the MET-based estimate only, never a wearable reading
-/// (CLAUDE.md, *The device-only health rule*). It exists on PATCH because the
+/// (CLAUDE.md, *The health rule*). It exists on PATCH because the
 /// estimate is a function of the session's timing: a patch that moves `start`
 /// or `end` carries the device's recomputed figure.
 class WorkoutPatchIn {

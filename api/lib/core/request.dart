@@ -20,7 +20,7 @@ extension Credentials on Request {
 extension JsonBody on Request {
   /// The JSON object body. A body naming a health-shaped field anywhere in it
   /// is a 400, even where no route would read the field: health data never
-  /// reaches this backend (CLAUDE.md, *The device-only health rule*).
+  /// reaches this backend (CLAUDE.md, *The health rule*).
   Future<Map<String, dynamic>> json() async {
     final Map<String, dynamic> decoded = switch (saysJson) {
       true => jsonDecode(await readAsString()),
@@ -51,7 +51,7 @@ extension JsonBody on Request {
   }
 }
 
-/// Applies the same device-only boundary to JSON keys and imported CSV headers.
+/// Applies the same boundary to JSON keys and imported CSV headers.
 void rejectHealthFields(Object? value) {
   if (_healthField(value) case final String field) {
     throw BadRequest(

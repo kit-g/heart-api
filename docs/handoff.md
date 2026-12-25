@@ -17,11 +17,11 @@ feature off to the Flutter app. This file is about finishing work *here*.)
    reaches it and runs `make test-db` and `make test-api-db` (the api's
    db-tagged tests) like anyone else; one
    launched without it runs what it can and **flags those two** for the host.
-2. **Health data never reaches the server** — no route, model, column, or
+2. **Health data never reaches the server readable** — no route, model, column, or
    migration gains a health-shaped field (heart rate, HRV, sleep, body mass,
    resting HR, active energy, steps…). Workout `calories` stays the MET
-   estimate. Health-backed goals sync definition only. CLAUDE.md has the
-   full rule; a violation is a finding above everything else.
+   estimate. Sealed content is only of the kinds CLAUDE.md allows, and nothing
+   says a value came from a health store. CLAUDE.md has the full rule; a violation is a finding above everything else.
 3. **Shared packages** — a change to `shared/heart_models` or
    `shared/heart_aws` bumps `version:` in its pubspec and prepends a
    `CHANGELOG.md` entry in the *same* diff. Additive only: minor for new

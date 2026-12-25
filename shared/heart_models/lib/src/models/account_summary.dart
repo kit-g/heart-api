@@ -59,7 +59,7 @@ abstract interface class CollectionSummary implements Model {
 /// knows whether it is about to export everything or only part of it.
 ///
 /// Nothing health-derived appears here, and nothing can: the server stores no
-/// health data at all (`CLAUDE.md`, *The device-only health rule*). A complete
+/// health data at all (`CLAUDE.md`, *The health rule*). A complete
 /// mirror of what this enumerates is a complete mirror of the account.
 abstract interface class AccountSummary implements Model {
   /// Every collection the server reported, empty ones included. A key the
