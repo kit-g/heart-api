@@ -234,7 +234,7 @@ class PlannedDaysSaved implements Model {
   final List<Map> unread;
 
   /// Why each of the others wasn't: `plan_removed`, `id_taken`, `plan_limit`,
-  /// `unknown_exercise`, or a word a later server adds.
+  /// `invalid_day`, `unknown_exercise`, `exercise_limit`, or a word a later server adds.
   final List<RefusedPlan> refused;
 
   const new({required this.plans, this.unread = const [], this.refused = const []});
