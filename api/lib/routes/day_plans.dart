@@ -7,7 +7,7 @@ import 'package:heart_models/heart_models.dart';
 import 'package:relic/relic.dart';
 
 /// `GET /day-plans?since=&limit=`: the user's planned days that changed since a
-/// cursor, and those removed; without one, every plan that stands.
+/// cursor, and those removed; without one, from the beginning.
 Future<PlannedDayChanges> getMyDayPlans(Request req) {
   final query = ChangesQuery.fromRequest(req);
   return req.dayPlanService.getDayPlans(userId: req.userId, since: query.since, limit: query.limit);
@@ -29,8 +29,9 @@ Future<Model> saveDayPlanById(Request req, String planId) async {
 
 Future<Model> removeDayPlan(Request req) => removeDayPlanById(req, req.rawPathParameters[#planId]!);
 
+/// `204`, or the plan when it stands all the same, changed after this removal.
 Future<Model> removeDayPlanById(Request req, String planId) async {
   final input = DayPlanRemoveIn.fromRequest(req, id: planId);
-  await req.dayPlanService.removeDayPlan(userId: req.userId, planId: input.id, at: input.at);
-  throw const NoContent();
+  final stands = await req.dayPlanService.removeDayPlan(userId: req.userId, planId: input.id, at: input.at);
+  return stands ?? (throw const NoContent());
 }

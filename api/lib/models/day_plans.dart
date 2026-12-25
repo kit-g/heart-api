@@ -6,7 +6,7 @@ import 'changes.dart';
 /// [SkipService]: the app keeps its plans in its own local database.
 abstract interface class DayPlanService {
   /// [userId]'s plans changed since a cursor, and those removed; with none,
-  /// every plan that stands.
+  /// from the beginning.
   Future<PlannedDayChanges> getDayPlans({required String userId, ChangeCursor? since, int limit = 100});
 
   /// Stores [plan], unless a later change to it already stands. Returns the one
@@ -14,6 +14,6 @@ abstract interface class DayPlanService {
   Future<(PlannedDay?, bool created)> saveDayPlan({required String userId, required PlannedDay plan});
 
   /// Takes the plan away as of [at], now without one, unless it was changed
-  /// since.
-  Future<void> removeDayPlan({required String userId, required String planId, DateTime? at});
+  /// since: then it stands, and is returned.
+  Future<PlannedDay?> removeDayPlan({required String userId, required String planId, DateTime? at});
 }

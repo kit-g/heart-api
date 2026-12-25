@@ -172,6 +172,7 @@ void main() {
           sourceId: anyNamed('sourceId'),
           targetId: anyNamed('targetId'),
           dryRun: anyNamed('dryRun'),
+          locale: anyNamed('locale'),
         ),
       ).thenAnswer((i) async => report(dryRun: i.namedArguments[#dryRun] as bool));
     }
@@ -192,9 +193,18 @@ void main() {
         'chartPreferences': 0,
         'goals': 1,
         'programs': 0,
+        'dayPlans': 0,
         'sourceDeleted': true,
       });
-      verify(app.db.moveExerciseHistory(userId: 'u1', sourceId: source, targetId: target, dryRun: false)).called(1);
+      verify(
+        app.db.moveExerciseHistory(
+          userId: 'u1',
+          sourceId: source,
+          targetId: target,
+          dryRun: false,
+          locale: anyNamed('locale'),
+        ),
+      ).called(1);
     });
 
     test('?dryRun=true is forwarded and echoed', () async {
@@ -203,7 +213,15 @@ void main() {
       final res = await app.send('POST', '/exercises/$source/moves?dryRun=true', body: {'targetId': target});
       expect(res.status, 200);
       expect(jsonDecode(res.body), containsPair('dryRun', true));
-      verify(app.db.moveExerciseHistory(userId: 'u1', sourceId: source, targetId: target, dryRun: true)).called(1);
+      verify(
+        app.db.moveExerciseHistory(
+          userId: 'u1',
+          sourceId: source,
+          targetId: target,
+          dryRun: true,
+          locale: anyNamed('locale'),
+        ),
+      ).called(1);
     });
 
     test('moving an exercise onto itself is a 400 same_exercise before any service call', () async {
@@ -216,6 +234,7 @@ void main() {
           sourceId: anyNamed('sourceId'),
           targetId: anyNamed('targetId'),
           dryRun: anyNamed('dryRun'),
+          locale: anyNamed('locale'),
         ),
       );
     });
@@ -238,6 +257,7 @@ void main() {
           sourceId: anyNamed('sourceId'),
           targetId: anyNamed('targetId'),
           dryRun: anyNamed('dryRun'),
+          locale: anyNamed('locale'),
         ),
       );
     });
@@ -249,6 +269,7 @@ void main() {
           sourceId: anyNamed('sourceId'),
           targetId: anyNamed('targetId'),
           dryRun: anyNamed('dryRun'),
+          locale: anyNamed('locale'),
         ),
       ).thenThrow(
         const BadRequest(
@@ -269,6 +290,7 @@ void main() {
           sourceId: anyNamed('sourceId'),
           targetId: anyNamed('targetId'),
           dryRun: anyNamed('dryRun'),
+          locale: anyNamed('locale'),
         ),
       ).thenThrow(const NotFound(type: 'Exercise', id: target, code: 'unknown_exercise'));
 

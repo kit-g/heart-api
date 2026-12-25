@@ -6,7 +6,11 @@ part of 'inputs.dart';
 /// as the device wrote it, so what a newer build puts there reaches the user's
 /// other devices.
 class DayPlanIn {
-  static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static final _date = RegExp(r'^2\d{3}-\d{2}-\d{2}$');
+
+  /// What JSON can say and `jsonb` refuses: a NUL, or half a surrogate pair, which
+  /// is the only half `jsonEncode` escapes. Not a backslash the text itself holds.
+  static final _unstorable = RegExp(r'(?<!\\)(?:\\\\)*\\u(?:0000|d[89a-f])');
 
   /// A long session with every field filled in is a few dozen KB.
   static const _maxTemplate = 256 * 1024;
@@ -47,10 +51,16 @@ class DayPlanIn {
 
   static Map<String, dynamic> _template(Map<String, dynamic> template, String userId) {
     TemplateUpdateIn.fromJson(template, userId: userId);
-    if (utf8.encode(jsonEncode(template)).length > _maxTemplate) {
+    // read as 0 when missing, as on a template's own route, but a device needs it
+    final kept = {...template, 'order': template['order'] ?? 0};
+    final encoded = jsonEncode(kept);
+    if (_unstorable.hasMatch(encoded)) {
+      throw const BadRequest(reason: 'template holds a character that cannot be stored');
+    }
+    if (utf8.encode(encoded).length > _maxTemplate) {
       throw const BadRequest(code: 'plan_too_large', reason: 'a planned workout is at most 256 KB');
     }
-    return template;
+    return kept;
   }
 }
 

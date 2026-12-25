@@ -92,7 +92,7 @@ void main() {
     expect((await since(userId, seen)).plans.single.toMap(), later.toMap());
   });
 
-  test('a removal reaches a device that had the plan, and not one that starts from nothing', () async {
+  test('a removal reaches every device, one without a cursor too', () async {
     final userId = await h.seedProfile();
     final kept = plan();
     final gone = plan();
@@ -109,7 +109,7 @@ void main() {
     expect((await since(userId, changes.cursor)).deleted, isEmpty);
     final fresh = await since(userId);
     expect([for (final plan in fresh.plans) plan.id], [kept.id]);
-    expect(fresh.deleted, isEmpty);
+    expect(fresh.deleted, [(id: gone.id, deletedAt: at)], reason: 'it may hold the plan and have no cursor');
   });
 
   test('a removal and a change are settled by which was later', () async {
@@ -118,7 +118,8 @@ void main() {
     await h.db.saveDayPlan(userId: userId, plan: edited);
     final seen = (await since(userId)).cursor;
 
-    await h.db.removeDayPlan(userId: userId, planId: edited.id, at: noon);
+    final lost = await h.db.removeDayPlan(userId: userId, planId: edited.id, at: noon);
+    expect(lost!.toMap(), edited.toMap());
     expect((await since(userId, seen)).plans.single.id, edited.id, reason: 'edited after the removal: it stands');
 
     await h.db.removeDayPlan(userId: userId, planId: edited.id, at: noon.add(const Duration(hours: 2)));
@@ -128,6 +129,86 @@ void main() {
     final revived = plan(id: edited.id, at: noon.add(const Duration(hours: 3)));
     expect((await h.db.saveDayPlan(userId: userId, plan: revived)).$1!.toMap(), revived.toMap());
     expect((await since(userId)).plans.single.id, edited.id);
+  });
+
+  test('a change between two removals stays lost, whichever arrives first', () async {
+    final userId = await h.seedProfile();
+    final first = plan();
+    await h.db.saveDayPlan(userId: userId, plan: first);
+    await h.db.removeDayPlan(userId: userId, planId: first.id, at: noon.add(const Duration(hours: 1)));
+    await h.db.removeDayPlan(userId: userId, planId: first.id, at: noon.add(const Duration(hours: 3)));
+
+    final between = plan(id: first.id, at: noon.add(const Duration(hours: 2)));
+    expect((await h.db.saveDayPlan(userId: userId, plan: between)).$1, isNull);
+  });
+
+  test('a removal that arrives before its plan still removes it', () async {
+    final userId = await h.seedProfile();
+    final late = plan();
+    expect(
+      await h.db.removeDayPlan(userId: userId, planId: late.id, at: noon.add(const Duration(minutes: 1))),
+      isNull,
+    );
+    expect((await h.db.saveDayPlan(userId: userId, plan: late)).$1, isNull);
+    expect((await since(userId)).plans, isEmpty);
+  });
+
+  test('at the same time a removal stands over a change, and the first change over the next', () async {
+    final userId = await h.seedProfile();
+    final first = plan();
+    await h.db.saveDayPlan(userId: userId, plan: first);
+    final (stands, _) = await h.db.saveDayPlan(
+      userId: userId,
+      plan: plan(id: first.id, name: 'Pull'),
+    );
+    expect(stands!.toMap(), first.toMap());
+    expect(await h.db.removeDayPlan(userId: userId, planId: first.id, at: noon), isNull);
+    expect((await h.db.saveDayPlan(userId: userId, plan: first)).$1, isNull);
+  });
+
+  test('a change sent again from a clock running ahead does not undo what came after it', () async {
+    final userId = await h.seedProfile();
+    final ahead = plan(at: DateTime.now().toUtc().add(const Duration(minutes: 10)));
+    await h.db.saveDayPlan(userId: userId, plan: ahead);
+    await h.db.removeDayPlan(userId: userId, planId: ahead.id);
+
+    expect((await h.db.saveDayPlan(userId: userId, plan: ahead)).$1, isNull);
+    final next = plan(id: ahead.id, at: ahead.updatedAt.add(const Duration(seconds: 1)));
+    expect(
+      (await h.db.saveDayPlan(userId: userId, plan: next)).$1,
+      isNotNull,
+      reason: 'a new change is not a replay',
+    );
+  });
+
+  test('a page stops short of what a response can carry', () async {
+    final userId = await h.seedProfile();
+    for (var day = 1; day <= 5; day++) {
+      await h.db.saveDayPlan(
+        userId: userId,
+        plan: PlannedDay.raw(
+          id: uuidV7(),
+          day: DateTime(2026, 12, day),
+          updatedAt: noon,
+          content: {'filler': 'x' * (1024 * 1024)},
+        ),
+      );
+    }
+    final first = await since(userId);
+    expect((first.plans.length, first.hasMore), (3, true));
+    final rest = await since(userId, first.cursor);
+    expect((rest.plans.length, rest.hasMore), (2, false));
+  });
+
+  test('the account summary counts the plans that stand', () async {
+    final userId = await h.seedProfile();
+    final kept = plan();
+    final gone = plan();
+    await h.db.saveDayPlan(userId: userId, plan: kept);
+    await h.db.saveDayPlan(userId: userId, plan: gone);
+    await h.db.removeDayPlan(userId: userId, planId: gone.id);
+    final summary = await h.db.getAccountSummary(userId);
+    expect((summary[.dayPlans].count, summary[.dayPlans].latestId), (1, kept.id));
   });
 
   test('a clock running ahead is held to the server\'s', () async {

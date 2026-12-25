@@ -178,6 +178,10 @@ WITH
   _skips AS (
     SELECT count(*) AS n, max(id::text) AS latest
     FROM skips WHERE user_id = @userId
+  ),
+  _day_plans AS (
+    SELECT count(*) AS n, max(id::text) AS latest
+    FROM day_plans WHERE user_id = @userId AND removed_at IS NULL
   )
 SELECT
   _custom_exercises.n         AS custom_exercises_count,
@@ -209,7 +213,9 @@ SELECT
   _program_bases.n            AS program_bases_count,
   _program_bases.latest       AS program_bases_latest,
   _skips.n                    AS skips_count,
-  _skips.latest               AS skips_latest
+  _skips.latest               AS skips_latest,
+  _day_plans.n                AS day_plans_count,
+  _day_plans.latest           AS day_plans_latest
 FROM _custom_exercises,
      _exercise_preferences,
      _template_folders,
@@ -224,7 +230,8 @@ FROM _custom_exercises,
      _programs,
      _program_actions,
      _program_bases,
-     _skips
+     _skips,
+     _day_plans
 ''';
 
 const _getProfile =

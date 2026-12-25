@@ -5,8 +5,13 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
   Future<PlannedDayChanges> getDayPlans({required String userId, ChangeCursor? since, int limit = 100}) async {
     final rows = await _pool.execute(
       _dayPlanChanges.toSql(),
-      // one extra row so hasMore is authoritative without a second query
-      parameters: {'userId': userId, 'sinceXid': since?.xid, 'sinceId': since?.id, 'limit': limit + 1},
+      parameters: {
+        'userId': userId,
+        'sinceXid': since?.xid,
+        'sinceId': since?.id,
+        'limit': limit,
+        'budget': _dayPlansBudget,
+      },
     );
     final columns = rows.map((row) => row.toColumnMap()).toList();
     if (columns.first['stale'] == true) {
@@ -16,11 +21,10 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
       );
     }
     // the check's row stands alone when there's nothing to report
-    final changes = [
+    final page = [
       for (final row in columns)
         if (row['id'] != null) row,
     ];
-    final page = changes.take(limit).toList();
     return PlannedDayChanges(
       plans: [
         for (final row in page)
@@ -34,7 +38,7 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
         final Map<String, dynamic> last => ChangeCursor(xid: last['xid'] as String, id: last['id'].toString()),
         null => since,
       }?.toString(),
-      hasMore: changes.length > limit,
+      hasMore: (columns.first['candidates'] as int) > page.length,
     );
   }
 
@@ -61,10 +65,14 @@ mixin _DayPlans on _DatabaseBase implements DayPlanService {
   }
 
   @override
-  Future<void> removeDayPlan({required String userId, required String planId, DateTime? at}) async {
-    await _pool.execute(
+  Future<PlannedDay?> removeDayPlan({required String userId, required String planId, DateTime? at}) async {
+    final rows = await _pool.execute(
       _removeDayPlan.toSql(),
       parameters: {'id': planId, 'userId': userId, 'at': at?.toUtc()},
     );
+    return switch (rows.firstOrNull?.toColumnMap()) {
+      null => null,
+      final row => PlannedDay.fromRow(row),
+    };
   }
 }

@@ -14,6 +14,7 @@ Map<String, dynamic> _body([Map<String, dynamic> more = const {}]) {
     'day': '2026-12-31',
     'template': {
       'id': '019def00-0000-7000-8000-000000000042',
+      'order': 0,
       'name': 'Push',
       'fromTheFuture': true,
       'exercises': [
@@ -59,10 +60,36 @@ void main() {
     expect(jsonDecode(res.body), containsPair('code', 'plan_removed'));
   });
 
+  test('a workout without an order is stored with one, as devices need it to read it', () async {
+    stands((sent) => sent);
+    final res = await app.send(
+      'PUT',
+      '/day-plans/$_id',
+      body: _body({
+        'template': {'id': _id, 'name': r'a \u0000 typed out', 'exercises': <Object>[]},
+      }),
+    );
+    final plan = PlannedDay.fromJson(jsonDecode(res.body) as Map);
+    expect((plan.template.order, plan.template.name), (0, r'a \u0000 typed out'));
+  });
+
   test('what is not a plan is a 400', () async {
     stands((sent) => sent);
     for (final (body, why) in [
       (_body({'day': '2026-02-30'}), 'no such day'),
+      (_body({'day': '0000-01-01'}), 'nor such a year'),
+      (
+        _body({
+          'template': {'name': 'Push\u0000'},
+        }),
+        'a NUL',
+      ),
+      (
+        _body({
+          'template': {'name': 'Push\ud800'},
+        }),
+        'half a character',
+      ),
       (_body({'day': '2026-12-31T10:00:00Z'}), 'a day has no time'),
       (_body({'day': null}), 'no day'),
       (_body({'template': null}), 'no workout'),
@@ -104,7 +131,7 @@ void main() {
   test('a removal carries when the device made it', () async {
     when(
       app.db.removeDayPlan(userId: anyNamed('userId'), planId: anyNamed('planId'), at: anyNamed('at')),
-    ).thenAnswer((_) async {});
+    ).thenAnswer((_) async => null);
 
     expect((await app.send('DELETE', '/day-plans/$_id?at=2026-12-24T18:00:00Z')).status, 204);
     expect((await app.send('DELETE', '/day-plans/$_id')).status, 204);
@@ -113,6 +140,16 @@ void main() {
       app.db.removeDayPlan(userId: anyNamed('userId'), planId: _id, at: DateTime.utc(2026, 12, 24, 18)),
       app.db.removeDayPlan(userId: anyNamed('userId'), planId: _id),
     ]);
+  });
+
+  test('a removal made before the last change answers the plan that stands', () async {
+    final plan = PlannedDay.fromJson({'id': _id, ..._body()});
+    when(
+      app.db.removeDayPlan(userId: anyNamed('userId'), planId: anyNamed('planId'), at: anyNamed('at')),
+    ).thenAnswer((_) async => plan);
+    final res = await app.send('DELETE', '/day-plans/$_id?at=2026-12-24T17:00:00Z');
+    expect(res.status, 200);
+    expect(jsonDecode(res.body), plan.toMap());
   });
 
   test('a page answers what changed and what went', () async {
