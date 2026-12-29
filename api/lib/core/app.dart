@@ -121,6 +121,7 @@ RelicApp buildApp({
     ..use('/events', keysDb(db: database))
     ..use('/invitations', invitationsDb(db: database))
     ..use('/events', pushDb(db: database))
+    ..use('/events', checkInsDb(db: database))
     ..use('/invitation-links', invitationsDb(db: database))
     ..use('/invitation-links', events(publisher: eventPublisher))
     ..use('/blocks', invitationsDb(db: database))

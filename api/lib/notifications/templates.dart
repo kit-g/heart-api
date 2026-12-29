@@ -61,6 +61,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Check-ins from your clients',
       'description': 'When a client sends you a check-in',
     },
+    'coaching.check_in_due': {
+      'title': 'Your check-in is due',
+      'name': 'Check-in reminders',
+      'description': 'When a check-in your coach asked for is due',
+    },
   },
   'en_CA': {
     'person': {'unnamed': 'Someone'},
@@ -110,6 +115,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Check-ins from your clients',
       'description': 'When a client sends you a check-in',
     },
+    'coaching.check_in_due': {
+      'title': 'Your check-in is due',
+      'name': 'Check-in reminders',
+      'description': 'When a check-in your coach asked for is due',
+    },
   },
   'ru': {
     'person': {'unnamed': 'Кто-то'},
@@ -158,6 +168,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'title': '{name}: новый отчёт',
       'name': 'Отчёты клиентов',
       'description': 'Когда клиент присылает вам отчёт',
+    },
+    'coaching.check_in_due': {
+      'title': 'Пора отправить отчёт',
+      'name': 'Напоминания об отчётах',
+      'description': 'Когда пора отправить отчёт тренеру',
     },
   },
   // neutral international Spanish; es_ES reaches these via the renderer's
@@ -210,6 +225,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Seguimientos de tus clientes',
       'description': 'Cuando un cliente te envía un seguimiento',
     },
+    'coaching.check_in_due': {
+      'title': 'Toca enviar tu seguimiento',
+      'name': 'Recordatorios de seguimiento',
+      'description': 'Cuando toca enviar el seguimiento que pidió tu entrenador',
+    },
   },
   // neutral international French; fr_CA reaches these via the same fallback
   'fr': {
@@ -259,6 +279,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'title': '{name} vous a envoyé un bilan',
       'name': 'Bilans de vos clients',
       'description': 'Quand un client vous envoie un bilan',
+    },
+    'coaching.check_in_due': {
+      'title': 'Votre bilan est à envoyer',
+      'name': 'Rappels de bilan',
+      'description': 'Quand un bilan demandé par votre coach est à envoyer',
     },
   },
 };

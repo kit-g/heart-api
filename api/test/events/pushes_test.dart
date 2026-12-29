@@ -17,6 +17,7 @@ Request _request() => bareRequest(path: '/events');
 void main() {
   late MockPushService push;
   late MockKeyService keys;
+  late MockCheckInService checkIns;
   late MockEventPublisher publisher;
   late MockAppConfig config;
   late Request request;
@@ -24,6 +25,7 @@ void main() {
   setUp(() {
     push = MockPushService();
     keys = MockKeyService();
+    checkIns = MockCheckInService();
     publisher = MockEventPublisher();
     config = MockAppConfig();
 
@@ -37,6 +39,7 @@ void main() {
     request = _request()
       ..pushService = push
       ..keyService = keys
+      ..checkInService = checkIns
       ..events = publisher
       ..config = config;
   });
@@ -125,6 +128,33 @@ void main() {
       await request.deliverDigest(userId: 'coach', topic: .coachingWorkoutDigest);
       expect(sent().single['collapseKey'], digest);
     });
+  });
+
+  test('each client whose check-in is due is told so, and one that fails is theirs alone', () async {
+    when(checkIns.claimCheckInReminders(fromHour: 9, toHour: 21)).thenAnswer(
+      (_) async => [
+        for (final id in ['a', 'b', 'c'])
+          (clientId: id, coachId: 'coach', connectionId: 'c-$id', dueOn: DateTime(2027, 1, 4)),
+      ],
+    );
+    audience('a', [(token: 't-a', locale: 'en')], actorName: 'Alex');
+    when(
+      push.getPushAudience(
+        userId: 'b',
+        topic: anyNamed('topic'),
+        connectionId: anyNamed('connectionId'),
+        actorId: anyNamed('actorId'),
+      ),
+    ).thenThrow(Exception('pool timeout'));
+    audience('c', [(token: 't-c', locale: 'ru')]);
+
+    await remindOfCheckIns(request);
+
+    final messages = sent();
+    expect([for (final message in messages) message['title']], ['Your check-in is due', 'Пора отправить отчёт']);
+    expect(messages.first['data'], {'topic': 'coaching.check_in_due', 'connectionId': 'c-a', 'dueOn': '2027-01-04'});
+    expect(messages.first['collapseKey'], 'coaching.check_in_due:c-a');
+    verify(push.getPushAudience(userId: 'a', topic: 'coaching.check_in_due', connectionId: 'c-a', actorId: 'coach'));
   });
 
   group('a requested push', () {

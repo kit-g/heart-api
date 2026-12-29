@@ -74,6 +74,18 @@ enum PushTopic {
     perPersonAs: [.coach],
   ),
 
+  /// Only to a client who asked for it. The second one for a date, or the next date's,
+  /// says what the one still waiting does.
+  checkInDue(
+    key: 'coaching.check_in_due',
+    group: 'coaching',
+    fallback: instant,
+    options: [instant, off],
+    channel: 'coaching',
+    collapses: true,
+    perPersonAs: [.student],
+  ),
+
   /// Wakes the app to fetch what changed. It says nothing, so nothing to choose.
   programChanged(key: 'coaching.program_changed', group: 'coaching', silent: true),
 
@@ -134,6 +146,7 @@ enum PushTopic {
       (queueWaiting, {'deviceId': final String deviceId}) => '$key:$deviceId',
       (plansReceived, {'coachId': final String coachId}) => '$key:$coachId',
       (checkInReceived, {'clientId': final String clientId}) => '$key:$clientId',
+      (checkInDue, {'connectionId': final String connectionId}) => '$key:$connectionId',
       _ => key,
     };
   }

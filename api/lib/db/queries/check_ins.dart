@@ -35,16 +35,9 @@ _connection AS (
     AND @userId IN (c.initiator_id, c.target_id)
 )''';
 
-// Every standing schedule of the coaching the caller is in now: one set before the
-// connection was last accepted went with the coaching that ended. The dates themselves
-// are counted in Dart, by the rule the app counts them by; what it needs is here: what
-// arrived for the latest ones, the first where there are two, and when the connection
-// was paused. One answered ahead of its date waits for it. `@connectionId` narrows it to
-// one.
-const _checkInSchedules = '''
-SELECT
-  s.connection_id, s.every, s.starts_on, s.content, s.updated_at, s.asked_since,
-  (
+/// What [latestDue] needs beside the schedule `s` itself, on its connection `c`.
+const _checkInDates = '''
+(
     SELECT coalesce(
       jsonb_agg(jsonb_build_object('dueOn', a.due_on, 'checkInId', a.id, 'sentAt', a.sent_at)),
       '[]'
@@ -68,7 +61,23 @@ SELECT
       WHERE e.connection_id = s.connection_id
     ) m
     WHERE m.status = 'paused'
-  ) AS pauses
+  ) AS pauses''';
+
+// Every standing schedule of the coaching the caller is in now: one set before the
+// connection was last accepted went with the coaching that ended. The dates themselves
+// are counted in Dart, by the rule the app counts them by; what it needs is here: what
+// arrived for the latest ones, the first where there are two, and when the connection
+// was paused. One answered ahead of its date waits for it. `@connectionId` narrows it to
+// one. Only the client is told whether they are reminded.
+const _checkInSchedules =
+    '''
+SELECT
+  s.connection_id, s.every, s.starts_on, s.content, s.updated_at, s.asked_since,
+  $_checkInDates,
+  CASE
+    WHEN 'STUDENT' = CASE WHEN c.initiator_id = @userId THEN c.initiator_role ELSE c.target_role END
+      THEN coalesce(s.reminders_at >= c.accepted_at, false)
+  END AS reminders
 FROM connections c
 JOIN check_in_schedules s ON s.connection_id = c.id
 WHERE @userId IN (c.initiator_id, c.target_id)
@@ -312,4 +321,74 @@ FROM _connection c
 CROSS JOIN _check k
 LEFT JOIN _page p ON NOT k.stale
 ORDER BY p.changed_xid, p.id
+''';
+
+// The client's to say, on a schedule that stands: a later one on the same coaching keeps
+// it, and a coaching started again doesn't.
+const _setCheckInReminders =
+    '''
+WITH
+$_checkInConnection,
+_set AS (
+  UPDATE check_in_schedules s
+  SET reminders_at = CASE WHEN @on::boolean THEN now() END
+  FROM _connection c
+  WHERE s.connection_id = c.id
+    AND c.live
+    AND c.role = 'STUDENT'
+    AND s.removed_at IS NULL
+    AND s.received_at >= c.accepted_at
+  RETURNING s.connection_id
+)
+SELECT
+  c.role <> 'STUDENT' AS forbidden,
+  EXISTS (SELECT 1 FROM _set) AS done
+FROM _connection c
+''';
+
+// Every schedule whose client wants reminding, may still be today, and whose clock says
+// so. The device they last used that said its offset decides, as for a digest; someone
+// whose devices never did isn't reminded, since it could be the middle of their night.
+const _remindableCheckIns =
+    '''
+SELECT
+  s.connection_id, s.every, s.starts_on, s.asked_since,
+  p.client_id, p.coach_id, z.local::date AS today,
+  $_checkInDates
+FROM check_in_schedules s
+JOIN connections c ON c.id = s.connection_id
+CROSS JOIN LATERAL (
+  SELECT
+    CASE WHEN c.initiator_role = 'STUDENT' THEN c.initiator_id ELSE c.target_id END AS client_id,
+    CASE WHEN c.initiator_role = 'STUDENT' THEN c.target_id ELSE c.initiator_id END AS coach_id
+) p
+CROSS JOIN LATERAL (
+  SELECT now() AT TIME ZONE 'UTC' + make_interval(mins => t.utc_offset_minutes) AS local
+  FROM device_tokens t
+  WHERE t.profile_id = p.client_id
+    AND t.utc_offset_minutes IS NOT NULL
+  ORDER BY t.last_seen_at DESC
+  LIMIT 1
+) z
+WHERE s.reminders_at >= c.accepted_at
+  AND s.received_at >= c.accepted_at
+  AND s.removed_at IS NULL
+  AND c.status = 'active'
+  AND NOT _blocked_between(c.initiator_id, c.target_id)
+  AND extract(hour FROM z.local) >= @fromHour::int
+  AND extract(hour FROM z.local) < @toHour::int
+  AND (s.reminded_on IS NULL OR s.reminded_on < z.local::date)
+''';
+
+// Marked before anything is sent, so two runs at once send one between them, and a send
+// that fails waits for the next day there is something to say.
+const _claimCheckInReminders = '''
+UPDATE check_in_schedules s
+SET reminded_on = d.day
+FROM unnest(@connectionIds::uuid[], @days::text[]::date[]) d(connection_id, day)
+WHERE s.connection_id = d.connection_id
+  AND s.reminders_at IS NOT NULL
+  AND s.removed_at IS NULL
+  AND (s.reminded_on IS NULL OR s.reminded_on < d.day)
+RETURNING s.connection_id
 ''';

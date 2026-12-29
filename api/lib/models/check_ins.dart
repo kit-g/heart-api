@@ -34,6 +34,14 @@ abstract interface class CheckInService {
   /// changed since: then it stands, and is returned.
   Future<CheckIn?> removeCheckIn({required String clientId, required String checkInId, DateTime? at});
 
+  /// Whether [clientId] is reminded of what their coach asks on a connection.
+  Future<void> setCheckInReminders({required String clientId, required String connectionId, required bool on});
+
+  /// Everyone to remind now, each taken once however many of these overlap: clients who
+  /// want it, whose own clock is between [fromHour] and [toHour], with a date to be
+  /// reminded of today ([toRemindOf]).
+  Future<List<CheckInReminder>> claimCheckInReminders({required int fromHour, required int toHour});
+
   /// What [userId] sent on a connection, or was sent as its coach, changed since a
   /// cursor, and what was taken back; with none, from the beginning.
   Future<CheckInChanges> getCheckIns({
@@ -43,6 +51,8 @@ abstract interface class CheckInService {
     int limit = 100,
   });
 }
+
+typedef CheckInReminder = ({String clientId, String coachId, String connectionId, DateTime dueOn});
 
 /// How many due dates a schedule answers for.
 const _dueShown = 6;
@@ -88,4 +98,17 @@ List<DueCheckIn> latestDue({
     for (final date in dates.take(_dueShown))
       sent[date] ?? (dueOn: DateTime(date.year, date.month, date.day), checkInId: null, sentAt: null),
   ];
+}
+
+/// The date of [due] to remind a client of when it is [today] with them, if any: one due
+/// today, or two days ago, with nothing sent for it. So there are two reminders of one at
+/// most.
+DateTime? toRemindOf(List<DueCheckIn> due, {required DateTime today}) {
+  final days = [
+    for (final ago in const [0, 2]) DateTime(today.year, today.month, today.day - ago),
+  ];
+  for (final (:dueOn, :checkInId, sentAt: _) in due) {
+    if (checkInId == null && days.contains(dueOn)) return dueOn;
+  }
+  return null;
 }

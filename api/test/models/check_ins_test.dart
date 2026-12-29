@@ -84,4 +84,16 @@ void main() {
     );
     expect([for (final each in due) (each.dueOn.day, each.checkInId)], [(28, null), (14, '14'), (9, '9')]);
   });
+
+  test('a client is reminded on the day and two days after, unless they sent it', () {
+    final due = latest(at: DateTime.utc(2027, 1, 6, 12));
+    DateTime? on(int day, [List<DueCheckIn>? dates]) => toRemindOf(dates ?? due, today: DateTime.utc(2027, 1, day));
+    expect([for (var day = 3; day <= 8; day++) on(day)?.day], [null, 4, null, 4, null, null]);
+
+    final sent = latest(
+      at: DateTime.utc(2027, 1, 6, 12),
+      answered: [(dueOn: DateTime(2027, 1, 4), checkInId: 'a', sentAt: now)],
+    );
+    expect([on(4, sent), on(6, sent)], [null, null]);
+  });
 }

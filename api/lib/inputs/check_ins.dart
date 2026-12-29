@@ -60,6 +60,21 @@ class CheckInScheduleIn {
   }
 }
 
+/// `PUT /connections/:connectionId/check-in-schedule/reminders`: `{on}`.
+class CheckInRemindersIn {
+  final String connectionId;
+  final bool on;
+
+  const new _(this.connectionId, this.on);
+
+  static Future<CheckInRemindersIn> fromRequest(Request req) async {
+    return CheckInRemindersIn._(req.connectionIdInPath, switch (await req.json()) {
+      {'on': final bool on} => on,
+      _ => throw const BadRequest(reason: 'on must be true or false'),
+    });
+  }
+}
+
 /// `PUT /check-ins/:checkInId`: `{connectionId, dueOn?, content, updatedAt}`, and what
 /// else a check-in is read with if the device sends it whole. `dueOn` is left out when
 /// nobody asked.

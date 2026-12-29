@@ -2,12 +2,18 @@ import 'package:heart/middleware/database.dart';
 import 'package:heart/notifications/notifier.dart';
 import 'package:heart/notifications/topics.dart';
 import 'package:logging/logging.dart' as logging;
+import 'package:heart_models/heart_models.dart';
 import 'package:relic/relic.dart';
 
 final _logger = logging.Logger('pushes');
 
 /// The evening's hour a daily push goes out at, in the person's own time.
 const _digestHour = 18;
+
+/// The hours, by the client's own clock, a check-in's reminder goes out between: at the
+/// first, or at a later one if the schedule missed it or the coach only just asked, and
+/// never at night.
+const _reminderHours = (from: 9, to: 21);
 
 /// Consumes a `push.requested` event off the API's events queue: a route asks for
 /// a push and gets on with answering. An unknown topic is a message from a newer
@@ -43,6 +49,29 @@ Future<void> deliverDigests(Request req) async {
       } catch (e, st) {
         _logger.warning('could not send a $topic digest to $userId', e, st);
       }
+    }
+  }
+}
+
+/// The hourly schedule: reminds each client whose check-in is due, by their own clock. As
+/// with the digests, the claim has marked every one it returns, and one failed send is
+/// that person's alone.
+Future<void> remindOfCheckIns(Request req) async {
+  final due = await req.checkInService.claimCheckInReminders(
+    fromHour: _reminderHours.from,
+    toHour: _reminderHours.to,
+  );
+  for (final (:clientId, :coachId, :connectionId, :dueOn) in due) {
+    try {
+      await req.notify(
+        userId: clientId,
+        topic: .checkInDue,
+        connectionId: connectionId,
+        actorId: coachId,
+        data: {'connectionId': connectionId, 'dueOn': PlannedDay.dateOf(dueOn)},
+      );
+    } catch (e, st) {
+      _logger.warning('could not remind $clientId of a check-in', e, st);
     }
   }
 }

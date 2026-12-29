@@ -17,37 +17,41 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       _checkInSchedules.toSql(),
       parameters: {'userId': userId, 'connectionId': connectionId},
     );
-    final now = DateTime.now();
     return [
       for (final row in rows.map((row) => row.toColumnMap()))
         CheckInSchedule.fromRow(
           row,
-          due: latestDue(
-            every: .fromString(row['every'] as String),
-            startsOn: row['starts_on'] as DateTime,
-            askedSince: row['asked_since'] as DateTime,
-            pauses: [
-              for (final pause in (row['pauses'] as List).cast<Map>())
-                (
-                  from: DateTime.parse(pause['from'] as String),
-                  to: switch (pause['to']) {
-                    final String at => DateTime.parse(at),
-                    _ => null,
-                  },
-                ),
-            ],
-            answered: [
-              for (final each in (row['answered'] as List).cast<Map>())
-                (
-                  dueOn: DateTime.parse(each['dueOn'] as String),
-                  checkInId: each['checkInId'] as String,
-                  sentAt: DateTime.parse(each['sentAt'] as String),
-                ),
-            ],
-            now: now,
-          ),
+          due: _due(row),
         ),
     ];
+  }
+
+  /// The latest dates of the schedule in [row], which has [_checkInDates].
+  static List<DueCheckIn> _due(Map<String, dynamic> row) {
+    return latestDue(
+      every: .fromString(row['every'] as String),
+      startsOn: row['starts_on'] as DateTime,
+      askedSince: row['asked_since'] as DateTime,
+      pauses: [
+        for (final pause in (row['pauses'] as List).cast<Map>())
+          (
+            from: DateTime.parse(pause['from'] as String),
+            to: switch (pause['to']) {
+              final String at => DateTime.parse(at),
+              _ => null,
+            },
+          ),
+      ],
+      answered: [
+        for (final each in (row['answered'] as List).cast<Map>())
+          (
+            dueOn: DateTime.parse(each['dueOn'] as String),
+            checkInId: each['checkInId'] as String,
+            sentAt: DateTime.parse(each['sentAt'] as String),
+          ),
+      ],
+      now: DateTime.now(),
+    );
   }
 
   @override
@@ -195,5 +199,53 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       }?.toString(),
       hasMore: (columns.first['candidates'] as int) > page.length,
     );
+  }
+
+  @override
+  Future<void> setCheckInReminders({
+    required String clientId,
+    required String connectionId,
+    required bool on,
+  }) async {
+    final rows = await _pool.execute(
+      _setCheckInReminders.toSql(),
+      parameters: {'userId': clientId, 'connectionId': connectionId, 'on': on},
+    );
+    return switch (rows.firstOrNull?.toColumnMap()) {
+      null => throw NotFound(type: 'Connection', id: connectionId),
+      {'forbidden': true} => throw const Forbidden(reason: 'Only the client says whether they are reminded.'),
+      {'done': false} => throw NotFound(type: 'Schedule', id: connectionId),
+      _ => null,
+    };
+  }
+
+  @override
+  Future<List<CheckInReminder>> claimCheckInReminders({required int fromHour, required int toHour}) async {
+    final rows = await _pool.execute(
+      _remindableCheckIns.toSql(),
+      parameters: {'fromHour': fromHour, 'toHour': toHour},
+    );
+    final due = <String, ({CheckInReminder reminder, DateTime today})>{
+      for (final row in rows.map((row) => row.toColumnMap()))
+        if (toRemindOf(_due(row), today: row['today'] as DateTime) case final DateTime dueOn)
+          row['connection_id'].toString(): (
+            reminder: (
+              clientId: row['client_id'] as String,
+              coachId: row['coach_id'] as String,
+              connectionId: row['connection_id'].toString(),
+              dueOn: dueOn,
+            ),
+            today: row['today'] as DateTime,
+          ),
+    };
+    if (due.isEmpty) return const [];
+    final claimed = await _pool.execute(
+      _claimCheckInReminders.toSql(),
+      parameters: {
+        'connectionIds': due.keys.toList(),
+        'days': [for (final (reminder: _, :today) in due.values) PlannedDay.dateOf(today)],
+      },
+    );
+    return [for (final row in claimed) due[row[0].toString()]!.reminder];
   }
 }
