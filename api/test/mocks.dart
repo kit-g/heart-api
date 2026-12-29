@@ -13,6 +13,7 @@ import 'package:heart/models/imports.dart';
 import 'package:heart/models/profile.dart';
 import 'package:heart/models/programs.dart';
 import 'package:heart/models/day_plans.dart';
+import 'package:heart/models/sealed_entries.dart';
 import 'package:heart/models/skips.dart';
 import 'package:heart/models/tokens.dart';
 import 'package:heart/models/workouts.dart';
@@ -41,6 +42,7 @@ import 'package:mockito/annotations.dart';
   ProgramService,
   SkipService,
   DayPlanService,
+  SealedEntryService,
   CommentService,
   ReactionService,
   ConnectionsService,

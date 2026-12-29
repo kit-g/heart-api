@@ -24,6 +24,7 @@ import 'package:heart/routes/programs.dart' as programs;
 import 'package:heart/routes/reactions.dart' as reactions;
 import 'package:heart/routes/roster.dart' as roster;
 import 'package:heart/routes/day_plans.dart' as day_plans;
+import 'package:heart/routes/sealed_entries.dart' as sealed_entries;
 import 'package:heart/routes/skips.dart' as skips;
 import 'package:heart/routes/anomalies.dart' as anomalies;
 import 'package:heart/routes/template_folders.dart' as folders;
@@ -168,6 +169,9 @@ final routes = <(String, Method), ModelHandler>{
   ('/day-plans/:planId', .delete): day_plans.removeDayPlan,
   ('/day-plans/:planId/hidden', .put): day_plans.hideDayPlan,
   ('/day-plans/:planId/hidden', .delete): day_plans.unhideDayPlan,
+  ('/sealed-entries', .get): sealed_entries.getMySealedEntries,
+  ('/sealed-entries/:entryId', .put): sealed_entries.saveSealedEntry,
+  ('/sealed-entries/:entryId', .delete): sealed_entries.removeSealedEntry,
   ('/events', .post): events.handler,
   ('/template-folders', .get): folders.getMyFolders,
   ('/template-folders', .post): folders.createFolder,
