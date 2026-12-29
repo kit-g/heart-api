@@ -1,8 +1,8 @@
 # Heart's developer API: reading your own training
 
 Your training log, readable by your own scripts, spreadsheets and AI assistants. It's free and
-read-only. **It has no health data in it, because Heart never has any:** heart rate, sleep, body
-weight and the rest stay on your phone, in Apple Health or Health Connect. Workout `calories` is an
+read-only. **It has no health data in it, because Heart has none it can read.** Body entries
+and check-ins are end-to-end encrypted and never reach the API. Workout `calories` is an
 estimate from the exercises and the weight you entered, never a watch reading.
 
 ```sh
