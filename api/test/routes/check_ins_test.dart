@@ -116,6 +116,29 @@ void main() {
       expect((await app.send('DELETE', '$path?at=earlier')).status, 400);
     });
 
+    test('whether the client is reminded is a yes or a no', () async {
+      when(
+        app.db.setCheckInReminders(
+          clientId: anyNamed('clientId'),
+          connectionId: anyNamed('connectionId'),
+          on: anyNamed('on'),
+          at: anyNamed('at'),
+        ),
+      ).thenAnswer(
+        (i) async => .fromJson({'connectionId': _connection, ...body(), 'reminders': i.namedArguments[#on]}),
+      );
+      final res = await app.send('PUT', '$path/reminders', body: {'on': true, 'at': _at});
+      expect((res.status, (jsonDecode(res.body) as Map)['reminders']), (200, true));
+      expect((await app.send('PUT', '$path/reminders', body: {'on': false})).status, 200);
+      expect((await app.send('PUT', '$path/reminders', body: {'on': true, 'at': 'earlier'})).status, 400);
+      expect((await app.send('PUT', '$path/reminders', body: {'on': 'yes'})).status, 400);
+      expect((await app.send('PUT', '$path/reminders', body: <String, dynamic>{})).status, 400);
+      verifyInOrder([
+        for (final (on, at) in [(true, DateTime.parse(_at)), (false, null)])
+          app.db.setCheckInReminders(clientId: anyNamed('clientId'), connectionId: _connection, on: on, at: at),
+      ]);
+    });
+
     test('the caller\'s own list', () async {
       final schedule = CheckInSchedule.fromJson({'connectionId': _connection, ...body()});
       when(app.db.getCheckInSchedules(any)).thenAnswer((_) async => CheckInSchedules(schedules: [schedule]));

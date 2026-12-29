@@ -82,6 +82,8 @@ void main() {
   group('CheckInSchedule', () {
     test('round-trips, content untouched', () {
       expect(CheckInSchedule.fromJson(_schedule).toMap(), _schedule);
+      final clients = {..._schedule, 'reminders': true};
+      expect(CheckInSchedule.fromJson(clients).toMap(), clients);
     });
 
     test('one with a cadence this build doesn\'t know is set aside', () {

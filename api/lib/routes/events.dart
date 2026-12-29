@@ -164,8 +164,9 @@ Future<Model> handler(Request request) async {
         return run(() => pushRequested(request, event));
       // use case: the hourly schedule, for the day's digests
       case {'type': 'push.digest'}:
-        // the same clock, once a day: deletions that didn't happen on their
-        // day. Each on its own, so one failing doesn't cost the other its
+        // the same clock: check-ins that are due, each in the morning of whoever
+        // sends it, and once a day, deletions that didn't happen on their
+        // day. Each on its own, so one failing doesn't cost the others their
         // run, and the hour is the schedule's, not a retry's.
         final sent = switch (record) {
           {'attributes': {'SentTimestamp': final String ms}} => switch (int.tryParse(ms)) {
@@ -175,8 +176,9 @@ Future<Model> handler(Request request) async {
           _ => null,
         };
         final digests = await run(() => deliverDigests(request));
+        final reminded = await run(() => remindOfCheckIns(request));
         final swept = await run(() => sweepOverdueDeletionsDaily(request, now: sent));
-        return digests && swept;
+        return digests && reminded && swept;
       // use case: the assets pipeline finished processing an exercise
       // upload — persist its link + dimensions onto the exercise row
       case {'type': 'exercise.asset.processed'}:

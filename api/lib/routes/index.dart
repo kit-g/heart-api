@@ -92,6 +92,7 @@ final routes = <(String, Method), ModelHandler>{
   ('/connections/:connectionId/thread', .post): threads.openThread,
   ('/connections/:connectionId/check-in-schedule', .put): check_ins.saveCheckInSchedule,
   ('/connections/:connectionId/check-in-schedule', .delete): check_ins.removeCheckInSchedule,
+  ('/connections/:connectionId/check-in-schedule/reminders', .put): check_ins.setCheckInReminders,
   ('/connections/:connectionId/check-ins', .get): check_ins.getCheckIns,
   ('/devices', .post): devices.registerDevice,
   ('/devices/removals', .post): devices.unregisterDevice,

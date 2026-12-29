@@ -29,6 +29,7 @@ import 'package:heart/models/threads.dart';
 import 'package:heart/models/tokens.dart';
 import 'package:heart/models/workouts.dart';
 import 'package:heart_models/heart_models.dart' hide WorkoutService, TemplateService, ExerciseService;
+import 'package:logging/logging.dart' as logging;
 import 'package:postgres/postgres.dart' hide Connection;
 
 part 'anomalies.dart';

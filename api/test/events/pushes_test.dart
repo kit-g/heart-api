@@ -3,6 +3,7 @@ import 'package:heart/events/pushes.dart';
 import 'package:heart/globals/config.dart';
 import 'package:heart/middleware/database.dart';
 import 'package:heart/middleware/events.dart';
+import 'package:heart/models/check_ins.dart';
 import 'package:heart/notifications/notifier.dart';
 import 'package:heart/notifications/topics.dart';
 import 'package:mockito/mockito.dart';
@@ -17,6 +18,7 @@ Request _request() => bareRequest(path: '/events');
 void main() {
   late MockPushService push;
   late MockKeyService keys;
+  late MockCheckInService checkIns;
   late MockEventPublisher publisher;
   late MockAppConfig config;
   late Request request;
@@ -24,6 +26,7 @@ void main() {
   setUp(() {
     push = MockPushService();
     keys = MockKeyService();
+    checkIns = MockCheckInService();
     publisher = MockEventPublisher();
     config = MockAppConfig();
 
@@ -37,6 +40,7 @@ void main() {
     request = _request()
       ..pushService = push
       ..keyService = keys
+      ..checkInService = checkIns
       ..events = publisher
       ..config = config;
   });
@@ -125,6 +129,62 @@ void main() {
       await request.deliverDigest(userId: 'coach', topic: .coachingWorkoutDigest);
       expect(sent().single['collapseKey'], digest);
     });
+  });
+
+  test('each client whose check-in is due is told so, and one that fails is theirs alone', () async {
+    final due = [
+      for (final id in ['a', 'b', 'gone', 'c'])
+        (
+          clientId: id,
+          coachId: 'coach',
+          connectionId: 'c-$id',
+          dueOn: DateTime(2027, 1, 4),
+          today: DateTime(2027, 1, 6),
+        ),
+    ];
+    when(checkIns.dueCheckInReminders(fromHour: 9, toHour: 21)).thenAnswer((_) async => due);
+    when(checkIns.claimCheckInReminders(any)).thenAnswer(
+      (i) async => [
+        ...(i.positionalArguments.single as List<CheckInReminder>).where((each) => each.clientId != 'gone'),
+      ],
+    );
+    audience('a', [(token: 't-a', locale: 'en')], actorName: 'Alex');
+    when(
+      push.getPushAudience(
+        userId: 'b',
+        topic: anyNamed('topic'),
+        connectionId: anyNamed('connectionId'),
+        actorId: anyNamed('actorId'),
+      ),
+    ).thenThrow(Exception('pool timeout'));
+    audience('c', [(token: 't-c', locale: 'ru')]);
+
+    await remindOfCheckIns(request);
+
+    final messages = sent();
+    expect([for (final message in messages) message['title']], ['Your check-in is due', 'Пора отправить отчёт']);
+    expect(messages.first['data'], {'topic': 'coaching.check_in_due', 'connectionId': 'c-a', 'dueOn': '2027-01-04'});
+    expect(messages.first['collapseKey'], 'coaching.check_in_due:c-a');
+    verify(push.getPushAudience(userId: 'a', topic: 'coaching.check_in_due', connectionId: 'c-a', actorId: 'coach'));
+  });
+
+  test('reminders are claimed a few at a time, so a run cut short loses only those', () async {
+    when(checkIns.dueCheckInReminders(fromHour: 9, toHour: 21)).thenAnswer(
+      (_) async => [
+        for (var i = 0; i < 60; i++)
+          (
+            clientId: '$i',
+            coachId: 'coach',
+            connectionId: 'c-$i',
+            dueOn: DateTime(2027, 1, 4),
+            today: DateTime(2027, 1, 4),
+          ),
+      ],
+    );
+    when(checkIns.claimCheckInReminders(any)).thenAnswer((_) async => const []);
+    await remindOfCheckIns(request);
+    final claims = verify(checkIns.claimCheckInReminders(captureAny)).captured;
+    expect([for (final claim in claims) (claim as List).length], [25, 25, 10]);
   });
 
   group('a requested push', () {

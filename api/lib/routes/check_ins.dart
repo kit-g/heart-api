@@ -44,6 +44,18 @@ Future<Model> removeCheckInSchedule(Request req) async {
   return stands ?? (throw const NoContent());
 }
 
+/// Whether the client is reminded of what the coach asks. The coach is never told. Answers
+/// the schedule, whose `reminders` is what stands.
+Future<CheckInSchedule> setCheckInReminders(Request req) async {
+  final input = await CheckInRemindersIn.fromRequest(req);
+  return req.checkInService.setCheckInReminders(
+    clientId: req.userId,
+    connectionId: input.connectionId,
+    on: input.on,
+    at: input.at,
+  );
+}
+
 /// `GET /connections/:connectionId/check-ins?since=&limit=`: what a client sent, for
 /// both of them.
 Future<CheckInChanges> getCheckIns(Request req) {

@@ -1,5 +1,7 @@
 part of 'db.dart';
 
+final _checkInLogger = logging.Logger('check_ins');
+
 mixin _CheckIns on _DatabaseBase implements CheckInService {
   @override
   Future<CheckInSchedules> getCheckInSchedules(String userId) async {
@@ -17,37 +19,41 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       _checkInSchedules.toSql(),
       parameters: {'userId': userId, 'connectionId': connectionId},
     );
-    final now = DateTime.now();
     return [
       for (final row in rows.map((row) => row.toColumnMap()))
         CheckInSchedule.fromRow(
           row,
-          due: latestDue(
-            every: .fromString(row['every'] as String),
-            startsOn: row['starts_on'] as DateTime,
-            askedSince: row['asked_since'] as DateTime,
-            pauses: [
-              for (final pause in (row['pauses'] as List).cast<Map>())
-                (
-                  from: DateTime.parse(pause['from'] as String),
-                  to: switch (pause['to']) {
-                    final String at => DateTime.parse(at),
-                    _ => null,
-                  },
-                ),
-            ],
-            answered: [
-              for (final each in (row['answered'] as List).cast<Map>())
-                (
-                  dueOn: DateTime.parse(each['dueOn'] as String),
-                  checkInId: each['checkInId'] as String,
-                  sentAt: DateTime.parse(each['sentAt'] as String),
-                ),
-            ],
-            now: now,
-          ),
+          due: _due(row),
         ),
     ];
+  }
+
+  /// The latest dates of the schedule in [row], which has [_checkInDates].
+  static List<DueCheckIn> _due(Map<String, dynamic> row) {
+    return latestDue(
+      every: .fromString(row['every'] as String),
+      startsOn: row['starts_on'] as DateTime,
+      askedSince: row['asked_since'] as DateTime,
+      pauses: [
+        for (final pause in (row['pauses'] as List).cast<Map>())
+          (
+            from: DateTime.parse(pause['from'] as String),
+            to: switch (pause['to']) {
+              final String at => DateTime.parse(at),
+              _ => null,
+            },
+          ),
+      ],
+      answered: [
+        for (final each in (row['answered'] as List).cast<Map>())
+          (
+            dueOn: DateTime.parse(each['dueOn'] as String),
+            checkInId: each['checkInId'] as String,
+            sentAt: DateTime.parse(each['sentAt'] as String),
+          ),
+      ],
+      now: DateTime.now(),
+    );
   }
 
   @override
@@ -195,5 +201,84 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       }?.toString(),
       hasMore: (columns.first['candidates'] as int) > page.length,
     );
+  }
+
+  @override
+  Future<CheckInSchedule> setCheckInReminders({
+    required String clientId,
+    required String connectionId,
+    required bool on,
+    DateTime? at,
+  }) async {
+    final rows = await _pool.execute(
+      _setCheckInReminders.toSql(),
+      parameters: {'userId': clientId, 'connectionId': connectionId, 'on': on, 'at': at?.toUtc()},
+    );
+    switch (rows.firstOrNull?.toColumnMap()) {
+      case null:
+        throw NotFound(type: 'Connection', id: connectionId);
+      case {'forbidden': true}:
+        throw const Forbidden(reason: 'Only the client says whether they are reminded.');
+    }
+    final stands = await _schedules(clientId, connectionId: connectionId);
+    return stands.firstOrNull ?? (throw NotFound(type: 'Schedule', id: connectionId));
+  }
+
+  @override
+  Future<List<CheckInReminder>> dueCheckInReminders({required int fromHour, required int toHour}) async {
+    final rows = await _pool.execute(
+      _remindableCheckIns.toSql(),
+      parameters: {'fromHour': fromHour, 'toHour': toHour},
+    );
+    return [
+      for (final row in rows.map((row) => row.toColumnMap())) ?_reminder(row),
+    ];
+  }
+
+  /// What the client in [row] is to be reminded of today, if anything. A schedule this
+  /// build can't read, such as one with a newer cadence, costs its own client the
+  /// reminder and nobody else.
+  static CheckInReminder? _reminder(Map<String, dynamic> row) {
+    final connectionId = row['connection_id'].toString();
+    try {
+      final today = row['today'] as DateTime;
+      final dueOn = toRemindOf(
+        _due(row),
+        today: today,
+        askedSince: row['asked_since'] as DateTime,
+        utcOffset: Duration(minutes: row['utc_offset_minutes'] as int),
+      );
+      return switch (dueOn) {
+        null => null,
+        final dueOn => (
+          clientId: row['client_id'] as String,
+          coachId: row['coach_id'] as String,
+          connectionId: connectionId,
+          dueOn: dueOn,
+          today: today,
+        ),
+      };
+    } on ArgumentError catch (error, stack) {
+      _checkInLogger.warning('could not count the dates of the schedule on $connectionId', error, stack);
+      return null;
+    }
+  }
+
+  @override
+  Future<List<CheckInReminder>> claimCheckInReminders(List<CheckInReminder> due) async {
+    if (due.isEmpty) return const [];
+    final rows = await _pool.execute(
+      _claimCheckInReminders.toSql(),
+      parameters: {
+        'connectionIds': [for (final each in due) each.connectionId],
+        'days': [for (final each in due) PlannedDay.dateOf(each.today)],
+        'dueOn': [for (final each in due) PlannedDay.dateOf(each.dueOn)],
+      },
+    );
+    final claimed = {for (final row in rows) row[0].toString()};
+    return [
+      for (final each in due)
+        if (claimed.contains(each.connectionId)) each,
+    ];
   }
 }

@@ -104,11 +104,15 @@ class CheckInSchedule implements Model {
   final DateTime updatedAt;
 
   /// The latest due dates that have come, newest first, in the server's answer. A date
-  /// answered early is here once it comes. One
-  /// that fell in a pause, or before the schedule asked for it, is there only if
-  /// something arrived for it. Whether one with nothing yet is late is the device's
-  /// to say: the server doesn't know the client's zone.
+  /// answered early is here once it comes. One that fell in a pause, or before the
+  /// schedule asked for it, is there only if something arrived for it. Whether one with
+  /// nothing yet is late is the device's to say: the server doesn't know the client's
+  /// zone.
   final List<DueCheckIn> due;
+
+  /// Whether the client is reminded when one is due. Only they are told: null in the
+  /// coach's read.
+  final bool? reminders;
 
   new({
     required this.connectionId,
@@ -117,6 +121,7 @@ class CheckInSchedule implements Model {
     required this.content,
     required this.updatedAt,
     this.due = const [],
+    this.reminders,
   }) : startsOn = _date(startsOn);
 
   factory fromJson(Map json) {
@@ -139,6 +144,7 @@ class CheckInSchedule implements Model {
                 },
               ),
       ],
+      reminders: json['reminders'] as bool?,
     );
   }
 
@@ -150,6 +156,7 @@ class CheckInSchedule implements Model {
       content: row['content'] as String,
       updatedAt: row['updated_at'] as DateTime,
       due: due,
+      reminders: row['reminders'] as bool?,
     );
   }
 
@@ -174,6 +181,7 @@ class CheckInSchedule implements Model {
             'sentAt': ?sentAt?.toUtc().toIso8601String(),
           },
       ],
+      'reminders': ?reminders,
     };
   }
 }

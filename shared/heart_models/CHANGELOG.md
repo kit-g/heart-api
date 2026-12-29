@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.81.0
+
+Reminders of a check-in that is due (heart-api#564, for heart-of-yours#910).
+
+- Added: `CheckInSchedule.reminders`, whether the client is reminded; null in the coach's read.
+
 ## 2.80.0
 
 Check-ins a client sends their coach, and how often the coach asks (heart-api#564, for
