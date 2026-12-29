@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.80.0
+
+Check-ins a client sends their coach, and how often the coach asks (heart-api#564, for
+heart-of-yours#910).
+
+- Added: `CheckInSchedule`: `connectionId`, `every`, `startsOn`, `content` (ciphertext), `updatedAt` and
+  `due`, the latest dates and what arrived for each. `CheckInSchedule.lengths` are the only lengths its
+  `content` may have. `dueDates(from:, to:)` counts its dates, ahead or past.
+- Added: `CheckInCadence`: `week`, `twoWeeks`, `halfMonth` (the 1st and the 15th) and `month`, with the same
+  `dueDates`.
+- Added: `CheckInSchedules`, the answer of `GET /check-in-schedules`: `schedules` and `unread`.
+- Added: `CheckIn`: `id`, `connectionId`, `clientId`, `dueOn`, `content` (ciphertext, in the lengths of
+  `SealedEntry.lengths`), `sentAt` and `updatedAt`.
+- Added: `CheckInChanges`, a page of `GET /connections/:connectionId/check-ins`: `checkIns`, `unread`,
+  `deleted` (`id`, `deletedAt`), `cursor` and `hasMore`.
+- Added: `ExportableCollection.checkIns`, the check-ins the account sent that stand, in the account summary.
+
 ## 2.79.0
 
 What a person logs about their body, sealed on their device (heart-api#564, for heart-of-yours#910).
