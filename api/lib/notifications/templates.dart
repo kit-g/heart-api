@@ -56,6 +56,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Planned days from your coach',
       'description': 'When your coach plans a workout on one of your days',
     },
+    'coaching.check_in_received': {
+      'title': '{name} sent a check-in',
+      'name': 'Check-ins from your clients',
+      'description': 'When a client sends you a check-in',
+    },
   },
   'en_CA': {
     'person': {'unnamed': 'Someone'},
@@ -100,6 +105,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Planned days from your coach',
       'description': 'When your coach plans a workout on one of your days',
     },
+    'coaching.check_in_received': {
+      'title': '{name} sent a check-in',
+      'name': 'Check-ins from your clients',
+      'description': 'When a client sends you a check-in',
+    },
   },
   'ru': {
     'person': {'unnamed': 'Кто-то'},
@@ -143,6 +153,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'title': '{name}: новые тренировки в календаре',
       'name': 'Планы тренера',
       'description': 'Когда тренер планирует вам тренировку на день',
+    },
+    'coaching.check_in_received': {
+      'title': '{name}: новый отчёт',
+      'name': 'Отчёты клиентов',
+      'description': 'Когда клиент присылает вам отчёт',
     },
   },
   // neutral international Spanish; es_ES reaches these via the renderer's
@@ -190,6 +205,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'name': 'Días planificados por tu entrenador',
       'description': 'Cuando tu entrenador te planifica un entrenamiento para un día',
     },
+    'coaching.check_in_received': {
+      'title': '{name} te ha enviado un seguimiento',
+      'name': 'Seguimientos de tus clientes',
+      'description': 'Cuando un cliente te envía un seguimiento',
+    },
   },
   // neutral international French; fr_CA reaches these via the same fallback
   'fr': {
@@ -234,6 +254,11 @@ const Map<String, Map<String, Map<String, String>>> notificationTemplates = {
       'title': '{name} vous a planifié des entraînements',
       'name': 'Jours planifiés par votre coach',
       'description': 'Quand votre coach vous planifie un entraînement pour un jour',
+    },
+    'coaching.check_in_received': {
+      'title': '{name} vous a envoyé un bilan',
+      'name': 'Bilans de vos clients',
+      'description': 'Quand un client vous envoie un bilan',
     },
   },
 };

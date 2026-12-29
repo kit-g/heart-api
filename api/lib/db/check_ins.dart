@@ -1,0 +1,186 @@
+part of 'db.dart';
+
+mixin _CheckIns on _DatabaseBase implements CheckInService {
+  @override
+  Future<CheckInSchedules> getCheckInSchedules(String userId) async {
+    final rows = await _pool.execute(_checkInSchedules.toSql(), parameters: {'userId': userId});
+    final now = DateTime.now();
+    return CheckInSchedules(
+      schedules: [
+        for (final row in rows.map((row) => row.toColumnMap()))
+          CheckInSchedule.fromRow(
+            row,
+            due: latestDue(
+              every: .fromString(row['every'] as String),
+              startsOn: row['starts_on'] as DateTime,
+              askedSince: row['asked_since'] as DateTime,
+              pauses: [
+                for (final pause in (row['pauses'] as List).cast<Map>())
+                  (
+                    from: DateTime.parse(pause['from'] as String),
+                    to: switch (pause['to']) {
+                      final String at => DateTime.parse(at),
+                      _ => null,
+                    },
+                  ),
+              ],
+              answered: [
+                for (final each in (row['answered'] as List).cast<Map>())
+                  (
+                    dueOn: DateTime.parse(each['dueOn'] as String),
+                    checkInId: each['checkInId'] as String,
+                    sentAt: DateTime.parse(each['sentAt'] as String),
+                  ),
+              ],
+              now: now,
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<(CheckInSchedule?, bool created)> saveCheckInSchedule({
+    required String coachId,
+    required CheckInSchedule schedule,
+  }) async {
+    final rows = await _pool.execute(
+      _saveCheckInSchedule.toSql(),
+      parameters: {
+        'userId': coachId,
+        'connectionId': schedule.connectionId,
+        'every': schedule.every.value,
+        'startsOn': PlannedDay.dateOf(schedule.startsOn),
+        'content': schedule.content,
+        'at': schedule.updatedAt.toUtc(),
+      },
+    );
+    return switch (rows.firstOrNull?.toColumnMap()) {
+      null => throw NotFound(type: 'Connection', id: schedule.connectionId),
+      {'forbidden': true} => throw const Forbidden(reason: 'You can only ask a client you are coaching for check-ins.'),
+      {'removed_at': DateTime _} => (null, false),
+      final row => (CheckInSchedule.fromRow(row), row['created'] as bool),
+    };
+  }
+
+  @override
+  Future<CheckInSchedule?> removeCheckInSchedule({
+    required String coachId,
+    required String connectionId,
+    DateTime? at,
+  }) async {
+    final rows = await _pool.execute(
+      _removeCheckInSchedule.toSql(),
+      parameters: {'userId': coachId, 'connectionId': connectionId, 'at': at?.toUtc()},
+    );
+    return switch (rows.firstOrNull?.toColumnMap()) {
+      null => throw NotFound(type: 'Connection', id: connectionId),
+      {'forbidden': true} => throw const Forbidden(reason: 'Only the coach stops a schedule.'),
+      {'connection_id': null} => null,
+      final row => CheckInSchedule.fromRow(row),
+    };
+  }
+
+  @override
+  Future<({CheckIn? checkIn, bool created, String coachId})> saveCheckIn(CheckIn checkIn) async {
+    final rows = await _pool.execute(
+      _saveCheckIn.toSql(),
+      parameters: {
+        'id': checkIn.id,
+        'userId': checkIn.clientId,
+        'connectionId': checkIn.connectionId,
+        'dueOn': switch (checkIn.dueOn) {
+          final DateTime day => PlannedDay.dateOf(day),
+          null => null,
+        },
+        'content': checkIn.content,
+        'at': checkIn.updatedAt.toUtc(),
+      },
+    );
+    return switch (rows.firstOrNull?.toColumnMap()) {
+      null => throw NotFound(type: 'Connection', id: checkIn.connectionId),
+      {'forbidden': true} => throw const Forbidden(
+        reason: 'You can only send a check-in to a coach you train with now.',
+      ),
+      {'taken': true} => throw _idTaken,
+      {'id': null} => throw const BadRequest(
+        code: 'check_in_limit',
+        reason: 'one coach can be sent at most $_maxCheckIns check-ins',
+      ),
+      {'removed_at': DateTime _, 'coach_id': final String coachId} => (
+        checkIn: null,
+        created: false,
+        coachId: coachId,
+      ),
+      final row => (
+        checkIn: CheckIn.fromRow(row),
+        created: row['created'] as bool,
+        coachId: row['coach_id'] as String,
+      ),
+    };
+  }
+
+  @override
+  Future<CheckIn?> removeCheckIn({required String clientId, required String checkInId, DateTime? at}) async {
+    final rows = await _pool.execute(
+      _removeCheckIn.toSql(),
+      parameters: {'id': checkInId, 'userId': clientId, 'at': at?.toUtc()},
+    );
+    return switch (rows.firstOrNull?.toColumnMap()) {
+      null => null,
+      final row => CheckIn.fromRow(row),
+    };
+  }
+
+  @override
+  Future<CheckInChanges> getCheckIns({
+    required String userId,
+    required String connectionId,
+    ChangeCursor? since,
+    int limit = 100,
+  }) async {
+    final rows = await _pool.execute(
+      _checkInChanges.toSql(),
+      parameters: {
+        'userId': userId,
+        'connectionId': connectionId,
+        'sinceXid': since?.xid,
+        'sinceId': since?.id,
+        'limit': limit,
+        'budget': _checkInsBudget,
+      },
+    );
+    final columns = rows.map((row) => row.toColumnMap()).toList();
+    switch (columns.firstOrNull) {
+      case null:
+        throw NotFound(type: 'Connection', id: connectionId);
+      case {'forbidden': true}:
+        throw const Forbidden(reason: 'You do not have permission to view these check-ins.');
+      case {'stale': true}:
+        throw const BadRequest(
+          code: 'stale_cursor',
+          reason: 'this cursor is from before the database moved; start again without since',
+        );
+    }
+    // the connection's row stands alone when there's nothing to report
+    final page = [
+      for (final row in columns)
+        if (row['id'] != null) row,
+    ];
+    return CheckInChanges(
+      checkIns: [
+        for (final row in page)
+          if (row['removed_at'] == null) CheckIn.fromRow(row),
+      ],
+      deleted: [
+        for (final row in page)
+          if (row['removed_at'] case final DateTime at) (id: row['id'].toString(), deletedAt: at),
+      ],
+      cursor: switch (page.lastOrNull) {
+        final Map<String, dynamic> last => ChangeCursor(xid: last['xid'] as String, id: last['id'].toString()),
+        null => since,
+      }?.toString(),
+      hasMore: (columns.first['candidates'] as int) > page.length,
+    );
+  }
+}

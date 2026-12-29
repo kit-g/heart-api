@@ -63,6 +63,17 @@ enum PushTopic {
     perPersonAs: [.student],
   ),
 
+  /// One waiting for an offline phone stands for the ones after it from the same client.
+  checkInReceived(
+    key: 'coaching.check_in_received',
+    group: 'coaching',
+    fallback: instant,
+    options: [instant, off],
+    channel: 'coaching',
+    collapses: true,
+    perPersonAs: [.coach],
+  ),
+
   /// Wakes the app to fetch what changed. It says nothing, so nothing to choose.
   programChanged(key: 'coaching.program_changed', group: 'coaching', silent: true),
 
@@ -116,11 +127,13 @@ enum PushTopic {
   /// What a newer push of this topic replaces a waiting one under, when it
   /// [collapses]. A wake names a device, and every app of the account hears it and
   /// acts only on its own, so a wake for the tablet must not replace the one still
-  /// waiting for the phone. Plans from one coach say nothing of another's.
+  /// waiting for the phone. Plans from one coach say nothing of another's, nor a
+  /// check-in from one client of another's.
   String collapseKey(Map<String, String> data) {
     return switch ((this, data)) {
       (queueWaiting, {'deviceId': final String deviceId}) => '$key:$deviceId',
       (plansReceived, {'coachId': final String coachId}) => '$key:$coachId',
+      (checkInReceived, {'clientId': final String clientId}) => '$key:$clientId',
       _ => key,
     };
   }

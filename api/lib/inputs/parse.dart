@@ -196,3 +196,15 @@ extension on int {
 /// pattern, a muscle group or a library program. Content can add one without a
 /// release, so only the spelling is checked, never a list.
 final _contentKey = RegExp(r'^[a-z][a-z0-9_]{0,63}$');
+
+final _calendarDate = RegExp(r'^2\d{3}-\d{2}-\d{2}$');
+
+/// [value], sent as [field], as a calendar day with no time, as `2026-12-31`.
+DateTime _calendarDay(Object? value, String field) {
+  // a real date reads back as itself: parsing rolls 2026-02-30 over to March
+  return switch (value) {
+    final String text when _calendarDate.hasMatch(text) && PlannedDay.dateOf(DateTime.parse(text)) == text =>
+      DateTime.parse(text),
+    _ => throw BadRequest(reason: '$field must be a date, as 2026-12-31'),
+  };
+}

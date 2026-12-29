@@ -10,6 +10,7 @@ import 'package:heart/models/changes.dart';
 import 'package:heart/models/creates.dart';
 import 'package:heart/models/day_plans.dart';
 import 'package:heart/models/sealed_entries.dart';
+import 'package:heart/models/check_ins.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart/models/exercise_preferences.dart';
 import 'package:heart/models/exercises.dart';
@@ -51,6 +52,7 @@ part 'push.dart';
 part 'reactions.dart';
 part 'roster.dart';
 part 'sealed_entries.dart';
+part 'check_ins.dart';
 part 'skips.dart';
 part 'template_folders.dart';
 part 'templates.dart';
@@ -78,6 +80,7 @@ part 'queries/push.dart';
 part 'queries/reactions.dart';
 part 'queries/roster.dart';
 part 'queries/sealed_entries.dart';
+part 'queries/check_ins.dart';
 part 'queries/skips.dart';
 part 'queries/template_folders.dart';
 part 'queries/templates.dart';
@@ -278,6 +281,7 @@ class Database extends _DatabaseBase
         _Skips,
         _DayPlans,
         _SealedEntries,
+        _CheckIns,
         _Workouts,
         _Templates,
         _TemplateFolders,
@@ -308,6 +312,7 @@ class Database extends _DatabaseBase
         SkipService,
         DayPlanService,
         SealedEntryService,
+        CheckInService,
         ApiWorkoutService,
         IdempotentTemplateService,
         IdempotentTemplateFolderService,

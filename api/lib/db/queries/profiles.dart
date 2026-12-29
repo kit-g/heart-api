@@ -186,6 +186,10 @@ WITH
   _sealed_entries AS (
     SELECT count(*) AS n, max(id::text) AS latest
     FROM sealed_entries WHERE user_id = @userId AND removed_at IS NULL
+  ),
+  _check_ins AS (
+    SELECT count(*) AS n, max(id::text) AS latest
+    FROM check_ins WHERE client_id = @userId AND removed_at IS NULL
   )
 SELECT
   _custom_exercises.n         AS custom_exercises_count,
@@ -221,7 +225,9 @@ SELECT
   _day_plans.n                AS day_plans_count,
   _day_plans.latest           AS day_plans_latest,
   _sealed_entries.n           AS sealed_entries_count,
-  _sealed_entries.latest      AS sealed_entries_latest
+  _sealed_entries.latest      AS sealed_entries_latest,
+  _check_ins.n                AS check_ins_count,
+  _check_ins.latest           AS check_ins_latest
 FROM _custom_exercises,
      _exercise_preferences,
      _template_folders,
@@ -238,7 +244,8 @@ FROM _custom_exercises,
      _program_bases,
      _skips,
      _day_plans,
-     _sealed_entries
+     _sealed_entries,
+     _check_ins
 ''';
 
 const _getProfile =
