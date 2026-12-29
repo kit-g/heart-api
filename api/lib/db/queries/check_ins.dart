@@ -76,7 +76,7 @@ SELECT
   $_checkInDates,
   CASE
     WHEN 'STUDENT' = CASE WHEN c.initiator_id = @userId THEN c.initiator_role ELSE c.target_role END
-      THEN coalesce(s.reminders_at >= c.accepted_at, false)
+      THEN coalesce(s.reminders AND s.reminders_at >= c.accepted_at, false)
   END AS reminders
 FROM connections c
 JOIN check_in_schedules s ON s.connection_id = c.id
@@ -324,25 +324,26 @@ ORDER BY p.changed_xid, p.id
 ''';
 
 // The client's to say, on a schedule that stands: a later one on the same coaching keeps
-// it, and a coaching started again doesn't.
+// it, and a coaching started again doesn't. Of two devices the later word stands, and one
+// said during an earlier coaching says nothing of this one.
 const _setCheckInReminders =
     '''
 WITH
 $_checkInConnection,
 _set AS (
   UPDATE check_in_schedules s
-  SET reminders_at = CASE WHEN @on::boolean THEN now() END
+  SET reminders    = @on::boolean,
+      reminders_at = $_heldAt
   FROM _connection c
   WHERE s.connection_id = c.id
     AND c.live
     AND c.role = 'STUDENT'
-    AND s.removed_at IS NULL
-    AND s.received_at >= c.accepted_at
+    AND (s.reminders_at IS NULL OR s.reminders_at < c.accepted_at OR $_heldAt >= s.reminders_at)
   RETURNING s.connection_id
 )
 SELECT
   c.role <> 'STUDENT' AS forbidden,
-  EXISTS (SELECT 1 FROM _set) AS done
+  (SELECT count(*) FROM _set) AS changed
 FROM _connection c
 ''';
 
@@ -353,7 +354,7 @@ const _remindableCheckIns =
     '''
 SELECT
   s.connection_id, s.every, s.starts_on, s.asked_since,
-  p.client_id, p.coach_id, z.local::date AS today,
+  p.client_id, p.coach_id, z.local::date AS today, z.utc_offset_minutes,
   $_checkInDates
 FROM check_in_schedules s
 JOIN connections c ON c.id = s.connection_id
@@ -363,14 +364,15 @@ CROSS JOIN LATERAL (
     CASE WHEN c.initiator_role = 'STUDENT' THEN c.target_id ELSE c.initiator_id END AS coach_id
 ) p
 CROSS JOIN LATERAL (
-  SELECT now() AT TIME ZONE 'UTC' + make_interval(mins => t.utc_offset_minutes) AS local
+  SELECT t.utc_offset_minutes, now() AT TIME ZONE 'UTC' + make_interval(mins => t.utc_offset_minutes) AS local
   FROM device_tokens t
   WHERE t.profile_id = p.client_id
     AND t.utc_offset_minutes IS NOT NULL
   ORDER BY t.last_seen_at DESC
   LIMIT 1
 ) z
-WHERE s.reminders_at >= c.accepted_at
+WHERE s.reminders
+  AND s.reminders_at >= c.accepted_at
   AND s.received_at >= c.accepted_at
   AND s.removed_at IS NULL
   AND c.status = 'active'
@@ -381,14 +383,29 @@ WHERE s.reminders_at >= c.accepted_at
 ''';
 
 // Marked before anything is sent, so two runs at once send one between them, and a send
-// that fails waits for the next day there is something to say.
+// that fails waits for the next day there is something to say. What the dates were
+// counted from can have changed since it was read, so what would make a reminder wrong is
+// asked again: the client said no, the coaching paused or ended, or it was sent.
 const _claimCheckInReminders = '''
 UPDATE check_in_schedules s
 SET reminded_on = d.day
-FROM unnest(@connectionIds::uuid[], @days::text[]::date[]) d(connection_id, day)
+FROM unnest(@connectionIds::uuid[], @days::text[]::date[], @dueOn::text[]::date[]) d(connection_id, day, due_on)
+JOIN connections c ON c.id = d.connection_id
 WHERE s.connection_id = d.connection_id
-  AND s.reminders_at IS NOT NULL
+  AND s.reminders
+  AND s.reminders_at >= c.accepted_at
+  AND s.received_at >= c.accepted_at
   AND s.removed_at IS NULL
+  AND c.status = 'active'
+  AND NOT _blocked_between(c.initiator_id, c.target_id)
+  AND NOT EXISTS (
+    SELECT 1
+    FROM check_ins i
+    WHERE i.connection_id = d.connection_id
+      AND i.due_on = d.due_on
+      AND i.removed_at IS NULL
+      AND i.received_at >= c.accepted_at
+  )
   AND (s.reminded_on IS NULL OR s.reminded_on < d.day)
 RETURNING s.connection_id
 ''';

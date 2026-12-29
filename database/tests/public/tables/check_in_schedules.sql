@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(29);
+SELECT plan(31);
 
 SELECT has_table('public'::name, 'check_in_schedules'::name);
 
@@ -18,6 +18,7 @@ SELECT columns_are(
                    'ahead_at',
                    'received_at',
                    'created_at',
+                   'reminders',
                    'reminders_at',
                    'reminded_on'
                    ]
@@ -33,6 +34,8 @@ SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'removed_at'::nam
 SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'ahead_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'received_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'created_at'::name, 'timestamp with time zone'::name);
+SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'reminders'::name, 'boolean'::name);
+SELECT col_default_is('public', 'check_in_schedules', 'reminders', 'false', 'nobody is reminded until they ask');
 SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'reminders_at'::name, 'timestamp with time zone'::name);
 SELECT col_type_is('public'::name, 'check_in_schedules'::name, 'reminded_on'::name, 'date'::name);
 

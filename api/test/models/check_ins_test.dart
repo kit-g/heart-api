@@ -85,15 +85,30 @@ void main() {
     expect([for (final each in due) (each.dueOn.day, each.checkInId)], [(28, null), (14, '14'), (9, '9')]);
   });
 
-  test('a client is reminded on the day and two days after, unless they sent it', () {
-    final due = latest(at: DateTime.utc(2027, 1, 6, 12));
-    DateTime? on(int day, [List<DueCheckIn>? dates]) => toRemindOf(dates ?? due, today: DateTime.utc(2027, 1, day));
-    expect([for (var day = 3; day <= 8; day++) on(day)?.day], [null, 4, null, 4, null, null]);
+  group('a client is reminded', () {
+    const tokyo = Duration(hours: 9);
 
-    final sent = latest(
-      at: DateTime.utc(2027, 1, 6, 12),
-      answered: [(dueOn: DateTime(2027, 1, 4), checkInId: 'a', sentAt: now)],
-    );
-    expect([on(4, sent), on(6, sent)], [null, null]);
+    DateTime? on(int day, {List<DueCheckIn> answered = const [], DateTime? askedSince, Duration zone = Duration.zero}) {
+      final asked = askedSince ?? before;
+      return toRemindOf(
+        latest(at: DateTime.utc(2027, 1, 6, 12), answered: answered, askedSince: asked),
+        today: DateTime.utc(2027, 1, day),
+        askedSince: asked,
+        utcOffset: zone,
+      );
+    }
+
+    test('on the day and two days after, unless they sent it', () {
+      expect([for (var day = 3; day <= 8; day++) on(day)?.day], [null, 4, null, 4, null, null]);
+      final sent = [(dueOn: DateTime(2027, 1, 4), checkInId: 'a', sentAt: now)];
+      expect([on(4, answered: sent), on(6, answered: sent)], [null, null]);
+    });
+
+    test('of no day that had ended for them when the coach asked', () {
+      // Monday ends in Tokyo at 15:00 UTC
+      expect(on(6, askedSince: DateTime.utc(2027, 1, 4, 14, 59), zone: tokyo)?.day, 4);
+      expect(on(6, askedSince: DateTime.utc(2027, 1, 4, 15), zone: tokyo), isNull);
+      expect(on(6, askedSince: DateTime.utc(2027, 1, 4, 15))?.day, 4, reason: 'in London it is still Monday');
+    });
   });
 }

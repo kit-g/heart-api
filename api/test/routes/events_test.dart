@@ -127,23 +127,34 @@ void main() {
       expect(retried(answer.body), ['m1']);
     });
 
-    test('the hourly digest runs both jobs on their own, and asks again only for the one that failed', () async {
-      when(app.db.claimDueDigests(localHour: anyNamed('localHour'))).thenThrow(StateError('pool exhausted'));
+    test('the hourly digest runs its three jobs on their own, and asks again when one failed', () async {
+      when(app.db.claimCheckInReminders(any)).thenAnswer((_) async => const []);
       when(
         app.db.getOverdueDeletions(grace: anyNamed('grace'), limit: anyNamed('limit')),
       ).thenAnswer((_) async => const []);
 
       // sent at nine UTC, whenever it is handled
       final sent = DateTime.utc(2026, 12, 6, 9, 50).millisecondsSinceEpoch.toString();
-      final answer = await sendRecords([
-        {
-          'messageId': 'm1',
-          'body': jsonEncode({'type': 'push.digest'}),
-          'attributes': {'SentTimestamp': sent},
-        },
-      ]);
-      expect(retried(answer.body), ['m1']);
-      verify(app.db.getOverdueDeletions(grace: anyNamed('grace'), limit: anyNamed('limit'))).called(1);
+      for (final (digestsFail, remindersFail) in [(false, false), (true, false), (false, true)]) {
+        final pool = StateError('pool exhausted');
+        when(
+          app.db.claimDueDigests(localHour: anyNamed('localHour')),
+        ).thenAnswer((_) async => digestsFail ? throw pool : const []);
+        when(
+          app.db.dueCheckInReminders(fromHour: anyNamed('fromHour'), toHour: anyNamed('toHour')),
+        ).thenAnswer((_) async => remindersFail ? throw pool : const []);
+        final answer = await sendRecords([
+          {
+            'messageId': 'm1',
+            'body': jsonEncode({'type': 'push.digest'}),
+            'attributes': {'SentTimestamp': sent},
+          },
+        ]);
+        expect(retried(answer.body), digestsFail || remindersFail ? ['m1'] : isEmpty);
+        verify(app.db.claimDueDigests(localHour: anyNamed('localHour'))).called(1);
+        verify(app.db.dueCheckInReminders(fromHour: 9, toHour: 21)).called(1);
+        verify(app.db.getOverdueDeletions(grace: anyNamed('grace'), limit: anyNamed('limit'))).called(1);
+      }
     });
 
     test('a record that fails for a moment with nothing to name it by is parked, not lost', () async {

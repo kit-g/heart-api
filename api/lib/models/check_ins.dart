@@ -34,13 +34,22 @@ abstract interface class CheckInService {
   /// changed since: then it stands, and is returned.
   Future<CheckIn?> removeCheckIn({required String clientId, required String checkInId, DateTime? at});
 
-  /// Whether [clientId] is reminded of what their coach asks on a connection.
-  Future<void> setCheckInReminders({required String clientId, required String connectionId, required bool on});
+  /// Whether [clientId] is reminded of what their coach asks on a connection, as of [at],
+  /// now without one, unless a later word stands. Returns the schedule as they read it.
+  Future<CheckInSchedule> setCheckInReminders({
+    required String clientId,
+    required String connectionId,
+    required bool on,
+    DateTime? at,
+  });
 
-  /// Everyone to remind now, each taken once however many of these overlap: clients who
-  /// want it, whose own clock is between [fromHour] and [toHour], with a date to be
-  /// reminded of today ([toRemindOf]).
-  Future<List<CheckInReminder>> claimCheckInReminders({required int fromHour, required int toHour});
+  /// Everyone to remind now: clients who want it, whose own clock is between [fromHour]
+  /// and [toHour], with a date to be reminded of today ([toRemindOf]).
+  Future<List<CheckInReminder>> dueCheckInReminders({required int fromHour, required int toHour});
+
+  /// Those of [due] that are the caller's to send: each is given out once, however many
+  /// ask at a time, and not when it has stopped being due.
+  Future<List<CheckInReminder>> claimCheckInReminders(List<CheckInReminder> due);
 
   /// What [userId] sent on a connection, or was sent as its coach, changed since a
   /// cursor, and what was taken back; with none, from the beginning.
@@ -52,7 +61,14 @@ abstract interface class CheckInService {
   });
 }
 
-typedef CheckInReminder = ({String clientId, String coachId, String connectionId, DateTime dueOn});
+/// A client to remind of [dueOn] on their [today].
+typedef CheckInReminder = ({
+  String clientId,
+  String coachId,
+  String connectionId,
+  DateTime dueOn,
+  DateTime today,
+});
 
 /// How many due dates a schedule answers for.
 const _dueShown = 6;
@@ -102,13 +118,20 @@ List<DueCheckIn> latestDue({
 
 /// The date of [due] to remind a client of when it is [today] with them, if any: one due
 /// today, or two days ago, with nothing sent for it. So there are two reminders of one at
-/// most.
-DateTime? toRemindOf(List<DueCheckIn> due, {required DateTime today}) {
+/// most. One that had ended for them, by [utcOffset], when the coach asked ([askedSince])
+/// is still in [due], which goes by no zone.
+DateTime? toRemindOf(
+  List<DueCheckIn> due, {
+  required DateTime today,
+  required DateTime askedSince,
+  required Duration utcOffset,
+}) {
   final days = [
     for (final ago in const [0, 2]) DateTime(today.year, today.month, today.day - ago),
   ];
   for (final (:dueOn, :checkInId, sentAt: _) in due) {
-    if (checkInId == null && days.contains(dueOn)) return dueOn;
+    final ended = DateTime.utc(dueOn.year, dueOn.month, dueOn.day + 1).subtract(utcOffset);
+    if (checkInId == null && days.contains(dueOn) && ended.isAfter(askedSince)) return dueOn;
   }
   return null;
 }

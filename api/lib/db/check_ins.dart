@@ -1,5 +1,7 @@
 part of 'db.dart';
 
+final _checkInLogger = logging.Logger('check_ins');
+
 mixin _CheckIns on _DatabaseBase implements CheckInService {
   @override
   Future<CheckInSchedules> getCheckInSchedules(String userId) async {
@@ -202,50 +204,81 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
   }
 
   @override
-  Future<void> setCheckInReminders({
+  Future<CheckInSchedule> setCheckInReminders({
     required String clientId,
     required String connectionId,
     required bool on,
+    DateTime? at,
   }) async {
     final rows = await _pool.execute(
       _setCheckInReminders.toSql(),
-      parameters: {'userId': clientId, 'connectionId': connectionId, 'on': on},
+      parameters: {'userId': clientId, 'connectionId': connectionId, 'on': on, 'at': at?.toUtc()},
     );
-    return switch (rows.firstOrNull?.toColumnMap()) {
-      null => throw NotFound(type: 'Connection', id: connectionId),
-      {'forbidden': true} => throw const Forbidden(reason: 'Only the client says whether they are reminded.'),
-      {'done': false} => throw NotFound(type: 'Schedule', id: connectionId),
-      _ => null,
-    };
+    switch (rows.firstOrNull?.toColumnMap()) {
+      case null:
+        throw NotFound(type: 'Connection', id: connectionId);
+      case {'forbidden': true}:
+        throw const Forbidden(reason: 'Only the client says whether they are reminded.');
+    }
+    final stands = await _schedules(clientId, connectionId: connectionId);
+    return stands.firstOrNull ?? (throw NotFound(type: 'Schedule', id: connectionId));
   }
 
   @override
-  Future<List<CheckInReminder>> claimCheckInReminders({required int fromHour, required int toHour}) async {
+  Future<List<CheckInReminder>> dueCheckInReminders({required int fromHour, required int toHour}) async {
     final rows = await _pool.execute(
       _remindableCheckIns.toSql(),
       parameters: {'fromHour': fromHour, 'toHour': toHour},
     );
-    final due = <String, ({CheckInReminder reminder, DateTime today})>{
-      for (final row in rows.map((row) => row.toColumnMap()))
-        if (toRemindOf(_due(row), today: row['today'] as DateTime) case final DateTime dueOn)
-          row['connection_id'].toString(): (
-            reminder: (
-              clientId: row['client_id'] as String,
-              coachId: row['coach_id'] as String,
-              connectionId: row['connection_id'].toString(),
-              dueOn: dueOn,
-            ),
-            today: row['today'] as DateTime,
-          ),
-    };
+    return [
+      for (final row in rows.map((row) => row.toColumnMap())) ?_reminder(row),
+    ];
+  }
+
+  /// What the client in [row] is to be reminded of today, if anything. A schedule this
+  /// build can't read, such as one with a newer cadence, costs its own client the
+  /// reminder and nobody else.
+  static CheckInReminder? _reminder(Map<String, dynamic> row) {
+    final connectionId = row['connection_id'].toString();
+    try {
+      final today = row['today'] as DateTime;
+      final dueOn = toRemindOf(
+        _due(row),
+        today: today,
+        askedSince: row['asked_since'] as DateTime,
+        utcOffset: Duration(minutes: row['utc_offset_minutes'] as int),
+      );
+      return switch (dueOn) {
+        null => null,
+        final dueOn => (
+          clientId: row['client_id'] as String,
+          coachId: row['coach_id'] as String,
+          connectionId: connectionId,
+          dueOn: dueOn,
+          today: today,
+        ),
+      };
+    } on ArgumentError catch (error, stack) {
+      _checkInLogger.warning('could not count the dates of the schedule on $connectionId', error, stack);
+      return null;
+    }
+  }
+
+  @override
+  Future<List<CheckInReminder>> claimCheckInReminders(List<CheckInReminder> due) async {
     if (due.isEmpty) return const [];
-    final claimed = await _pool.execute(
+    final rows = await _pool.execute(
       _claimCheckInReminders.toSql(),
       parameters: {
-        'connectionIds': due.keys.toList(),
-        'days': [for (final (reminder: _, :today) in due.values) PlannedDay.dateOf(today)],
+        'connectionIds': [for (final each in due) each.connectionId],
+        'days': [for (final each in due) PlannedDay.dateOf(each.today)],
+        'dueOn': [for (final each in due) PlannedDay.dateOf(each.dueOn)],
       },
     );
-    return [for (final row in claimed) due[row[0].toString()]!.reminder];
+    final claimed = {for (final row in rows) row[0].toString()};
+    return [
+      for (final each in due)
+        if (claimed.contains(each.connectionId)) each,
+    ];
   }
 }

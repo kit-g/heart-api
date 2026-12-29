@@ -60,18 +60,22 @@ class CheckInScheduleIn {
   }
 }
 
-/// `PUT /connections/:connectionId/check-in-schedule/reminders`: `{on}`.
+/// `PUT /connections/:connectionId/check-in-schedule/reminders`: `{on, at?}`, and when
+/// the device says it was said.
 class CheckInRemindersIn {
   final String connectionId;
   final bool on;
+  final DateTime? at;
 
-  const new _(this.connectionId, this.on);
+  const new _(this.connectionId, this.on, this.at);
 
   static Future<CheckInRemindersIn> fromRequest(Request req) async {
-    return CheckInRemindersIn._(req.connectionIdInPath, switch (await req.json()) {
+    final json = await req.json();
+    final on = switch (json) {
       {'on': final bool on} => on,
       _ => throw const BadRequest(reason: 'on must be true or false'),
-    });
+    };
+    return CheckInRemindersIn._(req.connectionIdInPath, on, json.dateOrNull('at'));
   }
 }
 

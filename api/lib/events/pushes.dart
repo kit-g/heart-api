@@ -1,4 +1,5 @@
 import 'package:heart/middleware/database.dart';
+import 'package:heart/models/check_ins.dart';
 import 'package:heart/notifications/notifier.dart';
 import 'package:heart/notifications/topics.dart';
 import 'package:logging/logging.dart' as logging;
@@ -53,25 +54,37 @@ Future<void> deliverDigests(Request req) async {
   }
 }
 
+/// How many reminders are claimed at a time: what a run cut short can lose. The next one
+/// sends the rest.
+const _remindersAtOnce = 25;
+
 /// The hourly schedule: reminds each client whose check-in is due, by their own clock. As
 /// with the digests, the claim has marked every one it returns, and one failed send is
 /// that person's alone.
 Future<void> remindOfCheckIns(Request req) async {
-  final due = await req.checkInService.claimCheckInReminders(
+  final due = await req.checkInService.dueCheckInReminders(
     fromHour: _reminderHours.from,
     toHour: _reminderHours.to,
   );
-  for (final (:clientId, :coachId, :connectionId, :dueOn) in due) {
-    try {
-      await req.notify(
-        userId: clientId,
-        topic: .checkInDue,
-        connectionId: connectionId,
-        actorId: coachId,
-        data: {'connectionId': connectionId, 'dueOn': PlannedDay.dateOf(dueOn)},
-      );
-    } catch (e, st) {
-      _logger.warning('could not remind $clientId of a check-in', e, st);
+  for (var sent = 0; sent < due.length; sent += _remindersAtOnce) {
+    final some = due.skip(sent).take(_remindersAtOnce).toList();
+    for (final reminder in await req.checkInService.claimCheckInReminders(some)) {
+      await _remind(req, reminder);
     }
+  }
+}
+
+Future<void> _remind(Request req, CheckInReminder reminder) async {
+  final (:clientId, :coachId, :connectionId, :dueOn, today: _) = reminder;
+  try {
+    await req.notify(
+      userId: clientId,
+      topic: .checkInDue,
+      connectionId: connectionId,
+      actorId: coachId,
+      data: {'connectionId': connectionId, 'dueOn': PlannedDay.dateOf(dueOn)},
+    );
+  } catch (e, st) {
+    _logger.warning('could not remind $clientId of a check-in', e, st);
   }
 }

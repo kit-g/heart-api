@@ -2,6 +2,7 @@
 library;
 
 import 'package:heart/models/changes.dart';
+import 'package:heart/models/check_ins.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart_models/heart_models.dart';
 import 'package:test/test.dart';
@@ -465,10 +466,11 @@ void main() {
   });
 
   group('a reminder', () {
-    // it is this hour of today for the client, whatever the time is now
+    // it is half past this hour of today for the client, whatever the time is now, so the
+    // hour doesn't turn while the tests run
     const hour = 12;
     final utc = DateTime.now().toUtc();
-    final offset = switch (((hour - utc.hour) % 24) * 60) {
+    final offset = switch ((hour * 60 + 30 - utc.hour * 60 - utc.minute) % 1440) {
       final int minutes when minutes > 840 => minutes - 1440,
       final int minutes => minutes,
     };
@@ -496,12 +498,17 @@ void main() {
       return p;
     }
 
+    Future<List<CheckInReminder>> due(_Pair p, {int from = hour, int to = 24}) async {
+      return [
+        for (final each in await h.db.dueCheckInReminders(fromHour: from, toHour: to))
+          if (each.connectionId == p.connection) each,
+      ];
+    }
+
     Future<List<DateTime>> claimed(_Pair p, {int from = hour, int to = 24}) async {
       return [
-        for (final each in await h.db.claimCheckInReminders(fromHour: from, toHour: to))
-          if (each.connectionId == p.connection) ...[
-            if ((each.clientId, each.coachId) == (p.client, p.coach)) each.dueOn,
-          ],
+        for (final each in await h.db.claimCheckInReminders(await due(p, from: from, to: to)))
+          if ((each.clientId, each.coachId) == (p.client, p.coach)) each.dueOn,
       ];
     }
 
@@ -526,13 +533,39 @@ void main() {
 
     test('two runs at once send one', () async {
       final p = await asked();
-      final both = await Future.wait([claimed(p), claimed(p)]);
+      final reminders = await due(p);
+      final both = await Future.wait([for (var i = 0; i < 2; i++) h.db.claimCheckInReminders(reminders)]);
       expect([...both.first, ...both.last], hasLength(1));
+    });
+
+    test('isn\'t claimed once it has stopped being due', () async {
+      final (sent, paused, off, stopped) = (await asked(), await asked(), await asked(), await asked());
+      final found = [
+        for (final p in [sent, paused, off, stopped]) ...await due(p),
+      ];
+      expect(found, hasLength(4));
+      await h.db.saveCheckIn(checkIn(sent, dueOn: day(0)));
+      await become(paused, .paused);
+      await h.db.setCheckInReminders(clientId: off.client, connectionId: off.connection, on: false);
+      await stop(stopped);
+      expect(await h.db.claimCheckInReminders(found), isEmpty);
+    });
+
+    test('of a schedule this build can\'t read costs nobody else theirs', () async {
+      final (newer, p) = (await asked(), await asked());
+      await h.exec("UPDATE check_in_schedules SET every = 'full_moon' WHERE connection_id = @c::uuid", {
+        'c': newer.connection,
+      });
+      expect(await due(newer), isEmpty);
+      expect(await due(p), hasLength(1));
     });
 
     test('isn\'t sent for one that was, nor again once it was corrected', () async {
       final p = await asked();
-      await h.db.saveCheckIn(checkIn(p, dueOn: day(0)));
+      final sent = checkIn(p, dueOn: day(0));
+      await h.db.saveCheckIn(sent);
+      expect(await claimed(p), isEmpty);
+      await h.db.saveCheckIn(checkIn(p, id: sent.id, dueOn: day(0), fill: 'B', at: later(1)));
       expect(await claimed(p), isEmpty);
     });
 
@@ -572,6 +605,26 @@ void main() {
       expect((await readBy(p.client), await readBy(p.coach)), (true, null));
       await ask(p, schedule(p, every: .month));
       expect(await readBy(p.client), isTrue, reason: 'a changed schedule keeps it');
+
+      Future<bool?> say({required bool on, required DateTime at}) async {
+        final stands = await h.db.setCheckInReminders(
+          clientId: p.client,
+          connectionId: p.connection,
+          on: on,
+          at: at,
+        );
+        return stands.reminders;
+      }
+
+      expect(await say(on: false, at: later(1)), isTrue, reason: 'said before the last word, and late');
+      final soon = DateTime.now().toUtc();
+      expect(await say(on: false, at: soon), isFalse);
+      expect(await say(on: true, at: soon.subtract(const Duration(seconds: 1))), isFalse);
+      await become(p, .severed);
+      await restart(p);
+      await ask(p, schedule(p));
+      expect(await say(on: true, at: soon), isFalse, reason: 'it was said of the coaching before');
+      expect(await say(on: true, at: DateTime.now().toUtc()), isTrue);
 
       await expectLater(set(p.coach), refused<Forbidden>());
       await expectLater(set(await h.seedProfile()), refused<NotFound>());
