@@ -54,7 +54,8 @@ ORDER BY p.changed_xid, p.id
 
 // A change sent again from a clock running ahead would be given a later time on
 // every try, and win over what others changed since: it is known by the time the
-// device gave.
+// device gave. Only that one is: with no word of which device it came from, an older
+// change arriving late looks the same as a new one from a clock less far ahead.
 const _unseenEntryChange = '(e.ahead_at IS NULL OR e.ahead_at IS DISTINCT FROM @at::timestamptz)';
 
 const _entrySaveWins = '(excluded.updated_at > e.updated_at AND $_unseenEntryChange)';
@@ -64,8 +65,9 @@ const _entryRemovalWins = '(excluded.updated_at >= e.updated_at AND $_unseenEntr
 // The later change stands, by the devices' clocks; one running ahead is held to the
 // server's. At the same time a removal stands over a change, and the change already
 // there over another. A write that loses still stamps the row, so the feed hands the
-// winner to the device that lost. An empty result is the cap, which a removed entry
-// coming back is held to as well.
+// winner to the device that lost. An empty result is the cap: a removed entry
+// coming back is held to it too, and a change that loses to a removal isn't, since it
+// adds nothing.
 const _saveSealedEntry =
     '''
 WITH
@@ -77,7 +79,12 @@ _saved AS (
     @content::text,
     least(@at::timestamptz, now()),
     CASE WHEN @at::timestamptz > now() THEN @at::timestamptz END
-  WHERE EXISTS (SELECT 1 FROM sealed_entries WHERE id = @id::uuid AND removed_at IS NULL)
+  WHERE EXISTS (
+    SELECT 1
+    FROM sealed_entries e
+    WHERE id = @id::uuid
+      AND (removed_at IS NULL OR updated_at >= least(@at::timestamptz, now()) OR NOT $_unseenEntryChange)
+  )
      OR (SELECT count(*) FROM sealed_entries WHERE user_id = @userId AND removed_at IS NULL) < $_maxSealedEntries
   ON CONFLICT (id) DO UPDATE
   SET content     = CASE WHEN $_entrySaveWins THEN excluded.content ELSE e.content END,

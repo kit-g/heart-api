@@ -242,6 +242,8 @@ ApiException? apiExceptionForDbError(Object error) {
     // Reached only when no call site claimed it — the specific duplicate codes
     // (`id_taken`, the payload-id collision) are thrown at their statements.
     '23505' => const BadRequest(code: 'duplicate', reason: 'a record with these values already exists'),
+    // A date that parses here and is outside what a column can hold.
+    '22008' => const BadRequest(code: 'invalid_date', reason: 'a date is out of range'),
     // The request checks each pause on its own; only the column can check
     // them against a start or end the body left as stored.
     '23514' when constraint == 'workouts_pauses_check' => const BadRequest(

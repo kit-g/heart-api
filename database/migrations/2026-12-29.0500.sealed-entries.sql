@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS sealed_entries
 );
 
 CREATE INDEX IF NOT EXISTS sealed_entries_user_changed_idx ON sealed_entries (user_id, changed_xid, id);
+CREATE INDEX IF NOT EXISTS sealed_entries_standing_idx ON sealed_entries (user_id, id) WHERE removed_at IS NULL;
 
 COMMENT ON TABLE sealed_entries IS
     'What a person logs about their body, one entry a row, as ciphertext only their own devices can open';
@@ -43,3 +44,4 @@ COMMENT ON CONSTRAINT sealed_entries_content_check ON sealed_entries IS
     'At most 16 KB, and never as short as a bare value: the smallest padded size is 512';
 COMMENT ON INDEX sealed_entries_user_changed_idx IS
     'One account''s entries in the order their changes finished, by transaction; also the cascade when it goes';
+COMMENT ON INDEX sealed_entries_standing_idx IS 'Counting one account''s standing entries without reading them';

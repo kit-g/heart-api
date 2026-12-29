@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:heart/models/changes.dart';
 import 'package:heart_models/heart_models.dart';
@@ -10,7 +11,13 @@ import '../helpers/app_harness.dart';
 const _id = '019def00-0000-7000-8000-000000000060';
 const _header = 'n1.019def00-0000-7000-8000-000000000061.';
 
-String _content([int length = 512]) => _header.padRight(length, 'A');
+/// What a device would send: a header, then [length] less it of base64 over bytes that
+/// look random. Seeded, so the same every time.
+String _content([int length = 512]) {
+  final random = Random(length);
+  final bytes = [for (var i = 0; i < length; i++) random.nextInt(256)];
+  return '$_header${base64.encode(bytes)}'.substring(0, length);
+}
 
 Map<String, dynamic> _body([Map<String, dynamic> more = const {}]) {
   return {'content': _content(), 'updatedAt': '2026-12-29T18:00:00.000Z', ...more};
@@ -51,7 +58,7 @@ void main() {
       for (final length in SealedEntry.lengths) _content(length),
       base64.encode([for (var i = 0; i < 384; i++) i % 256]),
       base64Url.encode([for (var i = 0; i < 384; i++) 255 - i % 256]),
-      '${_content(510)}==',
+      '$_header${base64.encode([for (var i = 0; i < 352; i++) i % 256])}',
     ]) {
       final res = await app.send('PUT', '/sealed-entries/$_id', body: _body({'content': content}));
       expect(res.status, 200, reason: '${content.length}');
@@ -69,6 +76,9 @@ void main() {
       (jsonEncode({'kind': 'waist', 'value': 71}).padRight(512), 'an object as text'),
       ('waist 71 cm '.padRight(512, 'waist 71 cm '), 'words'),
       ('waist.71.'.padRight(512, '.'), 'dots for padding'),
+      ('63.2'.padRight(512, '0'), 'a number padded with zeros'),
+      ('waist.71.${_content(503)}'.substring(0, 512), 'words in front of sealed text'),
+      (base64.encode(utf8.encode(jsonEncode({'kind': 'waist', 'value': 71}).padRight(384))), 'an object in base64'),
       ('${_content(511)}\n', 'a line end'),
       (_content(511), 'a length nobody pads to'),
       (_content(32768), 'more than an entry may hold'),
@@ -81,10 +91,17 @@ void main() {
     verifyNever(app.db.saveSealedEntry(userId: anyNamed('userId'), entry: anyNamed('entry')));
   });
 
-  test('a health field beside the sealed text is refused', () async {
-    final res = await app.send('PUT', '/sealed-entries/$_id', body: _body({'bodyWeight': 63.2}));
-    expect(res.status, 400);
-    expect(jsonDecode(res.body), containsPair('code', 'health_data'));
+  test('anything beside the sealed text is refused, but for the id again', () async {
+    stands((sent) => sent);
+    for (final (more, code) in [
+      ({'bodyWeight': 63.2}, 'health_data'),
+      ({'kind': 'waist', 'value': 71}, 'not_sealed'),
+    ]) {
+      final res = await app.send('PUT', '/sealed-entries/$_id', body: _body(more));
+      expect(res.status, 400);
+      expect(jsonDecode(res.body), containsPair('code', code));
+    }
+    expect((await app.send('PUT', '/sealed-entries/$_id', body: _body({'id': _id}))).status, 200);
   });
 
   test('an entry has a v7 id and the time it changed', () async {
@@ -130,7 +147,7 @@ void main() {
         hasMore: false,
       ),
     );
-    final cursor = ChangeCursor(xid: '7', id: _id);
+    const cursor = ChangeCursor(xid: '7', id: _id);
     final res = await app.send('GET', '/sealed-entries?limit=1000&since=$cursor');
     expect(res.status, 200);
     expect(jsonDecode(res.body), {

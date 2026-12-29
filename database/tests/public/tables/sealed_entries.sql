@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(21);
+SELECT plan(22);
 
 SELECT has_table('public'::name, 'sealed_entries'::name);
 
@@ -27,6 +27,7 @@ SELECT col_not_null('public'::name, 'sealed_entries'::name, 'changed_xid'::name)
 SELECT fk_ok('public', 'sealed_entries', 'user_id', 'public', 'profiles', 'id');
 
 SELECT has_index('public'::name, 'sealed_entries'::name, 'sealed_entries_user_changed_idx'::name);
+SELECT has_index('public'::name, 'sealed_entries'::name, 'sealed_entries_standing_idx'::name);
 
 SELECT lives_ok(
                $$

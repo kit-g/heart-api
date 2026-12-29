@@ -1,6 +1,7 @@
 @Tags(['db'])
 library;
 
+import 'package:heart/db/db.dart' show apiExceptionForDbError;
 import 'package:heart/models/changes.dart';
 import 'package:heart/models/errors.dart';
 import 'package:heart_models/heart_models.dart';
@@ -236,8 +237,20 @@ void main() {
     final refused = throwsA(isA<BadRequest>().having((e) => e.code, 'code', 'entry_limit'));
     await expectLater(save(userId, entry()), refused);
     await expectLater(save(userId, entry(id: gone.id, at: later(2))), refused);
+    expect((await save(userId, gone)).$1, isNull, reason: 'it lost to the removal, and adds nothing');
     final edited = entry(id: first.id, fill: 'B', at: later(1));
     expect((await save(userId, edited)).$1!.toMap(), edited.toMap());
+  });
+
+  test('a date no column can hold is the caller\'s mistake', () async {
+    final userId = await h.seedProfile();
+    Object? error;
+    try {
+      await save(userId, entry(at: DateTime.utc(-5000)));
+    } catch (e) {
+      error = e;
+    }
+    expect(apiExceptionForDbError(error!), isA<BadRequest>().having((e) => e.code, 'code', 'invalid_date'));
   });
 }
 
