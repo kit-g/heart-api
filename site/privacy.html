@@ -66,9 +66,9 @@
         <p>We believe your workout data is your own. We store it carefully, don’t share it unless you tell us to, and
             don’t lock it behind a paywall.</p>
 
-        <p>Your health data is a different matter: we don’t store it at all. Anything Heart reads from Apple Health
-            or Health Connect, or measures on your Apple Watch or Wear OS watch, stays on your devices. More on that
-            below.</p>
+        <p>Your health data is a different matter: we never store it in a form we can read. Anything Heart reads from
+            Apple Health or Health Connect, or measures on your Apple Watch or Wear OS watch, stays on your devices,
+            unless you choose to send a number yourself, encrypted. More on that below.</p>
 
         <p>If anything here feels off, you're welcome to stop using the app — but we hope you won’t have to.</p>
 
@@ -114,11 +114,13 @@
             Connect</strong> under Wear OS in Heart’s settings, the readings never leave the watch. Either way, they are
             not uploaded to our servers and not included in analytics or crash reports.</p>
 
-        <p><strong>Where it goes:</strong> nowhere. Heart keeps a copy on your phone so charts work offline, and that
-            copy never leaves the device. It is not uploaded to our servers, not included in analytics, and not shared
-            with anyone. It is not used for advertising, profiling, or anything other than showing it back to you.
-            Crash reports are stripped of anything that could contain a health value, and if you send us a bug report
-            with a screenshot, health numbers are blacked out before the picture is taken.</p>
+        <p><strong>Where it goes:</strong> nowhere on its own. Heart keeps a copy on your phone so charts work offline,
+            and that copy never leaves the device. It is not uploaded to our servers, not included in analytics, and not
+            shared with anyone. The one exception is a number you approve in an entry or a check-in (see <a
+            href="#body">Body Entries and Check-ins</a>). None of it is used for advertising, profiling, or anything
+            other than showing it back to you. Crash reports are stripped of anything that could contain a health value,
+            and if you send us a bug report with a screenshot, health numbers are blacked out before the picture is
+            taken.</p>
 
         <p><strong>On your Home Screen:</strong> Heart’s widgets on iPhone and Android can chart resting heart rate,
             sleep, steps and body mass. To draw them, the app hands the widget its own copy of those values, kept on the
@@ -152,39 +154,60 @@
                 out.</li>
         </ul>
 
-        <p>Because health data is never on our servers, deleting your Heart account doesn’t affect it either way: the
-            copy on your phone stays until you delete it or the app, and your phone’s health store keeps everything it
-            had. On Android, Heart’s local database is excluded from device backups. On iPhone it is part of the app’s
-            data, so it is included in your device backup if you have one — that backup is yours, and we never see it.</p>
+        <p>Because Heart’s copy is never on our servers, deleting your Heart account doesn’t affect it either way: it stays
+            on your phone until you delete it or the app, and your phone’s health store keeps everything it had. On
+            Android, Heart’s local database is excluded from device backups. On iPhone it is part of the app’s data, so
+            it is included in your device backup if you have one — that backup is yours, and we never see it.</p>
+
+        <h3 id="body">Body Entries and Check-ins</h3>
+        <p>Heart can keep numbers you enter yourself: body weight, measurements, what you eat and calories spent. This
+            is off until you turn it on.</p>
+        <p><strong>Why we carry them at all:</strong> so that you and your coach can work together more easily, and
+            your own devices stay in step. It isn’t because we need your data. We have no use for it, and we can’t read
+            it.</p>
+        <p><strong>They are end-to-end encrypted.</strong> Your phone encrypts each entry before it leaves, and we
+            store text we can’t open. What we can see is that there are entries, how many, and when they were added or
+            changed.</p>
+        <p><strong>Starting from your health data:</strong> if you let Heart read Apple Health or Health Connect, a
+            form can start with your latest weight or calories from there. Nothing is saved or sent until you approve
+            it, and we’re never told that a number came from your health store.</p>
+        <p><strong>Check-ins:</strong> if you have a coach, they can ask you for a check-in on a schedule. They see
+            what you send, and nothing you don’t. A check-in is encrypted so that only you and that coach can read it.
+            We can see when one is due and when you sent or changed it, which is how we remind you. You can take back
+            one you sent. A coach may have read it, or written it down, before you do.</p>
+        <p><strong>If you lose your phone:</strong> we can’t recover these entries for you. Another of your devices
+            can, or your recovery key, if you set one up.</p>
 
         <h3 id="coaching">Coaching</h3>
         <p>Coaching is optional, and only happens if you accept an invitation from someone.</p>
         <p><strong>What your coach sees:</strong> the workouts you log after you accept, with their notes and sets, your
-            program and how it’s going, that you skipped a session and when, the workouts you plan for days to come, and
-            the name you use in Heart. You can
-            choose to also share earlier workouts and your goals, hide any single workout or planned day, pause the sharing, or leave
-            at any time, and all of that takes effect immediately.</p>
+            program and how it’s going, that you skipped a session and when, the workouts you plan for days to come, any
+            check-ins you send them, and the name you use in Heart. You can choose to also share earlier workouts and
+            your goals, hide any single workout or planned day, pause the sharing, or leave at any time, and all of that
+            takes effect immediately.</p>
         <p><strong>A workout your coach logs for you:</strong> if you train together, your coach can log that
             session for you. It goes into your history marked with their name, and it’s yours from then on: they can’t
             change it afterwards, you can change or delete it like any other workout, and it is never public.</p>
         <p><strong>A workout your coach plans for you:</strong> your coach can plan workouts on days to come. They show
             in your calendar as from your coach, and you can move, change or remove them. Your coach sees if you moved or
             removed one, and which workout you started from it, unless you hid that workout.</p>
-        <p><strong>What your coach never sees:</strong> anything from Apple Health or Health Connect, your progress
-            photos, why you skipped a session, what you’ve said to go easy on, or your email address.</p>
+        <p><strong>What your coach never sees:</strong> anything from Apple Health or Health Connect that you didn’t
+            send in a check-in, your progress photos, why you skipped a session, what you’ve said to go easy on, or your
+            email address.</p>
         <p><strong>After it ends:</strong> your coach can no longer read any of your data, and you keep your program and
             the days they planned as your own.</p>
         <p><strong>Messages and a coach’s notes</strong> are end-to-end encrypted. We store them so that all your
             devices can read them, but we can’t read them, and they aren’t in analytics, the developer API or any
-            assistant you connect. People may write about their health in them, so these are the one place something
-            health-related has a copy on our servers, and only ever as text we can’t open. A coach’s notes are readable
-            by that coach alone. Either person can delete a conversation, which deletes it for both. If you delete your
-            account, a conversation stays with the other person unless you delete it first.</p>
-        <p><strong>A recovery key:</strong> if you set one up, we keep an encrypted copy of the keys to your
-            messages and, if you coach, to your notes, locked with that recovery key, so a new phone can read them
-            when you no longer have the old one. We never have the recovery key, so we can’t open the copy, and
-            neither can anyone who reads our database. Turning the recovery key off deletes the copy, and so does
-            deleting your account.</p>
+            assistant you connect. People may write about their health in them. Messages, notes, body entries and
+            check-ins are the only places something health-related has a copy on our servers beyond your workout log,
+            and only ever as text we can’t open. A coach’s notes are readable by that coach alone. Either person can
+            delete a conversation, which deletes it for both. If you delete your account, a conversation stays with the
+            other person unless you delete it first.</p>
+        <p><strong>A recovery key:</strong> if you set one up, we keep an encrypted copy of the keys to your messages,
+            body entries and check-ins and, if you coach, to your notes, locked with that recovery key, so a new phone
+            can read them when you no longer have the old one. We never have the recovery key, so we can’t open the
+            copy, and neither can anyone who reads our database. Turning the recovery key off deletes the copy, and so
+            does deleting your account.</p>
         <p><strong>Your devices:</strong> to encrypt for each of your devices, we keep its public keys, when it was
             added, when it was last used, to within an hour, and what kind of device it is: an iPhone, an iPad, an
             Android phone or an Android tablet. Not its model, and not a name. The kind is there so you can tell your
@@ -224,9 +247,9 @@
             change your data. An assistant you connect by signing in reads too, and can create templates and template
             folders, change your templates and log workouts you’ve done, each only if you allowed it when connecting.
             Nothing connected can delete a workout, a template or a folder, or change a workout once it’s logged, and
-            the API has no health data to give, because Heart never has any. When you
-            connect an AI assistant, what it reads from Heart goes to that assistant’s provider, and their privacy
-            policy covers it from there.</p>
+            the API has no health data to give, because Heart has none it can read. When you connect an AI assistant,
+            what it reads from Heart goes to that assistant’s provider, and their privacy policy covers it from
+            there.</p>
 
         <h2>Your Choices</h2>
 
@@ -235,8 +258,7 @@
             Heart’s own format or as CSV with one row per set, for a spreadsheet.</p>
         <p>The file is built on your phone from what’s stored there — workouts and their sets, templates and
             folders, your custom exercises, unit settings and goals — and handed to you through the share sheet. It
-            needs neither an account nor a network. Your health data is not in it: it never leaves your phone, so there
-            is nothing of it for us to put in a file.</p>
+            needs neither an account nor a network. What Heart reads from your phone’s health store is not in it.</p>
         <p>If you’d rather we sent you a copy, email <a href="mailto:info@heart-of.me">info@heart-of.me</a>.</p>
 
         <h3>Erasing Data on This Device</h3>
@@ -256,12 +278,13 @@
         </ol>
         <p><em>If you signed in with Google or Apple, you’ll first need to set a password. This ensures you can securely
             confirm the deletion.</em></p>
-        <p>Deletion is then scheduled 30 days out. During that window you can sign in and reverse it, and the app
-            offers you the button to do so. If you don’t, the account and all synced workout data are permanently
-            removed when the window closes. Deleted means deleted. Health data was never there to begin with — see
-            above for how to clear the copy on your phone. If you were coached or coached someone, two things stay,
-            as <a href="#coaching">Coaching</a> says: a conversation stays with the other person unless you delete it
-            first, and a report stays until its deadline.</p>
+        <p>Deletion is then scheduled 30 days out. During that window you can sign in and reverse it, and the app offers
+            you the button to do so. If you don’t, the account and all synced workout data are permanently removed when
+            the window closes. Deleted means deleted. Body entries and check-ins go with your account. Heart’s copy of
+            your health store’s readings was never there to begin with — see above for how to clear it from your phone.
+            If you were coached or coached someone, two things stay, as <a href="#coaching">Coaching</a> says: a
+            conversation stays with the other person unless you delete it first, and a report stays until its
+            deadline.</p>
 
         <h2>Other Details</h2>
 
