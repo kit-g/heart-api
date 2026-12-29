@@ -4,32 +4,48 @@ Backend monorepo for Heart, a workout-tracking app: Dart API (`api/`), shared Da
 (`shared/heart_models`), Postgres migrations (`database/`), Python Lambda services (`firebase/`,
 `assets/`), infrastructure and content pipelines.
 
-## The device-only health rule
+## The health rule
 
 The Flutter client reads health data (resting HR, HRV, sleep, steps, active energy, body mass)
-from Apple HealthKit / Google Health Connect. **That data never reaches this backend — not raw
-samples, not derived aggregates, not rollups.** The OS store is the system of record; the client
-keeps only a disposable local mirror. "Your health data never leaves your device" is a promise
-made in the app's own copy.
+from Apple HealthKit / Google Health Connect, and people type in body numbers of their own
+(weight, measurements, nutrition, calories spent). **None of it reaches this backend in a form it
+can read — not raw samples, not derived aggregates, not rollups.** Two things follow:
+
+- **Readings stay on the device.** The OS store is the system of record; the client keeps only a
+  disposable local mirror and sends nothing from it on its own. The one way out is a person
+  approving a form that was prefilled from a reading, and what they approve is sealed on the device
+  before it leaves.
+- **The server is never told where a number came from.** No field, header, log line or metadata may
+  say that a sealed value began in a health store.
+
+**Why sealed data is carried at all:** to help people work with their coach, and keep their own
+devices in step. Never because Heart needs the data: it has no use for it, and nothing may be built
+that would give it one.
 
 Consequences for API work:
 
 - No route may accept a health-shaped field (`heartRate`, `hrv`, `sleep`, `bodyMass`,
   `restingHeartRate`, active energy readings, …).
+- **Sealed content has an allowlist:** messages and reactions to them, a coach's notes, and, as
+  heart-api#564 lands, body entries, check-ins and what a check-in asks for
+  (`docs/2026-12-24.client-check-ins.md`). A new kind needs an explicit decision. It is one string
+  that the people involved can open; the server stores and delivers it, and never parses, indexes
+  or logs it.
+- A message's subject and a report's reason travel in clear as references, never as what was said.
+  A report's words arrive readable only at `POST /reports`, are checked in memory, and are stored
+  only sealed, to a key the server doesn't hold (`docs/2026-11-01.coaching.md`).
 - Workout `calories` is the MET-based **estimate only** (public catalog data + user-entered
-  weight — never health-store body mass, not even as a prefilled default). Watch-measured
-  energy stays a device-only view in the client.
-- Health-backed goals sync their **definition** (target, deadline, cadence); progress for those
-  kinds is computed on device and never written server-side.
+  weight — never health-store body mass, not even as a prefilled default, and never a sealed body
+  entry: with the duration beside it, the weight could be worked out). Watch-measured energy stays
+  a device-only view in the client.
+- A goal on a body number or a reading is sealed whole, target included, and its progress is
+  computed on device. Only goals on workouts sync in clear.
 - Alerts derived from health data use contentless/silent pushes: the server stores only the
   schedule, the device evaluates and composes the notification.
-- Coaching's messages and notes may hold health-shaped words, and the server stores them only as
-  ciphertext the people involved can open (`docs/2026-11-01.coaching.md`). A report's words arrive
-  readable only at `POST /reports`, are checked in memory, and are stored only sealed, to a key the
-  server doesn't hold. A message's subject and a report's reason travel in clear as references, never
-  as what was said. No new kind of thing rides in these routes without an explicit decision.
-- The server's role around health features is: reference content, algorithm parameters,
-  schemas, and coordination — never storage.
+- A skip's one-tap reason (`sick`, `sore`, …) and workout notes are part of the training log and
+  travel in clear, as they always have. `site/privacy.html` says so.
+- The server's role around health features is: reference content, algorithm parameters, schemas,
+  coordination, and carrying what it can't open.
 - Enforced, not just stated: `Request.json()` (`api/lib/core/request.dart`) rejects a body with a
   health-shaped key anywhere in it (`400 health_data`), and `database/tests/public/health_rule.sql`
   fails on a health-named column. The two share one list; extend both together.
@@ -113,7 +129,7 @@ Each repo owns its own code. A ticket filed in the other repo is a **request**: 
 needs to exist (data, fields, endpoints, behaviour, limits), to be met on a best-effort basis.
 It never says how — no file lists, schemas, migrations, method signatures, task checklists or
 UX. Hard constraints go in only when there is an objective reason (a breaking change, the
-device-only health rule, a published contract), and the reason goes with them.
+health rule, a published contract), and the reason goes with them.
 
 Reading a ticket from the other side, take its specifics as the filer's best guess, not a spec.
 Assess it as what this repo has to build to satisfy the need, briefly; don't review the ticket.

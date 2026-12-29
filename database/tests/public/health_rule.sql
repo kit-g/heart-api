@@ -1,4 +1,4 @@
--- The device-only health rule (CLAUDE.md) as a schema invariant: no column in
+-- The health rule (CLAUDE.md) as a schema invariant: no column in
 -- any schema is named for a health reading. Names compare case- and
 -- separator-blind. The same list guards request bodies in
 -- api/lib/core/request.dart; keep the two in step.

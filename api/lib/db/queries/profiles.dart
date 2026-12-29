@@ -116,7 +116,7 @@ RETURNING id
 /// `_listConnections`. Device tokens are excluded — plumbing, not user data.
 ///
 /// Nothing health-derived is countable here and nothing can be: the server
-/// stores no health data at all (CLAUDE.md, the device-only health rule).
+/// stores no health data at all (CLAUDE.md, the health rule).
 const _accountSummary = '''
 WITH
   _custom_exercises AS (
