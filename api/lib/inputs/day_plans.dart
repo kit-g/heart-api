@@ -6,8 +6,6 @@ part of 'inputs.dart';
 /// as the device wrote it, so what a newer build puts there reaches the user's
 /// other devices.
 class DayPlanIn {
-  static final _date = RegExp(r'^2\d{3}-\d{2}-\d{2}$');
-
   /// What JSON can say and `jsonb` refuses: a NUL, or half a surrogate pair, which
   /// is the only half `jsonEncode` escapes. Not a backslash the text itself holds.
   static final _unstorable = RegExp(r'(?<!\\)(?:\\\\)*\\u(?:0000|d[89a-f])');
@@ -27,7 +25,7 @@ class DayPlanIn {
   static PlannedDay read(Map<String, dynamic> json, {required String id, required String userId}) {
     return PlannedDay.raw(
       id: _planId(id),
-      day: _day(json['day']),
+      day: _calendarDay(json['day'], 'day'),
       // a link, never a requirement: anything but a v7 id reads as none
       templateId: switch (json['templateId']) {
         final String id when isUuidV7(id) => id,
@@ -39,16 +37,6 @@ class DayPlanIn {
         _ => throw const BadRequest(reason: 'template must be an object'),
       },
     );
-  }
-
-  static DateTime _day(Object? value) {
-    // a real date reads back as itself: parsing rolls 2026-02-30 over to March
-    return switch (value) {
-      final String text when _date.hasMatch(text) && PlannedDay.dateOf(DateTime.parse(text)) == text => DateTime.parse(
-        text,
-      ),
-      _ => throw const BadRequest(reason: 'day must be a date, as 2026-12-31'),
-    };
   }
 
   static Map<String, dynamic> _template(Map<String, dynamic> template, String userId) {
@@ -155,7 +143,7 @@ class ClientDayPlansQuery {
     final query = Query.of(req);
     DateTime? day(String key) => switch (query.stringOrNull(key)) {
       null => null,
-      final String day => DayPlanIn._day(day),
+      final String day => _calendarDay(day, key),
     };
     final page = PageQuery.read(query);
     if (page.cursor case final String cursor when !isUuidV7(cursor)) {

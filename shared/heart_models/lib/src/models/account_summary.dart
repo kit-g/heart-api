@@ -27,6 +27,7 @@ enum ExportableCollection {
   goals,
   comments,
   connections,
+  checkIns,
   reactions;
 
   /// The collection named [key], or `null` when this build has never heard of
@@ -61,7 +62,7 @@ abstract interface class CollectionSummary implements Model {
 ///
 /// Nothing health-derived appears here, and nothing can: the server holds none it
 /// can read (`CLAUDE.md`, *The health rule*), and says only how many
-/// [ExportableCollection.sealedEntries] there are. A complete mirror of what
+/// [ExportableCollection.sealedEntries] and [ExportableCollection.checkIns] there are. A complete mirror of what
 /// this enumerates is a complete mirror of the account.
 abstract interface class AccountSummary implements Model {
   /// Every collection the server reported, empty ones included. A key the

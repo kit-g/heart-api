@@ -38,6 +38,7 @@ void main() {
       expect(topics['coaching.workout_digest']?['perPersonAs'], isEmpty, reason: 'one person off stops nothing');
       expect(topics['coaching.program_received']?['perPersonAs'], ['student']);
       expect(topics['coaching.plans_received']?['perPersonAs'], ['student']);
+      expect(topics['coaching.check_in_received']?['perPersonAs'], ['coach']);
       expect(topics['coaching.invitation_accepted']?['perPersonAs'], isEmpty);
       expect(topics['comment.created']?['perPersonAs'], ['coach', 'student', 'peer']);
       expect(topics['reaction.created']?['perPersonAs'], ['coach', 'student', 'peer']);

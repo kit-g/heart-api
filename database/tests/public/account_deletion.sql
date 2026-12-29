@@ -65,6 +65,8 @@ DECLARE
     _gone_id     UUID := create_test_workout(_user_id => _user_id, _name => 'deleted earlier');
     _template_id UUID := create_test_template(_user_id => _user_id);
     _we_id       UUID;
+    _coach_id    TEXT := create_test_profile();
+    _connection  UUID;
     _column      RECORD;
     _held        BIGINT;
     _left        TEXT[] := '{}';
@@ -76,6 +78,11 @@ BEGIN
     INSERT INTO skips (user_id, at) VALUES (_user_id, now());
     INSERT INTO day_plans (id, user_id, day, template, updated_at) VALUES (uuidv7(), _user_id, '2026-12-31', '{}', now());
     INSERT INTO sealed_entries (id, user_id, content, updated_at) VALUES (uuidv7(), _user_id, repeat('A', 512), now());
+    INSERT INTO connections (initiator_id, target_id, initiator_role, target_role, domain, status)
+    VALUES (_coach_id, _user_id, 'COACH', 'STUDENT', 'fitness', 'active')
+    RETURNING id INTO _connection;
+    INSERT INTO check_ins (id, connection_id, client_id, content, sent_at, updated_at)
+    VALUES (uuidv7(), _connection, _user_id, repeat('A', 512), now(), now());
 
     DELETE FROM workouts WHERE id = _gone_id;
     RETURN NEXT is(

@@ -25,6 +25,7 @@ import 'package:heart/routes/reactions.dart' as reactions;
 import 'package:heart/routes/roster.dart' as roster;
 import 'package:heart/routes/day_plans.dart' as day_plans;
 import 'package:heart/routes/sealed_entries.dart' as sealed_entries;
+import 'package:heart/routes/check_ins.dart' as check_ins;
 import 'package:heart/routes/skips.dart' as skips;
 import 'package:heart/routes/anomalies.dart' as anomalies;
 import 'package:heart/routes/template_folders.dart' as folders;
@@ -89,6 +90,9 @@ final routes = <(String, Method), ModelHandler>{
   ('/connections/:connectionId/name', .put): connections.nameOther,
   ('/connections/:connectionId/name', .delete): connections.unnameOther,
   ('/connections/:connectionId/thread', .post): threads.openThread,
+  ('/connections/:connectionId/check-in-schedule', .put): check_ins.saveCheckInSchedule,
+  ('/connections/:connectionId/check-in-schedule', .delete): check_ins.removeCheckInSchedule,
+  ('/connections/:connectionId/check-ins', .get): check_ins.getCheckIns,
   ('/devices', .post): devices.registerDevice,
   ('/devices/removals', .post): devices.unregisterDevice,
   ('/invitations', .get): invitations.getInvitations,
@@ -172,6 +176,9 @@ final routes = <(String, Method), ModelHandler>{
   ('/sealed-entries', .get): sealed_entries.getMySealedEntries,
   ('/sealed-entries/:entryId', .put): sealed_entries.saveSealedEntry,
   ('/sealed-entries/:entryId', .delete): sealed_entries.removeSealedEntry,
+  ('/check-in-schedules', .get): check_ins.getMyCheckInSchedules,
+  ('/check-ins/:checkInId', .put): check_ins.saveCheckIn,
+  ('/check-ins/:checkInId', .delete): check_ins.removeCheckIn,
   ('/events', .post): events.handler,
   ('/template-folders', .get): folders.getMyFolders,
   ('/template-folders', .post): folders.createFolder,

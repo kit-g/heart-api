@@ -1,0 +1,91 @@
+import 'package:heart_models/heart_models.dart';
+
+import 'changes.dart';
+
+/// What a coach asks a client for on a schedule, and what the client sends
+/// (heart-api#564). Nothing here opens either, or knows what they hold.
+abstract interface class CheckInService {
+  /// Every schedule that stands on a live connection of [userId]'s, set or given, with
+  /// what became of its latest dates.
+  Future<CheckInSchedules> getCheckInSchedules(String userId);
+
+  /// Stores [schedule] as [coachId]'s, unless a later change to it already stands.
+  /// Returns the one that stands and whether it is new; null when a later stop does.
+  Future<(CheckInSchedule?, bool created)> saveCheckInSchedule({
+    required String coachId,
+    required CheckInSchedule schedule,
+  });
+
+  /// Stops the schedule as of [at], now without one, unless it was changed since: then
+  /// it stands, and is returned.
+  Future<CheckInSchedule?> removeCheckInSchedule({
+    required String coachId,
+    required String connectionId,
+    DateTime? at,
+  });
+
+  /// Stores [checkIn], unless a later change to it already stands. [checkIn] is the one
+  /// that stands, null when a later removal does, and [coachId] who it is for. [arrived]
+  /// is one the coach didn't have: new, or sent again after it was taken back or after
+  /// their coaching started again.
+  Future<({CheckIn? checkIn, bool created, bool arrived, String coachId})> saveCheckIn(CheckIn checkIn);
+
+  /// Takes a check-in of [clientId]'s back as of [at], now without one, unless it was
+  /// changed since: then it stands, and is returned.
+  Future<CheckIn?> removeCheckIn({required String clientId, required String checkInId, DateTime? at});
+
+  /// What [userId] sent on a connection, or was sent as its coach, changed since a
+  /// cursor, and what was taken back; with none, from the beginning.
+  Future<CheckInChanges> getCheckIns({
+    required String userId,
+    required String connectionId,
+    ChangeCursor? since,
+    int limit = 100,
+  });
+}
+
+/// How many due dates a schedule answers for.
+const _dueShown = 6;
+
+/// Far enough back to find [_dueShown] dates a month apart, and one more.
+const _dueWindow = Duration(days: 220);
+
+/// The latest due dates of a schedule, newest first, at most [_dueShown].
+///
+/// A date has come once it has begun anywhere on earth, since the client's zone isn't
+/// known. One that has nothing sent for it is left out when it was over everywhere
+/// before the coach asked for it ([askedSince]), or when a pause stood at its noon. One
+/// that was answered is there whatever the schedule was then, once it has come.
+List<DueCheckIn> latestDue({
+  required CheckInCadence every,
+  required DateTime startsOn,
+  required DateTime askedSince,
+  required List<({DateTime from, DateTime? to})> pauses,
+  required List<DueCheckIn> answered,
+  required DateTime now,
+}) {
+  DateTime day(DateTime date) => DateTime.utc(date.year, date.month, date.day);
+  bool counts(DateTime due) {
+    // the last zone to leave a day is twelve hours behind
+    final over = day(due).add(const Duration(hours: 36));
+    final noon = day(due).add(const Duration(hours: 12));
+    return over.isAfter(askedSince) &&
+        !pauses.any((pause) => !pause.from.isAfter(noon) && (pause.to?.isAfter(noon) ?? true));
+  }
+
+  // and the first to reach one fourteen ahead
+  final latest = now.toUtc().add(const Duration(hours: 14));
+  final sent = {
+    for (final each in answered)
+      if (!day(each.dueOn).isAfter(latest)) day(each.dueOn): each,
+  };
+  final dates = {
+    ...sent.keys,
+    for (final due in every.dueDates(startsOn: startsOn, from: latest.subtract(_dueWindow), to: latest))
+      if (counts(due)) day(due),
+  }.toList()..sort((a, b) => b.compareTo(a));
+  return [
+    for (final date in dates.take(_dueShown))
+      sent[date] ?? (dueOn: DateTime(date.year, date.month, date.day), checkInId: null, sentAt: null),
+  ];
+}

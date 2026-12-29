@@ -96,6 +96,7 @@ void main() {
     for (final (more, code) in [
       ({'bodyWeight': 63.2}, 'health_data'),
       ({'kind': 'waist', 'value': 71}, 'not_sealed'),
+      ({'id': 'waist 71'}, 'not_sealed'),
     ]) {
       final res = await app.send('PUT', '/sealed-entries/$_id', body: _body(more));
       expect(res.status, 400);

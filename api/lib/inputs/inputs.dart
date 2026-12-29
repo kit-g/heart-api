@@ -45,6 +45,7 @@ part 'pagination.dart';
 part 'programs.dart';
 part 'day_plans.dart';
 part 'sealed_entries.dart';
+part 'check_ins.dart';
 part 'skips.dart';
 part 'parse.dart';
 part 'template_folders.dart';

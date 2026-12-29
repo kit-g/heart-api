@@ -142,6 +142,7 @@ mixin _Profiles on _DatabaseBase implements ApiProfileService {
         .skips: of('skips'),
         .dayPlans: of('day_plans'),
         .sealedEntries: of('sealed_entries'),
+        .checkIns: of('check_ins'),
         .reactions: of('reactions'),
       },
     );

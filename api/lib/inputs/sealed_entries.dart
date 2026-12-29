@@ -14,9 +14,9 @@ const _leastVaried = 128;
 
 /// Nobody here can tell that a string is encrypted, only that one plainly isn't. The
 /// refusal never repeats what was sent.
-String _sealed(Map<String, dynamic> json) {
+String _sealed(Map<String, dynamic> json, {List<int> lengths = SealedEntry.lengths}) {
   return switch (json['content']) {
-    final String content when SealedEntry.lengths.contains(content.length) && _looksSealed(content) => content,
+    final String content when lengths.contains(content.length) && _looksSealed(content) => content,
     _ => throw const BadRequest(
       code: 'not_sealed',
       reason: 'content must be encrypted text, padded to one of the lengths it may have',
@@ -35,9 +35,31 @@ bool _looksSealed(String content) {
   return false;
 }
 
+/// [json], when it says nothing beside [fields]. Anything else is refused and not
+/// ignored: a readable value sent beside the sealed one would go unnoticed.
+Map<String, dynamic> _besideSealed(Map<String, dynamic> json, Set<String> fields) {
+  if (fields.containsAll(json.keys)) return json;
+  throw BadRequest(code: 'not_sealed', reason: 'only ${fields.join(', ')} can be sent here, and the rest sealed');
+}
+
+/// Refuses a [field] sent beside sealed text that isn't what the server knows it to be:
+/// a device that sends back what it read says the same.
+void _asKnown(Map<String, dynamic> json, String field, String known) {
+  if (json.containsKey(field) && json[field] != known) {
+    throw BadRequest(code: 'not_sealed', reason: '$field is not the one this is for');
+  }
+}
+
+/// `?at=`: when a device removed something, null without one.
+DateTime? _removedAt(Request req) {
+  return switch (Query.of(req).stringOrNull('at')) {
+    null => null,
+    final String at => DateTime.tryParse(at) ?? (throw const BadRequest(reason: 'at must be an ISO-8601 date')),
+  };
+}
+
 /// `PUT /sealed-entries/:entryId` — `{content, updatedAt}`, and the `id` again if the
-/// device sends the entry whole. Anything else is refused and not ignored: a readable
-/// value sent beside the sealed one would go unnoticed.
+/// device sends the entry whole.
 class SealedEntryIn {
   static const _fields = {'id', 'content', 'updatedAt'};
 
@@ -46,10 +68,8 @@ class SealedEntryIn {
   const new _(this.entry);
 
   static Future<SealedEntryIn> fromRequest(Request req, {required String id}) async {
-    final json = await req.json();
-    if (!_fields.containsAll(json.keys)) {
-      throw const BadRequest(code: 'not_sealed', reason: 'an entry is its content and updatedAt, and nothing beside');
-    }
+    final json = _besideSealed(await req.json(), _fields);
+    _asKnown(json, 'id', id);
     return SealedEntryIn._(
       SealedEntry(id: _entryId(id), content: _sealed(json), updatedAt: json.timestamp('updatedAt')),
     );
@@ -65,13 +85,7 @@ class SealedEntryRemoveIn {
   const new _(this.id, this.at);
 
   static SealedEntryRemoveIn fromRequest(Request req, {required String id}) {
-    return SealedEntryRemoveIn._(
-      _entryId(id),
-      switch (Query.of(req).stringOrNull('at')) {
-        null => null,
-        final String at => DateTime.tryParse(at) ?? (throw const BadRequest(reason: 'at must be an ISO-8601 date')),
-      },
-    );
+    return SealedEntryRemoveIn._(_entryId(id), _removedAt(req));
   }
 }
 

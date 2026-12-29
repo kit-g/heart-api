@@ -7,6 +7,7 @@ import 'package:heart/models/profile.dart';
 import 'package:heart/models/programs.dart';
 import 'package:heart/models/day_plans.dart';
 import 'package:heart/models/sealed_entries.dart';
+import 'package:heart/models/check_ins.dart';
 import 'package:heart/models/skips.dart';
 import 'package:heart/models/threads.dart';
 import 'package:heart/models/tokens.dart';
@@ -35,6 +36,7 @@ final _programChangesProperty = ContextProperty<ProgramChangeService>('ProgramCh
 final _rosterProperty = ContextProperty<RosterService>('RosterService');
 final _dayPlansProperty = ContextProperty<DayPlanService>('DayPlanService');
 final _sealedEntriesProperty = ContextProperty<SealedEntryService>('SealedEntryService');
+final _checkInsProperty = ContextProperty<CheckInService>('CheckInService');
 final _skipsProperty = ContextProperty<SkipService>('SkipService');
 final _commentsProperty = ContextProperty<CommentService>('CommentService');
 final _reactionsProperty = ContextProperty<ReactionService>('ReactionService');
@@ -253,6 +255,15 @@ Middleware sealedEntriesDb({required SealedEntryService db}) {
   };
 }
 
+Middleware checkInsDb({required CheckInService db}) {
+  return (Handler next) {
+    return (request) {
+      _checkInsProperty[request] = db;
+      return next(request);
+    };
+  };
+}
+
 Middleware skipsDb({required SkipService db}) {
   return (Handler next) {
     return (request) {
@@ -330,6 +341,10 @@ extension DatabaseContext on Request {
   SealedEntryService get sealedEntryService => _sealedEntriesProperty.get(this);
 
   set sealedEntryService(SealedEntryService v) => _sealedEntriesProperty[this] = v;
+
+  CheckInService get checkInService => _checkInsProperty.get(this);
+
+  set checkInService(CheckInService v) => _checkInsProperty[this] = v;
 
   SkipService get skipService => _skipsProperty.get(this);
 

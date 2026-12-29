@@ -43,6 +43,13 @@ void main() {
     }
   });
 
+  test('a check-in replaces a waiting push about the same client, and never one about another', () {
+    const topic = PushTopic.checkInReceived;
+    expect(topic.collapses, isTrue);
+    expect(topic.collapseKey({'clientId': 'sam', 'checkInId': '1'}), 'coaching.check_in_received:sam');
+    expect(topic.collapseKey({'clientId': 'alex', 'checkInId': '2'}), 'coaching.check_in_received:alex');
+  });
+
   group('deliveryFor', () {
     test('this person, then the topic, then the default', () {
       const topic = PushTopic.coachingMessage;
