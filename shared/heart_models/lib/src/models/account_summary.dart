@@ -23,6 +23,7 @@ enum ExportableCollection {
   programBases,
   skips,
   dayPlans,
+  sealedEntries,
   goals,
   comments,
   connections,
@@ -58,9 +59,10 @@ abstract interface class CollectionSummary implements Model {
 /// where the collection has one, the newest id) against its local mirror and
 /// knows whether it is about to export everything or only part of it.
 ///
-/// Nothing health-derived appears here, and nothing can: the server stores no
-/// health data at all (`CLAUDE.md`, *The health rule*). A complete
-/// mirror of what this enumerates is a complete mirror of the account.
+/// Nothing health-derived appears here, and nothing can: the server holds none it
+/// can read (`CLAUDE.md`, *The health rule*), and says only how many
+/// [ExportableCollection.sealedEntries] there are. A complete mirror of what
+/// this enumerates is a complete mirror of the account.
 abstract interface class AccountSummary implements Model {
   /// Every collection the server reported, empty ones included. A key the
   /// server omitted means "this server does not have that collection", which
