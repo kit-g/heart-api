@@ -26,9 +26,10 @@ class ChangesQuery {
   const new _({required this.since, required this.limit});
 
   /// The same query on the app's own route, `GET /workouts/changes`.
-  static ChangesQuery fromRequest(Request req) => read(Query.of(req));
+  /// Another of the app's feeds may let a page hold more, up to [max].
+  static ChangesQuery fromRequest(Request req, {int max = 100}) => read(Query.of(req), max: max);
 
-  static ChangesQuery read(Query q) {
+  static ChangesQuery read(Query q, {int max = 100}) {
     return ChangesQuery._(
       since: switch (q.stringOrNull(
         'since',
@@ -37,7 +38,7 @@ class ChangesQuery {
         final String raw => ChangeCursor.parse(raw),
         null => null,
       },
-      limit: q.integer('limit', defaultValue: 100, min: 1, max: 100),
+      limit: q.integer('limit', defaultValue: 100, min: 1, max: max),
     );
   }
 }

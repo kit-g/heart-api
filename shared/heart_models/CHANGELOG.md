@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.79.0
+
+What a person logs about their body, sealed on their device (heart-api#564, for heart-of-yours#910).
+
+- Added: `SealedEntry`: `id`, `content` (ciphertext) and `updatedAt`. `SealedEntry.lengths` are the only
+  lengths `content` may have, in characters, once sealed.
+- Added: `SealedEntryChanges`, a page of `GET /sealed-entries`: `entries`, `unread`, `deleted` (`id`,
+  `deletedAt`), `cursor` and `hasMore`.
+- Added: `ExportableCollection.sealedEntries`, the entries that stand, in the account summary. A build
+  that doesn't sync entries will find its count short of the server's.
+
 ## 2.78.0
 
 A coach plans a client's days (heart-api#565, for heart-of-yours#911).

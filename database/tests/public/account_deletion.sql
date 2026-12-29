@@ -75,6 +75,7 @@ BEGIN
     INSERT INTO programs (user_id, name) VALUES (_user_id, 'a plan');
     INSERT INTO skips (user_id, at) VALUES (_user_id, now());
     INSERT INTO day_plans (id, user_id, day, template, updated_at) VALUES (uuidv7(), _user_id, '2026-12-31', '{}', now());
+    INSERT INTO sealed_entries (id, user_id, content, updated_at) VALUES (uuidv7(), _user_id, repeat('A', 512), now());
 
     DELETE FROM workouts WHERE id = _gone_id;
     RETURN NEXT is(

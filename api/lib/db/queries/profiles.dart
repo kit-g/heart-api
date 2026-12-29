@@ -90,8 +90,8 @@ RETURNING id
 /// export has to match, so the app can compare it against its local mirror and
 /// know the export is complete rather than assume it.
 ///
-/// Fifteen independent counts in one round trip; the final cross join is
-/// fifteen one-row relations. Most ride an existing index on their owner
+/// Independent counts in one round trip; the final cross join is of one-row
+/// relations. Most ride an existing index on their owner
 /// column; `program_actions` and `program_bases` are indexed by program, not
 /// owner, and scan; `reactions` rides `reactions_author_idx`, `comments` its
 /// `comments_author_idx`, and `goals` its `goals_user_id_idx`, which covers
@@ -115,8 +115,8 @@ RETURNING id
 /// template it produced; `connections` counts both directions, matching
 /// `_listConnections`. Device tokens are excluded — plumbing, not user data.
 ///
-/// Nothing health-derived is countable here and nothing can be: the server
-/// stores no health data at all (CLAUDE.md, the health rule).
+/// Nothing health-derived is readable here and nothing can be (CLAUDE.md, the
+/// health rule): of sealed entries this says how many stand, never what they are.
 const _accountSummary = '''
 WITH
   _custom_exercises AS (
@@ -182,6 +182,10 @@ WITH
   _day_plans AS (
     SELECT count(*) AS n, max(id::text) AS latest
     FROM day_plans WHERE user_id = @userId AND removed_at IS NULL
+  ),
+  _sealed_entries AS (
+    SELECT count(*) AS n, max(id::text) AS latest
+    FROM sealed_entries WHERE user_id = @userId AND removed_at IS NULL
   )
 SELECT
   _custom_exercises.n         AS custom_exercises_count,
@@ -215,7 +219,9 @@ SELECT
   _skips.n                    AS skips_count,
   _skips.latest               AS skips_latest,
   _day_plans.n                AS day_plans_count,
-  _day_plans.latest           AS day_plans_latest
+  _day_plans.latest           AS day_plans_latest,
+  _sealed_entries.n           AS sealed_entries_count,
+  _sealed_entries.latest      AS sealed_entries_latest
 FROM _custom_exercises,
      _exercise_preferences,
      _template_folders,
@@ -231,7 +237,8 @@ FROM _custom_exercises,
      _program_actions,
      _program_bases,
      _skips,
-     _day_plans
+     _day_plans,
+     _sealed_entries
 ''';
 
 const _getProfile =
