@@ -25,8 +25,10 @@ abstract interface class CheckInService {
   });
 
   /// Stores [checkIn], unless a later change to it already stands. [checkIn] is the one
-  /// that stands, null when a later removal does, and [coachId] who it is for.
-  Future<({CheckIn? checkIn, bool created, String coachId})> saveCheckIn(CheckIn checkIn);
+  /// that stands, null when a later removal does, and [coachId] who it is for. [arrived]
+  /// is one the coach didn't have: new, or sent again after it was taken back or after
+  /// their coaching started again.
+  Future<({CheckIn? checkIn, bool created, bool arrived, String coachId})> saveCheckIn(CheckIn checkIn);
 
   /// Takes a check-in of [clientId]'s back as of [at], now without one, unless it was
   /// changed since: then it stands, and is returned.
@@ -53,7 +55,7 @@ const _dueWindow = Duration(days: 220);
 /// A date has come once it has begun anywhere on earth, since the client's zone isn't
 /// known. One that has nothing sent for it is left out when it was over everywhere
 /// before the coach asked for it ([askedSince]), or when a pause stood at its noon. One
-/// that was answered is always there, whatever the schedule was then.
+/// that was answered is there whatever the schedule was then, once it has come.
 List<DueCheckIn> latestDue({
   required CheckInCadence every,
   required DateTime startsOn,
@@ -73,7 +75,10 @@ List<DueCheckIn> latestDue({
 
   // and the first to reach one fourteen ahead
   final latest = now.toUtc().add(const Duration(hours: 14));
-  final sent = {for (final each in answered) day(each.dueOn): each};
+  final sent = {
+    for (final each in answered)
+      if (!day(each.dueOn).isAfter(latest)) day(each.dueOn): each,
+  };
   final dates = {
     ...sent.keys,
     for (final due in every.dueDates(startsOn: startsOn, from: latest.subtract(_dueWindow), to: latest))

@@ -56,17 +56,16 @@ Future<CheckInChanges> getCheckIns(Request req) {
   );
 }
 
-/// Answers the check-in that stands. The coach hears of a new one, and not of a
-/// correction or the same one sent again.
+/// Answers the check-in that stands. The coach hears of one they didn't have, and not of
+/// a correction or the same one sent twice.
 Future<Model> saveCheckIn(Request req) async {
   final input = await CheckInIn.fromRequest(req, id: req.rawPathParameters[#checkInId]!);
-  final (:checkIn, :created, :coachId) = await req.checkInService.saveCheckIn(input.checkIn);
+  final (:checkIn, :created, :arrived, :coachId) = await req.checkInService.saveCheckIn(input.checkIn);
   if (checkIn == null) {
     throw const Conflict(code: 'check_in_removed', reason: 'this check-in was taken back after this change was made');
   }
-  if (!created) return checkIn;
-  await _tellCoach(req, coachId: coachId, checkIn: checkIn);
-  return Created(checkIn);
+  if (arrived) await _tellCoach(req, coachId: coachId, checkIn: checkIn);
+  return created ? Created(checkIn) : checkIn;
 }
 
 /// `204`, or the check-in when it stands all the same, changed after this removal.

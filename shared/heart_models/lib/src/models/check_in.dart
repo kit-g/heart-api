@@ -103,7 +103,8 @@ class CheckInSchedule implements Model {
   /// stands.
   final DateTime updatedAt;
 
-  /// The latest due dates that have come, newest first, in the server's answer. One
+  /// The latest due dates that have come, newest first, in the server's answer. A date
+  /// answered early is here once it comes. One
   /// that fell in a pause, or before the schedule asked for it, is there only if
   /// something arrived for it. Whether one with nothing yet is late is the device's
   /// to say: the server doesn't know the client's zone.
@@ -234,7 +235,10 @@ class CheckIn implements Model {
     required this.content,
     required this.sentAt,
     required this.updatedAt,
-  }) : dueOn = dueOn == null ? null : _date(dueOn);
+  }) : dueOn = switch (dueOn) {
+         null => null,
+         final day => _date(day),
+       };
 
   factory fromJson(Map json) {
     return CheckIn(

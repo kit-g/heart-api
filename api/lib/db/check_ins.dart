@@ -3,40 +3,51 @@ part of 'db.dart';
 mixin _CheckIns on _DatabaseBase implements CheckInService {
   @override
   Future<CheckInSchedules> getCheckInSchedules(String userId) async {
-    final rows = await _pool.execute(_checkInSchedules.toSql(), parameters: {'userId': userId});
-    final now = DateTime.now();
-    return CheckInSchedules(
-      schedules: [
-        for (final row in rows.map((row) => row.toColumnMap()))
-          CheckInSchedule.fromRow(
-            row,
-            due: latestDue(
-              every: .fromString(row['every'] as String),
-              startsOn: row['starts_on'] as DateTime,
-              askedSince: row['asked_since'] as DateTime,
-              pauses: [
-                for (final pause in (row['pauses'] as List).cast<Map>())
-                  (
-                    from: DateTime.parse(pause['from'] as String),
-                    to: switch (pause['to']) {
-                      final String at => DateTime.parse(at),
-                      _ => null,
-                    },
-                  ),
-              ],
-              answered: [
-                for (final each in (row['answered'] as List).cast<Map>())
-                  (
-                    dueOn: DateTime.parse(each['dueOn'] as String),
-                    checkInId: each['checkInId'] as String,
-                    sentAt: DateTime.parse(each['sentAt'] as String),
-                  ),
-              ],
-              now: now,
-            ),
-          ),
-      ],
+    return CheckInSchedules(schedules: await _schedules(userId));
+  }
+
+  /// The schedule in [row] with its dates, which a write can't count, as it stands now.
+  Future<CheckInSchedule> _withDates(String userId, Map<String, dynamic> row) async {
+    final read = await _schedules(userId, connectionId: row['connection_id'].toString());
+    return read.firstOrNull ?? .fromRow(row);
+  }
+
+  Future<List<CheckInSchedule>> _schedules(String userId, {String? connectionId}) async {
+    final rows = await _pool.execute(
+      _checkInSchedules.toSql(),
+      parameters: {'userId': userId, 'connectionId': connectionId},
     );
+    final now = DateTime.now();
+    return [
+      for (final row in rows.map((row) => row.toColumnMap()))
+        CheckInSchedule.fromRow(
+          row,
+          due: latestDue(
+            every: .fromString(row['every'] as String),
+            startsOn: row['starts_on'] as DateTime,
+            askedSince: row['asked_since'] as DateTime,
+            pauses: [
+              for (final pause in (row['pauses'] as List).cast<Map>())
+                (
+                  from: DateTime.parse(pause['from'] as String),
+                  to: switch (pause['to']) {
+                    final String at => DateTime.parse(at),
+                    _ => null,
+                  },
+                ),
+            ],
+            answered: [
+              for (final each in (row['answered'] as List).cast<Map>())
+                (
+                  dueOn: DateTime.parse(each['dueOn'] as String),
+                  checkInId: each['checkInId'] as String,
+                  sentAt: DateTime.parse(each['sentAt'] as String),
+                ),
+            ],
+            now: now,
+          ),
+        ),
+    ];
   }
 
   @override
@@ -59,7 +70,7 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       null => throw NotFound(type: 'Connection', id: schedule.connectionId),
       {'forbidden': true} => throw const Forbidden(reason: 'You can only ask a client you are coaching for check-ins.'),
       {'removed_at': DateTime _} => (null, false),
-      final row => (CheckInSchedule.fromRow(row), row['created'] as bool),
+      final row => (await _withDates(coachId, row), row['created'] as bool),
     };
   }
 
@@ -77,12 +88,12 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       null => throw NotFound(type: 'Connection', id: connectionId),
       {'forbidden': true} => throw const Forbidden(reason: 'Only the coach stops a schedule.'),
       {'connection_id': null} => null,
-      final row => CheckInSchedule.fromRow(row),
+      final row => await _withDates(coachId, row),
     };
   }
 
   @override
-  Future<({CheckIn? checkIn, bool created, String coachId})> saveCheckIn(CheckIn checkIn) async {
+  Future<({CheckIn? checkIn, bool created, bool arrived, String coachId})> saveCheckIn(CheckIn checkIn) async {
     final rows = await _pool.execute(
       _saveCheckIn.toSql(),
       parameters: {
@@ -110,11 +121,13 @@ mixin _CheckIns on _DatabaseBase implements CheckInService {
       {'removed_at': DateTime _, 'coach_id': final String coachId} => (
         checkIn: null,
         created: false,
+        arrived: false,
         coachId: coachId,
       ),
       final row => (
         checkIn: CheckIn.fromRow(row),
         created: row['created'] as bool,
+        arrived: row['arrived'] == true,
         coachId: row['coach_id'] as String,
       ),
     };

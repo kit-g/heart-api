@@ -64,6 +64,15 @@ void main() {
     expect(days(latest(pauses: [late])).first, '12-28', reason: 'it was asked for most of the day');
   });
 
+  test('one answered early waits for its date', () {
+    final answered = [
+      (dueOn: DateTime(2027, 1, 4), checkInId: 'a', sentAt: now),
+      for (var year = 2900; year < 2906; year++) (dueOn: DateTime(year), checkInId: '$year', sentAt: now),
+    ];
+    expect(days(latest(answered: answered)).first, '12-28');
+    expect(latest(answered: answered, at: DateTime.utc(2027, 1, 4)).first.checkInId, 'a');
+  });
+
   test('one that was answered is there all the same, off the dates too', () {
     final answered = [
       for (final day in [14, 9]) (dueOn: DateTime(2026, 12, day), checkInId: '$day', sentAt: now),

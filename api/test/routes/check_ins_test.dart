@@ -45,6 +45,14 @@ void main() {
 
       stands((sent) => sent);
       expect((await app.send('PUT', path, body: body())).status, 200);
+      final read = {
+        ...jsonDecode(created.body) as Map<String, dynamic>,
+        'due': [
+          {'dueOn': '2027-01-15'},
+          {'dueOn': '2027-01-01', 'checkInId': _id, 'sentAt': _at},
+        ],
+      };
+      expect((await app.send('PUT', path, body: read)).status, 200, reason: 'sent whole, as read');
     });
 
     test('one stopped since is 409 schedule_removed', () async {
@@ -61,6 +69,18 @@ void main() {
         {'content': 'waist'},
         {'content': _content(8192)},
         {'every': 'waist'},
+        {'connectionId': 'waist'},
+        {'due': 'waist'},
+        for (final each in [
+          'waist',
+          {'dueOn': 'waist'},
+          {'dueOn': '2027-01-01', 'sentAt': 'waist'},
+          {'dueOn': '2027-01-01', 'checkInId': 'waist'},
+          {'dueOn': '2027-01-01', 'waist': 71},
+        ])
+          {
+            'due': [each],
+          },
         {'every': null},
         {'startsOn': '2027-02-30'},
         {'startsOn': _at},
@@ -118,11 +138,12 @@ void main() {
       };
     }
 
-    void stands(CheckIn? Function(CheckIn sent) checkIn, {bool created = false}) {
+    void stands(CheckIn? Function(CheckIn sent) checkIn, {bool created = false, bool? arrived}) {
       when(app.db.saveCheckIn(any)).thenAnswer(
         (i) async => (
           checkIn: checkIn(i.positionalArguments.single as CheckIn),
           created: created,
+          arrived: arrived ?? created,
           coachId: 'coach',
         ),
       );
@@ -149,6 +170,12 @@ void main() {
       stands((sent) => sent);
       expect((await app.send('PUT', '/check-ins/$_id', body: answer)).status, 200, reason: 'sent whole, as read');
       verifyNever(app.events.publish(queueUrl: anyNamed('queueUrl'), message: anyNamed('message')));
+    });
+
+    test('one sent again to a coach who doesn\'t have it tells them too', () async {
+      stands((sent) => sent, arrived: true);
+      expect((await app.send('PUT', '/check-ins/$_id', body: body())).status, 200);
+      verify(app.events.publish(queueUrl: 'queue', message: anyNamed('message'))).called(1);
     });
 
     test('a push that can\'t go out doesn\'t lose it', () async {
@@ -182,6 +209,9 @@ void main() {
         {'content': 'waist 71 '.padRight(512, '0')},
         {'dueOn': 'waist 71'},
         {'connectionId': 'waist 71'},
+        {'id': 'waist 71'},
+        {'clientId': 'waist 71'},
+        {'sentAt': 'waist 71'},
         {'updatedAt': null},
       ]) {
         final res = await app.send('PUT', '/check-ins/$_id', body: body(more));

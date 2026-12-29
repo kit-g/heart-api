@@ -42,6 +42,14 @@ Map<String, dynamic> _besideSealed(Map<String, dynamic> json, Set<String> fields
   throw BadRequest(code: 'not_sealed', reason: 'only ${fields.join(', ')} can be sent here, and the rest sealed');
 }
 
+/// Refuses a [field] sent beside sealed text that isn't what the server knows it to be:
+/// a device that sends back what it read says the same.
+void _asKnown(Map<String, dynamic> json, String field, String known) {
+  if (json.containsKey(field) && json[field] != known) {
+    throw BadRequest(code: 'not_sealed', reason: '$field is not the one this is for');
+  }
+}
+
 /// `?at=`: when a device removed something, null without one.
 DateTime? _removedAt(Request req) {
   return switch (Query.of(req).stringOrNull('at')) {
@@ -61,6 +69,7 @@ class SealedEntryIn {
 
   static Future<SealedEntryIn> fromRequest(Request req, {required String id}) async {
     final json = _besideSealed(await req.json(), _fields);
+    _asKnown(json, 'id', id);
     return SealedEntryIn._(
       SealedEntry(id: _entryId(id), content: _sealed(json), updatedAt: json.timestamp('updatedAt')),
     );

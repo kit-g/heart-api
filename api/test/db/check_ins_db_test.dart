@@ -23,15 +23,15 @@ void main() {
   DateTime later(int minutes) => now.add(Duration(minutes: minutes));
   final today = DateTime(now.year, now.month, now.day);
 
-  Future<_Pair> pair() async {
+  Future<_Pair> pair({String since = '1 hour'}) async {
     final (coach, client) = (await h.seedProfile(), await h.seedProfile());
     final connection = await h.insertId(
       '''
       INSERT INTO connections (initiator_id, target_id, initiator_role, target_role, domain, status, status_by, accepted_at)
-      VALUES (@c, @s, 'COACH', 'STUDENT', 'fitness', 'active', @s, now() - interval '1 hour')
+      VALUES (@c, @s, 'COACH', 'STUDENT', 'fitness', 'active', @s, now() - @since::text::interval)
       RETURNING id
       ''',
-      {'c': coach, 's': client},
+      {'c': coach, 's': client, 'since': since},
     );
     return (coach: coach, client: client, connection: connection);
   }
@@ -76,6 +76,9 @@ void main() {
       updatedAt: at ?? now,
     );
   }
+
+  /// All a coach's device said, without the dates the server counts beside it.
+  Map<String, dynamic> said(CheckInSchedule? schedule) => schedule!.toMap()..remove('due');
 
   Future<(CheckInSchedule?, bool)> ask(_Pair pair, CheckInSchedule schedule, {String? by}) {
     return h.db.saveCheckInSchedule(coachId: by ?? pair.coach, schedule: schedule);
@@ -146,12 +149,12 @@ void main() {
       final p = await pair();
       final sent = schedule(p, every: .halfMonth);
       final (stored, isNew) = await ask(p, sent);
-      expect(stored!.toMap(), sent.toMap());
+      expect(said(stored), said(sent));
       expect((isNew, (await ask(p, sent)).$2), (true, false));
 
       for (final reader in [p.coach, p.client]) {
         final read = (await schedulesOf(reader)).single;
-        expect({...read.toMap(), 'due': <Object>[]}, sent.toMap());
+        expect(said(read), said(sent));
       }
       expect(await schedulesOf(await h.seedProfile()), isEmpty);
     });
@@ -173,8 +176,8 @@ void main() {
       await ask(p, schedule(p));
       final edited = schedule(p, every: .month, fill: 'B', at: later(2));
       await ask(p, edited);
-      expect((await ask(p, schedule(p, at: later(1)))).$1!.toMap(), edited.toMap());
-      expect((await stop(p, at: later(1)))!.toMap(), edited.toMap());
+      expect(said((await ask(p, schedule(p, at: later(1)))).$1), said(edited));
+      expect(said(await stop(p, at: later(1))), said(edited));
 
       expect(await stop(p, at: later(3)), isNull);
       expect(await schedulesOf(p.coach), isEmpty);
@@ -215,7 +218,7 @@ void main() {
     });
 
     test('says what came due and what arrived, the first for a date there are two for', () async {
-      final p = await pair();
+      final p = await pair(since: '90 days');
       final first = today.subtract(const Duration(days: 14));
       final startsOn = DateTime(first.year, first.month, first.day);
       await ask(p, schedule(p, startsOn: startsOn, at: now.subtract(const Duration(days: 60))));
@@ -230,10 +233,21 @@ void main() {
       expect([for (final each in due) each.checkInId], [null, null, sent.id]);
       expect([due.first.dueOn, due.last.dueOn], [today, startsOn]);
       expect(due.last.sentAt, sent.sentAt);
+      final edited = schedule(p, startsOn: startsOn, fill: 'B');
+      final (answer, _) = await ask(p, edited);
+      expect(answer!.due, due, reason: 'the answer to a change says so too');
+      expect((await stop(p, at: now.subtract(const Duration(days: 1))))!.due, due);
+    });
+
+    test('one set before a new coaching asks for nothing from before it', () async {
+      final p = await pair();
+      final startsOn = DateTime(today.year, today.month, today.day - 25);
+      await ask(p, schedule(p, startsOn: startsOn, at: now.subtract(const Duration(days: 60))));
+      expect((await schedulesOf(p.client)).single.due, isEmpty);
     });
 
     test('new dates ask for nothing that passed before them, and new fields change no date', () async {
-      final p = await pair();
+      final p = await pair(since: '90 days');
       final startsOn = DateTime(today.year, today.month, today.day - 21);
       final long = now.subtract(const Duration(days: 60));
       await ask(p, schedule(p, startsOn: startsOn, at: long));
@@ -247,7 +261,7 @@ void main() {
     });
 
     test('dates in a pause aren\'t missed', () async {
-      final p = await pair();
+      final p = await pair(since: '90 days');
       final startsOn = DateTime(today.year, today.month, today.day - 14);
       await ask(p, schedule(p, startsOn: startsOn, at: now.subtract(const Duration(days: 60))));
       await h.exec(
@@ -267,8 +281,9 @@ void main() {
       final sent = checkIn(p, dueOn: today);
       final stored = await h.db.saveCheckIn(sent);
       expect(stored.checkIn!.toMap(), sent.toMap());
-      expect((stored.created, stored.coachId), (true, p.coach));
-      expect((await h.db.saveCheckIn(sent)).created, isFalse);
+      expect((stored.created, stored.arrived, stored.coachId), (true, true, p.coach));
+      final again = await h.db.saveCheckIn(sent);
+      expect((again.created, again.arrived), (false, false));
 
       for (final reader in [p.coach, p.client]) {
         expect((await readBy(reader, p)).checkIns.single.toMap(), sent.toMap());
@@ -294,7 +309,7 @@ void main() {
       await h.db.saveCheckIn(sent);
       final seen = (await readBy(p.coach, p)).cursor;
       final fixed = checkIn(p, id: sent.id, dueOn: today, fill: 'B', at: later(5));
-      await h.db.saveCheckIn(fixed);
+      expect((await h.db.saveCheckIn(fixed)).arrived, isFalse, reason: 'the coach has it');
       expect((await h.db.saveCheckIn(sent)).checkIn!.content, fixed.content, reason: 'the later change stands');
 
       final read = (await readBy(p.coach, p, since: seen)).checkIns.single;
@@ -316,8 +331,9 @@ void main() {
       expect(row.single, [null, null]);
       expect((await h.db.saveCheckIn(sent)).checkIn, isNull);
 
-      final again = (await h.db.saveCheckIn(checkIn(p, id: sent.id, at: later(4)))).checkIn!;
-      expect(again.sentAt, later(4), reason: 'it was sent then');
+      final again = await h.db.saveCheckIn(checkIn(p, id: sent.id, at: later(4)));
+      expect(again.checkIn!.sentAt, later(4), reason: 'it was sent then');
+      expect((again.created, again.arrived), (false, true));
     });
 
     test('while paused nothing is sent, and what was is still read and can be taken back', () async {
@@ -354,8 +370,23 @@ void main() {
       await restart(p);
       expect(await idsReadBy(p.coach, p), isEmpty);
       expect(await idsReadBy(p.client, p), [old.id, resent.id]);
-      await h.db.saveCheckIn(checkIn(p, id: resent.id, at: later(1)));
-      expect(await idsReadBy(p.coach, p), [resent.id]);
+      expect((await h.db.saveCheckIn(resent)).arrived, isTrue, reason: 'unchanged, its first answer lost');
+      expect((await h.db.saveCheckIn(resent)).arrived, isFalse);
+      expect((await readBy(p.coach, p)).checkIns.single.toMap(), resent.toMap());
+    });
+
+    test('one from an earlier coaching, taken back since, is gone from a coach who was offline', () async {
+      final p = await pair();
+      final sent = checkIn(p);
+      await h.db.saveCheckIn(sent);
+      final seen = (await readBy(p.coach, p)).cursor;
+      await become(p, .severed);
+      await restart(p);
+      await takeBack(p, sent.id, later(1));
+      expect((await h.db.saveCheckIn(sent)).checkIn, isNull);
+      final changes = await readBy(p.coach, p, since: seen);
+      expect(changes.checkIns, isEmpty);
+      expect(changes.deleted.single.id, sent.id);
     });
 
     test('roles turned around leave each what they sent, and open nothing', () async {
@@ -366,6 +397,9 @@ void main() {
       await restart(p, turned: true);
       expect(await idsReadBy(p.client, p), [sent.id], reason: 'it is theirs, though they coach now');
       expect(await idsReadBy(p.coach, p), isEmpty);
+
+      await h.exec("UPDATE connections SET status = 'severed' WHERE id = @id::uuid", {'id': p.connection});
+      expect(await idsReadBy(p.client, p), [sent.id], reason: 'and after that coaching ends');
     });
 
     test('pages follow one another without a gap or a repeat, and a foreign cursor is stale', () async {
